@@ -381,7 +381,10 @@ test('5-minuters flödande mekanikguide har 7 faser (~5 min), 10->8->6-nedtrappn
   BP.MECHANICS_STEPS.forEach((s) => {
     ['sv', 'en'].forEach((lang) => {
       const rel = BP.getMechanicsAudioUrl(s.audioId, lang);
-      assert.ok(typeof rel === 'string' && rel.length > 0, 'saknar audio-sökväg: ' + s.audioId);
+      const abs = path.join(repoRoot, rel);
+      assert.ok(fs.existsSync(abs), 'saknar röstfil: ' + rel);
+      const sz = fs.statSync(abs).size;
+      assert.ok(sz > 60000, 'röstfil verkar avhuggen: ' + rel + ' (' + sz + ' B)');
     });
   });
 });
