@@ -1,0 +1,41 @@
+# PosturePacer
+
+A free, non-commercial, GPLv3 open-source **workout timer, posture-paced training log, and slow-breathing relaxation pacer** for web and Android.
+
+- **Web app:** https://posturepacer.vercel.app/
+- **Privacy policy & terms:** [privacy.html](privacy.html)
+- **License:** [GNU GPLv3](LICENSE) (third-party notices in [`js/vendor/THIRD_PARTY_LICENSES.txt`](js/vendor/THIRD_PARTY_LICENSES.txt))
+
+## Important Notice
+
+- **Wellness & timer tool only — not a medical device.** PosturePacer is not CE-marked, FDA-cleared, or intended to diagnose, treat, cure, mitigate, or prevent any disease or medical condition. It provides no medical advice.
+- **Independent project:** PosturePacer offers optional training schedules inspired by the publicly published CHOP/Modified Dallas schedule and Utah ADaPT posture steps, but has **no affiliation with or endorsement from** Children's Hospital of Philadelphia (CHOP) or University of Utah / Intermountain Health.
+- **Consult a clinician:** Always check with a physician or physiotherapist before starting any exercise program (especially if you have cardiovascular conditions, orthostatic symptoms, PEM/ME/CFS, or take medications affecting heart rate or blood pressure). Stop immediately and seek medical care if you experience chest pain, fainting/pre-syncope, severe dizziness, or abnormal shortness of breath.
+
+## Privacy-First Architecture
+
+- **100% local-first:** All workout logs, heart-rate sessions, breathing logs, and settings stay on your device (`localStorage`, plus a local private mirror on Android with cloud backup and device-to-device transfer disabled).
+- **No accounts, no analytics, no ads, no third-party CDNs:** React, Babel, and Tailwind are self-hosted in `js/vendor/`.
+- **Optional Bluetooth HR & BYOK Gemini:** Bluetooth heart-rate straps are read locally on your device. Optional AI workout import/illustration uses your own Google Gemini API key with explicit in-app privacy confirmation.
+
+## Running Locally
+
+Because the app uses self-hosted Babel Standalone for `.jsx` files, serve the root directory over HTTP:
+
+```bash
+npx serve .
+```
+
+Run the dependency-free Node test suite:
+
+```bash
+node tests/chop.test.js
+node tests/adapt.test.js
+node tests/pots.test.js
+node tests/hr.test.js
+node tests/backup.test.js
+node tests/i18n.test.js
+node tests/recovery.test.js
+node tests/breathing.test.js
+node tests/cardio-notifications.test.js
+```

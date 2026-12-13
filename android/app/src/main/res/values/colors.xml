@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="notif_text_primary">#0F172A</color>
+    <color name="notif_text_secondary">#475569</color>
+    <color name="notif_card_bg">#120F172A</color>
+    <color name="notif_heart">#E11D48</color>
+    <color name="notif_zone_in">#059669</color>
+    <color name="notif_zone_above">#D97706</color>
+    <color name="notif_zone_below">#0284C7</color>
+    <color name="notif_zone_neutral">#64748B</color>
+</resources>

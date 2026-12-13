@@ -1,0 +1,176 @@
+/*
+ * Passdefinitioner: vilka övningar som ingår i vilket pass, och hur passet visas på startsidan.
+ * Id-listorna för de äldre passen är flyttade ordagrant från index.html.
+ */
+(function (root) {
+  'use strict';
+  var POTS = root.POTS;
+
+        const PASS_2_DAYS = ['vadpress', 'benpress_hsr', 'sidolyft_v_fri', 'sidolyft_h_fri', 'hoftlyft_sma', 'statisk_mage'];
+        
+        const CIRKEL_1 = ['o1_snabb', 'maglyft_snabb', 'skuggboxning'];
+        const CIRKEL_2 = ['o2_snabb', 'vadpress_snabb', 'o3_snabb'];
+        
+        // Dynamisk generator för Pass 3 beroende på valda varv
+        const getPass3Ids = (rounds = 5) => {
+            const arr = ['uppv_arm'];
+            for(let i=0; i<rounds; i++) arr.push(...CIRKEL_1);
+            arr.push('cirkel_vila');
+            for(let i=0; i<rounds; i++) arr.push(...CIRKEL_2);
+            // Borttaget 'rehab_press_latt' från Cirkelpasset
+            arr.push('plankan_kna_kondis');
+            return arr;
+        };
+        
+        const PASS_W_IDS = [
+            'w0', 
+            'w1h', 'w1v', 
+            'w2h', 'w2v',
+            'w3h', 'w3v',
+            'w_tumme_band', 
+            'w_tumme_statisk_h', 'w_tumme_statisk_v',
+            'w_finger_isometrisk_h', 'w_finger_isometrisk_v',
+            'w_tumme_statisk_h', 'w_tumme_statisk_v',
+            'w_finger_isometrisk_h', 'w_finger_isometrisk_v',
+            'w_tumme_statisk_h', 'w_tumme_statisk_v',
+            'w_finger_isometrisk_h', 'w_finger_isometrisk_v',
+            'w_tumme_statisk_h', 'w_tumme_statisk_v',
+            'w_finger_isometrisk_h', 'w_finger_isometrisk_v',
+            'w4h', 'w4v', 
+            'w_tumme_massage_h', 'w_tumme_massage_v',
+            'w_finger_massage_h', 'w_finger_massage_v'
+        ];
+        
+        const PASS_C_IDS = [
+            'c1v', 'c1h',           
+            'c_quads_v', 'c_quads_h',
+            'c_glute_v', 'c_glute_h',
+            'c_openbook_v', 'c_openbook_h', 
+            'c_pecs', 'c_neck_rot', 
+            'c5v', 'c5h'            
+        ];
+        
+        const PASS_BR_IDS = ['br_brost_stretch', 'br_excentrisk_utat', 'br_drag', 'br_pilbage', 'br_rodd'];
+
+  // --- Äldre pass (visas i den här ordningen på startsidan) ---
+  // aliases = äldre namn som kan finnas sparade i användarens historik.
+  POTS.registerPass({
+    id: 'pass2', name: 'Pass 2: Styrka', aliases: ['Pass 2-Dagar'], showOnHome: false, privateOnly: true,
+    ids: PASS_2_DAYS, subtitle: 'Styrka & Stabilitet', duration: '25 MIN', tag: 'A',
+    tagClass: 'bg-amber-400/20 text-amber-400', countsAsChopStrength: true
+  });
+  POTS.registerPass({
+    id: 'pass3', name: 'Pass 3: POTS-Cirkel', aliases: ['Pass 3-Dagar'], showOnHome: false, privateOnly: true,
+    ids: function (s) { return getPass3Ids(s.cirkelRounds || 5); },
+    allIds: function () { return getPass3Ids(5); },
+    subtitle: 'Kondition (Z-Cirkel)', duration: '30 MIN', tag: 'B',
+    tagClass: 'bg-blue-400/20 text-blue-400', cardio: true
+  });
+  POTS.registerPass({
+    id: 'passW', name: 'Pass W: Hand/Arm', aliases: ['Pass W'], showOnHome: false, privateOnly: true,
+    ids: PASS_W_IDS, subtitle: 'Handled, Tumme & Finger', duration: '15 MIN', tag: 'W',
+    titleClass: 'text-indigo-400', subtitleClass: 'text-indigo-400/50', durationClass: 'text-indigo-500/40',
+    tagClass: 'bg-indigo-500/20 text-indigo-400 border border-indigo-500/20'
+  });
+  POTS.registerPass({
+    id: 'passC', name: 'Pass C: Rörlighet', aliases: ['Cool Down'], showOnHome: false, privateOnly: true,
+    ids: PASS_C_IDS, subtitle: 'Stretch & Avslappning', duration: '5 MIN', tag: 'C',
+    titleClass: 'text-emerald-400/90', tagClass: 'bg-emerald-400/20 text-emerald-400'
+  });
+  POTS.registerPass({
+    id: 'passBR', name: 'Pass BR: Bröstrygg', aliases: ['Pass BR'], showOnHome: false, privateOnly: true,
+    ids: PASS_BR_IDS, subtitle: 'Bröstrygg & Hållning', duration: '10 MIN', tag: 'BR',
+    titleClass: 'text-pink-400', subtitleClass: 'text-pink-400/50', durationClass: 'text-pink-500/40',
+    tagClass: 'bg-pink-500/20 text-pink-400 border border-pink-500/20'
+  });
+  POTS.registerPass({
+    id: 'passLJ', name: 'Pass LJ: Ljumske', aliases: ['Pass LJ'], showOnHome: false, privateOnly: true,
+    ids: function (s) { return root.GroinPrep.ids(s.groinPrep); },
+    allIds: function () { return root.GroinPrep.ids(); },
+    subtitle: 'Förberedelse · Valfri före cykling', tag: 'LJ',
+    titleClass: 'text-rose-400', subtitleClass: 'text-rose-400/50', durationClass: 'text-rose-500/40',
+    tagClass: 'bg-rose-500/20 text-rose-400 border border-rose-500/20'
+  });
+
+  // --- Programstyrka A/B (helkropp, hemmabaserade; se docs/CHOP_STRENGTH.md) ---
+  // Ordning: liggande → sidoläge/mage → sittande sist (aldrig stående). Stora benmuskler först, vadpress/rodd sist.
+  // rest = passets egna standardvilor (sekunder); användaren kan ändra dem i Inställningar.
+  var CHOP_STRENGTH_REST = { setRest: 30, exRest: 45 };
+  POTS.registerPass({
+    id: 'chopOrigA', name: 'Styrka A (Kroppsvikt)', aliases: ['CHOP Original A'], showOnHome: false,
+    ids: ['st_p_bro', 'st_p_knapress', 'st_p_sidolyft_v', 'st_p_sidolyft_h', 'st_p_pilates', 'st_p_plankan', 'st_p_benspark', 'st_p_vadpress_a'],
+    supineCalfId: 'st_p_vadpump',
+    subtitle: 'Kroppsvikt · Golv & sittande', estimate: true, tag: 'OA', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
+    durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
+    chopStrength: true, chopStrengthGroup: 'protocol', chopSlot: 'A', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+  POTS.registerPass({
+    id: 'chopOrigB', name: 'Styrka B (Kroppsvikt)', aliases: ['CHOP Original B'], showOnHome: false,
+    ids: ['st_p_raka_ben_v', 'st_p_raka_ben_h', 'st_p_crunch', 'st_p_mussla_v', 'st_p_mussla_h', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h', 'st_p_marsch', 'st_p_vadpress_b'],
+    supineCalfId: 'st_p_vadpump',
+    subtitle: 'Kroppsvikt · Golv & sittande', estimate: true, tag: 'OB', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
+    durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
+    chopStrength: true, chopStrengthGroup: 'protocol', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+  POTS.registerPass({
+    id: 'chopA', name: 'Styrka A (Redskap)', aliases: ['CHOP Styrka A'], showOnHome: false,
+    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_deadbug', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_vadpress'],
+    supineCalfId: 'st_eq_vadpress_ligg',
+    subtitle: 'Band & hantlar · Hemma', estimate: true, tag: 'CA', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
+    durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
+    chopStrength: true, chopStrengthGroup: 'equipment', chopSlot: 'A', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+  POTS.registerPass({
+    id: 'chopB', name: 'Styrka B (Redskap)', aliases: ['CHOP Styrka B'], showOnHome: false,
+    ids: ['st_b_raka_ben_v', 'st_b_raka_ben_h', 'st_b_crunch', 'st_b_mussla_v', 'st_b_mussla_h', 'st_b_hamstringcurl_v', 'st_b_hamstringcurl_h', 'st_b_ryggextension', 'st_b_rodd', 'st_b_vadpress'],
+    supineCalfId: 'st_eq_vadpress_ligg',
+    subtitle: 'Band & hantlar · Hemma', estimate: true, tag: 'CB', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
+    durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
+    chopStrength: true, chopStrengthGroup: 'equipment', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+
+  POTS.getPass3Ids = getPass3Ids;
+  POTS.PASS_2_DAYS = PASS_2_DAYS;
+
+  var CHOP_STRENGTH_IDS = ['chopOrigA', 'chopOrigB', 'chopA', 'chopB'];
+  POTS.CHOP_STRENGTH_MODES = ['protocol', 'equipment', 'mix'];
+
+  POTS.chopStrengthPassesForMode = function (mode) {
+    var m = mode === 'protocol' || mode === 'mix' ? mode : 'equipment';
+    return POTS.PASSES.filter(function (p) {
+      if (!p.chopStrength) return false;
+      if (m === 'mix') return true;
+      return p.chopStrengthGroup === m;
+    });
+  };
+
+  // Nästa CHOP-styrkepass: alltid A → B → A → B utifrån vald profil ('protocol' | 'equipment' | 'mix') och historiken (senaste först).
+  POTS.nextChopStrengthId = function (history, mode) {
+    var m = mode === 'protocol' || mode === 'mix' ? mode : 'equipment';
+    var last = (history || []).find(function (h) {
+      if (!h || !h.name) return false;
+      var p = POTS.getPassByName(h.name);
+      return !!(p && p.chopStrength);
+    });
+    var lastPass = last ? POTS.getPassByName(last.name) : null;
+    if (m === 'mix') {
+      if (!lastPass) return 'chopOrigA';
+      var idx = CHOP_STRENGTH_IDS.indexOf(lastPass.id);
+      return idx >= 0 ? CHOP_STRENGTH_IDS[(idx + 1) % CHOP_STRENGTH_IDS.length] : 'chopOrigA';
+    }
+    var lastIsA = lastPass && lastPass.chopSlot === 'A';
+    if (m === 'protocol') return lastIsA ? 'chopOrigB' : 'chopOrigA';
+    return lastIsA ? 'chopB' : 'chopA';
+  };
+
+  // Alternativa CHOP-pass för snabbbyte: sameSlotId (byt A↔A eller B↔B mellan kroppsvikt och band/hantlar) och otherSlotId (byt A↔B).
+  POTS.altChopStrengthIds = function (nextId) {
+    if (nextId === 'chopOrigA') return { sameSlotId: 'chopA', otherSlotId: 'chopOrigB' };
+    if (nextId === 'chopOrigB') return { sameSlotId: 'chopB', otherSlotId: 'chopOrigA' };
+    if (nextId === 'chopB') return { sameSlotId: 'chopOrigB', otherSlotId: 'chopA' };
+    return { sameSlotId: 'chopOrigA', otherSlotId: 'chopB' };
+  };
+
+  // Alla övnings-id som ingår i något pass (används för mediebiblioteket i Inställningar).
+  POTS.ALL_UNIQUE_IDS = POTS.allExerciseIds();
+})(window);

@@ -1,0 +1,90 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'android/**'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Decode release keystore
+        env:
+          ANDROID_KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_B64" ]; then
+            echo "$ANDROID_KEYSTORE_B64" | base64 --decode > android/app/release.jks
+          fi
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle assembleRelease
+
+      - name: Prepare APK file
+        run: cp android/app/build/outputs/apk/release/app-release.apk posturepacer.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: posturepacer-android-apk
+          path: posturepacer.apk
+          retention-days: 30
+
+      - name: Publish direct download release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          V_CODE=$(grep -oP 'versionCode\s+\K\d+' android/app/build.gradle | head -n1)
+          V_NAME=$(grep -oP 'versionName\s+"\K[^"]+' android/app/build.gradle | head -n1)
+          APK_SHA256=$(sha256sum posturepacer.apk | awk '{print $1}')
+          NOTES="Direct download of latest PosturePacer Android APK (v${V_NAME}, versionCode=${V_CODE}) from commit ${{ github.sha }}.\n\nSHA-256: \`${APK_SHA256}\`"
+          if gh release view android-latest >/dev/null 2>&1; then
+            gh release upload android-latest posturepacer.apk --clobber
+            gh release edit android-latest --title "PosturePacer Android (v${V_NAME})" --notes "$(printf '%b' "$NOTES")"
+          else
+            gh release create android-latest posturepacer.apk --title "PosturePacer Android (v${V_NAME})" --notes "$(printf '%b' "$NOTES")"
+          fi
+
+      - name: Publish APK to Vercel static downloads
+        run: |
+          mkdir -p downloads
+          cp posturepacer.apk downloads/posturepacer.apk
+          V_CODE=$(grep -oP 'versionCode\s+\K\d+' android/app/build.gradle | head -n1)
+          V_NAME=$(grep -oP 'versionName\s+"\K[^"]+' android/app/build.gradle | head -n1)
+          APK_SHA256=$(sha256sum downloads/posturepacer.apk | awk '{print $1}')
+          printf '{\n  "versionCode": %s,\n  "versionName": "%s",\n  "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",\n  "apkSha256": "%s"\n}\n' "$V_CODE" "$V_NAME" "$APK_SHA256" > android-version.json
+          git config user.name "PosturePacer"
+          git config user.email "368590785+PosturePacer@users.noreply.github.com"
+          git add downloads/posturepacer.apk android-version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish signed Android APK v${V_NAME} (versionCode ${V_CODE}) for in-app updates [skip ci]"
+            git pull --rebase origin main
+            git push origin main
+          fi
+
