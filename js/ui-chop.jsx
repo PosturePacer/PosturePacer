@@ -2166,8 +2166,8 @@
                 <div className="rounded-[14px] bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-[11px] pt-ink-2 leading-relaxed mb-4">
                   <span className="pt-ink font-semibold">{tr('Privat & lokalt:', 'Private & local:')}</span>{' '}
                   {tr(
-                    'All din träningsdata lagras lokalt på din enhet, är bara tillgänglig för dig och delas aldrig — inget konto och ingen molnlagring.',
-                    'All your workout data is stored locally on your device, only accessible by you, and never shared — no account and no cloud storage.'
+                    'All din träningsdata lagras lokalt på din enhet utan konto eller molnlagring (det enda undantaget är om du själv aktiverar valfri AI-import med egen Google Gemini-nyckel).',
+                    'All your workout data is stored locally on your device with no account or cloud storage (the only exception is if you actively use optional AI import with your own Google Gemini key).'
                   )}
                 </div>
               )}

@@ -2,12 +2,12 @@
   'use strict';
   var activities = { cycling: 'Cykling', rowing: 'Rodd', cross: 'Crosstrainer', walking: 'Gång' };
   var catalog = {
-    ham: { name: 'Baksida lår', posture: 'liggande', bilateral: true, source: 'NHS', gif: 'assets/exercises/str_ham_{side}.gif', instruction: 'Ligg på rygg med andra benet böjt. Stöd bakom låret och lyft benet varsamt med mjukt knä. Bara lätt, smärtfri sträckning.' },
-    quad: { name: 'Framsida lår', posture: 'liggande', bilateral: true, source: 'NHS', gif: 'assets/exercises/str_quad_{side}.gif', instruction: 'Ligg på sidan med stöd under huvudet. För övre hälen varsamt mot sätet utan att vrida knät. Hoppa över vid obehag.' },
-    glute: { name: 'Säte', posture: 'liggande', bilateral: true, source: 'NHS, anpassad', gif: 'assets/exercises/str_glute_{side}.gif', instruction: 'Ligg på rygg med böjda knän. Lägg fotleden över motsatt lår (figur 4) och dra varsamt det undre låret mot dig, eller låt foten stå kvar i golvet. Justera vinkeln så att det känns i sätet utan nyp i ljumsken.' },
-    calf: { name: 'Vad', posture: 'sittande', bilateral: true, source: 'NHS, sittande anpassning', gif: 'assets/exercises/str_calf_{side}.gif', instruction: 'Sitt med ryggstöd och mjukt knä. Lägg en handduk runt framfoten och för foten varsamt mot dig. Undvik kraftig sträckning.' },
-    chest: { name: 'Bröst och axlar', posture: 'liggande', source: 'NHS: sittande bröststretch, liggande anpassning', gif: 'assets/exercises/str_chest.gif', instruction: 'Ligg på rygg med böjda knän. Vila armarna snett ut på kuddar i bekväm höjd. Pressa inte axlarna mot golvet.' },
-    back: { name: 'Övre rygg', posture: 'sittande', bilateral: true, source: 'NHS: sittande övningar, försiktig anpassning', gif: 'assets/exercises/str_back_{side}.gif', instruction: 'Sitt stadigt med korsade armar. Vrid överkroppen lugnt utan att flytta höfterna. Håll 5 s, vila 2 s. Inga ytterlägen.' }
+    ham: { name: 'Baksida lår', posture: 'liggande', bilateral: true, gif: 'assets/exercises/str_ham_{side}.gif', instruction: 'Ligg på rygg med andra benet böjt. Stöd bakom låret och lyft benet varsamt med mjukt knä. Bara lätt, smärtfri sträckning.' },
+    quad: { name: 'Framsida lår', posture: 'liggande', bilateral: true, gif: 'assets/exercises/str_quad_{side}.gif', instruction: 'Ligg på sidan med stöd under huvudet. För övre hälen varsamt mot sätet utan att vrida knät. Hoppa över vid obehag.' },
+    glute: { name: 'Säte', posture: 'liggande', bilateral: true, gif: 'assets/exercises/str_glute_{side}.gif', instruction: 'Ligg på rygg med böjda knän. Lägg fotleden över motsatt lår (figur 4) och dra varsamt det undre låret mot dig, eller låt foten stå kvar i golvet. Justera vinkeln så att det känns i sätet utan nyp i ljumsken.' },
+    calf: { name: 'Vad', posture: 'sittande', bilateral: true, gif: 'assets/exercises/str_calf_{side}.gif', instruction: 'Sitt med ryggstöd och mjukt knä. Lägg en handduk runt framfoten och för foten varsamt mot dig. Undvik kraftig sträckning.' },
+    chest: { name: 'Bröst och axlar', posture: 'liggande', gif: 'assets/exercises/str_chest.gif', instruction: 'Ligg på rygg med böjda knän. Vila armarna snett ut på kuddar i bekväm höjd. Pressa inte axlarna mot golvet.' },
+    back: { name: 'Övre rygg', posture: 'sittande', bilateral: true, gif: 'assets/exercises/str_back_{side}.gif', instruction: 'Sitt stadigt med korsade armar. Vrid överkroppen lugnt utan att flytta höfterna. Håll 5 s, vila 2 s. Inga ytterlägen.' }
   };
   var mapping = {
     st_a_bro: ['glute'], st_a_benpress: ['quad', 'glute'], st_a_brostpress: ['chest'], st_a_sidolyft: ['glute'], st_a_vadpress: ['calf'],

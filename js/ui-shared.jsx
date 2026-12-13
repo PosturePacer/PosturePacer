@@ -1381,8 +1381,8 @@
               {tr('Bra att veta om din data:', 'Good to know about your data:')}
             </span>{' '}
             {tr(
-              'All data lagras lokalt på din enhet, är bara tillgänglig för dig och delas aldrig (inget konto eller moln).',
-              'All data is stored locally on your device, only accessible by you, and never shared (no account or cloud).'
+              'All data lagras lokalt på din enhet utan konto eller moln (det enda undantaget är om du själv aktiverar valfri AI-import med egen Google Gemini-nyckel).',
+              'All data is stored locally on your device with no account or cloud (the only exception is if you actively use optional AI import with your own Google Gemini key).'
             )}{' '}
             {isOnboarding
               ? tr(

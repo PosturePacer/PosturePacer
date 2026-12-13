@@ -2,12 +2,11 @@
 (function (root) {
   'use strict';
 
-  // Endast permanent data. Pågående pass (chop_timer_v1, chop_hr_session_v1) och hemlig Gemini-nyckel (pots_gemini_key_v1) tas inte med.
-  var KEYS = ['pots_v109', 'chop_v1', 'adapt_v1', 'hr_log_v1', 'hr_prefs_v1', 'hr_last_device_v1', 'pots_lang_v1', 'pots_theme_v1', 'pots_ai_privacy_ack_v1', 'breathing_v1'];
+  // Endast permanent data. Pågående pass (chop_timer_v1, chop_hr_session_v1), AI-samtycke (pots_ai_privacy_ack_v1) och hemlig Gemini-nyckel (pots_gemini_key_v1) tas inte med.
+  var KEYS = ['pots_v109', 'chop_v1', 'adapt_v1', 'hr_log_v1', 'hr_prefs_v1', 'hr_last_device_v1', 'pots_lang_v1', 'pots_theme_v1', 'breathing_v1'];
   var PLAIN_KEYS = {
     pots_lang_v1: function (v) { return v === 'sv' || v === 'en'; },
-    pots_theme_v1: function (v) { return v === 'nordic' || v === 'daylight' || v === 'midnight'; },
-    pots_ai_privacy_ack_v1: function (v) { return v === '1' || v === '0'; }
+    pots_theme_v1: function (v) { return v === 'nordic' || v === 'daylight' || v === 'midnight'; }
   };
   var META_KEY = 'pots_backup_meta';
   var APP = 'posturepacer-backup';
@@ -85,14 +84,15 @@
     if (!ns || typeof ns.loadSnapshot !== 'function') return false;
     try {
       var st = store(s);
-      if (hasData(st)) { syncToNative(st); return false; }
+      var hasNonLangData = KEYS.some(function (k) { return k !== 'pots_lang_v1' && st.getItem(k) != null; });
+      if (hasNonLangData) { syncToNative(st); return false; }
       var raw = ns.loadSnapshot();
       if (!raw) return false;
       var snap = JSON.parse(raw);
       if (!snap || typeof snap !== 'object') return false;
       var restored = false;
       KEYS.concat([META_KEY]).forEach(function (k) {
-        if (typeof snap[k] === 'string') { st.setItem(k, snap[k]); restored = true; }
+        if (typeof snap[k] === 'string' && (k !== 'pots_lang_v1' || st.getItem(k) == null)) { st.setItem(k, snap[k]); restored = true; }
       });
       return restored;
     } catch (e) { return false; }
@@ -114,7 +114,7 @@
     } catch (e) { return { supported: true, persisted: false }; }
   }
 
-  var EXTRA_CLEAR_KEYS = ['pots_gemini_key_v1', 'chop_timer_v1', 'chop_hr_session_v1', 'pots_private_v1', 'pots_android_dismissed_vcode', 'pots_demo_seed_v1'];
+  var EXTRA_CLEAR_KEYS = ['pots_gemini_key_v1', 'pots_ai_privacy_ack_v1', 'chop_timer_v1', 'chop_hr_session_v1', 'pots_private_v1', 'pots_android_dismissed_vcode', 'pots_demo_seed_v1'];
 
   function clearAll(s) {
     var st = store(s);

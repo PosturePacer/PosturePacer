@@ -442,10 +442,40 @@
     if (!/xmlns\s*=/i.test(svg)) {
       svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
     }
+    if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
+      try {
+        var doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        var rootEl = doc && doc.documentElement;
+        if (rootEl && rootEl.tagName && rootEl.tagName.toLowerCase() === 'svg' && !doc.getElementsByTagName('parsererror').length) {
+          var ALLOWED_TAGS = { svg: 1, g: 1, path: 1, circle: 1, ellipse: 1, rect: 1, line: 1, polyline: 1, polygon: 1, defs: 1, lineargradient: 1, radialgradient: 1, stop: 1, title: 1 };
+          var walk = function (node) {
+            var children = Array.prototype.slice.call(node.childNodes || []);
+            children.forEach(function (ch) {
+              if (ch.nodeType === 1) {
+                var tag = (ch.tagName || '').toLowerCase();
+                if (!ALLOWED_TAGS[tag]) { node.removeChild(ch); return; }
+                Array.prototype.slice.call(ch.attributes || []).forEach(function (attr) {
+                  var an = (attr.name || '').toLowerCase();
+                  var av = String(attr.value || '');
+                  if (an.indexOf('on') === 0 || an === 'href' || an === 'xlink:href' || /javascript:|data:|https?:|@import/i.test(av)) {
+                    ch.removeAttribute(attr.name);
+                  }
+                });
+                walk(ch);
+              }
+            });
+          };
+          walk(rootEl);
+          svg = new XMLSerializer().serializeToString(rootEl);
+          return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+      } catch (e) {}
+    }
     svg = svg
-      .replace(/<script[\s\S]*?<\/script>/gi, '')
-      .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
-      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/<script[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, '')
+      .replace(/<(?:image|iframe|object|embed|use)\b[^>]*\/?>/gi, '')
+      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
       .replace(/javascript:/gi, '')
       .replace(/@import[^;]*;?/gi, '')
       .replace(/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:)[^)]*\)/gi, 'none');

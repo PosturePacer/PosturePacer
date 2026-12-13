@@ -4722,6 +4722,9 @@
               <>
                 {/* Vinnarkort */}
                 <div className="glass-card rounded-[24px] p-5 space-y-2.5">
+                  <div className="text-[10px] text-white/45 leading-snug">
+                    {tr('Endast informativt friskvårds- och avslappningsmått — ingen medicinsk mätning.', 'Informational wellness & relaxation guide only — not a medical measurement.')}
+                  </div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-300">
                       {tr('Föreslaget lugnt tempo', 'Suggested comfortable pace')}

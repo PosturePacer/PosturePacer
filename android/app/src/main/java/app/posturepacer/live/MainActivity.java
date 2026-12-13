@@ -718,6 +718,13 @@ public class MainActivity extends Activity {
                         os.flush();
                     }
                 } else {
+                    if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                        runOnUiThread(() -> {
+                            requestPermissions(new String[]{ Manifest.permission.WRITE_EXTERNAL_STORAGE }, 104);
+                            Toast.makeText(MainActivity.this, "Please allow storage permission and tap save again.", Toast.LENGTH_LONG).show();
+                        });
+                        return false;
+                    }
                     File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
                     if (!dir.exists()) dir.mkdirs();
                     File out = new File(dir, finalName);

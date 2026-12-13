@@ -292,13 +292,21 @@
                   <li>{tr('Beskär bilden hårt så att enbart själva övningarna, set och reps syns.', 'Crop tightly so only the exercises, sets, and reps are visible.')}</li>
                   <li>{tr('Ladda inte upp skärmdumpar från patientportaler eller journalappar där person- eller vårdgivaruppgifter syns.', 'Do not upload screenshots from patient portals or medical apps where personal or clinician details appear.')}</li>
                 </ul>
-                {!privacyAck && (
+                {!privacyAck ? (
                   <button
                     type="button"
                     onClick={acknowledgePrivacy}
                     className="w-full mt-1 py-2.5 rounded-[12px] pt-btn-sand text-[11px] font-black uppercase tracking-widest active:scale-[0.98] transition-all"
                   >
                     {tr('Jag förstår och döljer känsliga uppgifter', 'I understand and will hide personal details')}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => { try { localStorage.removeItem('pots_ai_privacy_ack_v1'); } catch {} setPrivacyAck(false); }}
+                    className="w-full mt-1 py-2 rounded-[12px] bg-white/[0.06] border border-white/10 text-[10px] font-bold text-white/65 hover:text-white/90 active:scale-[0.98] transition-all"
+                  >
+                    {tr('Återkalla AI-samtycke', 'Revoke AI consent')}
                   </button>
                 )}
               </section>

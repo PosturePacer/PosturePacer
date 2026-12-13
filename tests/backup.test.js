@@ -32,7 +32,7 @@ test('export -> import till tom lagring ger identisk data', () => {
   assert.strictEqual(t.m.hr_log_v1, '[1,2]');
   assert.strictEqual(t.m.hr_last_device_v1, '{"id":"h10","name":"Polar H10"}');
   assert.strictEqual(t.m.pots_theme_v1, 'daylight');
-  assert.strictEqual(t.m.pots_ai_privacy_ack_v1, '1');
+  assert.strictEqual(t.m.pots_ai_privacy_ack_v1, undefined);
   assert.strictEqual(t.m.breathing_v1, '{"version":1,"rfResult":{"bpm":5.5},"sessions":[{"id":"bs_1"}]}');
 });
 test('import avvisar fel fil och skadad data utan att skriva något', () => {
@@ -40,7 +40,6 @@ test('import avvisar fel fil och skadad data utan att skriva något', () => {
   assert.strictEqual(B.importAll(t, { app: 'annat' }).ok, false);
   assert.strictEqual(B.importAll(t, { app: 'pots-pro-backup', data: { pots_v109: '{trasig', chop_v1: '{}' } }).ok, false);
   assert.strictEqual(B.importAll(t, { app: 'pots-pro-backup', data: { pots_theme_v1: 'neon_invalid' } }).ok, false);
-  assert.strictEqual(B.importAll(t, { app: 'pots-pro-backup', data: { pots_ai_privacy_ack_v1: 'yes' } }).ok, false);
   assert.strictEqual(t.m.pots_v109, 'orört'); assert.ok(!('chop_v1' in t.m));
 });
 test('import ignorerar okända nycklar', () => {
