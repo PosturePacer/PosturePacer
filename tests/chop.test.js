@@ -1,0 +1,200 @@
+// Kör: node tests/chop.test.js
+const assert = require('assert');
+const CHOP = require('../js/chop-program.js');
+const E = require('../js/chop-engine.js');
+
+let passed = 0;
+function test(name, fn) {
+  try { fn(); passed++; console.log('  ok  ' + name); }
+  catch (e) { console.error('  FAIL ' + name + '\n       ' + e.message); process.exitCode = 1; }
+}
+const day = (m, w, dow) => CHOP.DAYS[CHOP.weekStartIndex(m, w) + dow];
+
+console.log('Program data');
+test('8 månader, rätt antal veckor', () => {
+  assert.deepStrictEqual(CHOP.MONTHS.map(m => m.weeks.length), [4, 5, 4, 4, 4, 4, 4, 5]);
+  assert.strictEqual(CHOP.DAYS.length, 34 * 7);
+});
+test('Månad 1 v1 må: 10+3+2+3+10 = 28 min', () => {
+  const d = day(1, 1, 1);
+  assert.strictEqual(d.cardio.totalMin, 28);
+  assert.deepStrictEqual(d.cardio.segments.map(s => s.zone), ['warmup', 'base', 'active_rest', 'base', 'cooldown']);
+  assert.strictEqual(d.cardio.mode, '1');
+});
+test('Månad 2 v1 fr: tre 8-min block', () => {
+  const d = day(2, 1, 5);
+  assert.strictEqual(d.cardio.segments.filter(s => s.zone === 'base').length, 3);
+  assert.strictEqual(d.cardio.totalMin, 10 + 8 * 3 + 2 * 2 + 10);
+});
+test('Månad 3 v2: MSS fredag följs av recovery lördag', () => {
+  assert.strictEqual(day(3, 2, 5).kind, 'mss');
+  assert.strictEqual(day(3, 2, 6).kind, 'recovery');
+  assert.strictEqual(day(3, 2, 6).cardio.totalMin, 40);
+});
+test('Månad 4 lägen', () => {
+  assert.strictEqual(day(4, 1, 3).cardio.mode, '2');
+  assert.strictEqual(day(4, 2, 0).cardio.mode, '1 or 2');
+  assert.strictEqual(day(4, 4, 4).cardio.mode, '2 or 3');
+  assert.ok(day(4, 3, 2).rest);
+});
+test('Månad 5 tryckfel tolkat som 30 min', () => {
+  assert.strictEqual(day(5, 2, 3).cardio.segments[1].minutes, 30);
+  assert.strictEqual(day(5, 2, 3).kind, 'mss');
+  assert.strictEqual(day(5, 3, 3).cardio.segments[1].minutes, 30);
+});
+test('Månad 5 v2 to: recovery + styrka', () => {
+  const d = day(5, 2, 4);
+  assert.deepStrictEqual(d.parts, ['cardio', 'strength']);
+  assert.strictEqual(d.kind, 'recovery');
+});
+test('Intervaller 5x2: 5 race, 4 vila, + REC20', () => {
+  const d = day(7, 2, 1);
+  const z = d.cardio.segments.map(s => s.zone);
+  assert.strictEqual(z.filter(x => x === 'race').length, 5);
+  assert.strictEqual(z.filter(x => x === 'interval_rest').length, 4);
+  assert.strictEqual(z[z.length - 1], 'recovery');
+  assert.strictEqual(d.cardio.totalMin, 10 + 5 * 2 + 4 * 2 + 10 + 20);
+});
+test('Månad 8 v4 ti: 10x2', () => {
+  assert.strictEqual(day(8, 4, 2).cardio.segments.filter(s => s.zone === 'race').length, 10);
+});
+test('Antal pass per typ', () => {
+  const count = k => CHOP.DAYS.filter(d => d.kind === k).length;
+  assert.strictEqual(count('interval'), 3 + 4 + 4);
+  assert.ok(count('mss') > 10);
+  assert.ok(CHOP.DAYS.every(d => d.rest || d.parts.length > 0));
+});
+test('describeDay', () => {
+  assert.strictEqual(CHOP.describeDay(day(1, 1, 1)), '3 BP · 2 Vila · 3 BP');
+  assert.strictEqual(CHOP.describeDay(day(7, 2, 1)), '5×2 min intervaller');
+  assert.strictEqual(CHOP.describeDay(day(5, 2, 4)), '40 min Recovery + Styrka');
+});
+test('zoneTarget använder egna zoner', () => {
+  assert.strictEqual(CHOP.zoneTarget('base', { ...CHOP.DEFAULT_ZONES, bpLow: 120 }).text, '120–145');
+});
+test('estimateZonesByAge följer publicerad CHOP/Modified Dallas-formel (HRR -> MSS -> 75-85% av MSS)', () => {
+  assert.strictEqual(CHOP.estimateZonesByAge(''), null);
+  assert.strictEqual(CHOP.estimateZonesByAge(8), null);
+  assert.strictEqual(CHOP.estimateZonesByAge(17), null);
+  // Referensexempel (PMC6023605 Tabell 4): 20 år, liggande vilopuls 76 bpm
+  const z20 = CHOP.estimateZonesByAge(20, 76);
+  assert.strictEqual(z20.mssLow, 164);
+  assert.strictEqual(z20.mssHigh, 174);
+  assert.strictEqual(z20.bpLow, 127);
+  assert.strictEqual(z20.bpHigh, 144);
+  assert.strictEqual(z20.rpLow, 175);
+  assert.strictEqual(z20.rpHigh, 185);
+  assert.strictEqual(z20.recMax, 127);
+  assert.strictEqual(z20.assumedRestingHr, false);
+  const z45 = CHOP.estimateZonesByAge(45);
+  assert.strictEqual(z45.assumedRestingHr, true);
+  assert.ok(z45.bpLow < z20.bpLow && z45.rpHigh < z20.rpHigh);
+  assert.ok(z45.bpLow < z45.bpHigh && z45.bpHigh < z45.mssLow && z45.mssLow < z45.mssHigh && z45.mssHigh < z45.rpLow);
+});
+test('modeStage och POSTURE_TRANSITION_GUIDE', () => {
+  assert.strictEqual(CHOP.modeStage('1'), 'recumbent');
+  assert.strictEqual(CHOP.modeStage('1 or 2'), 'transition');
+  assert.strictEqual(CHOP.modeStage('1-2'), 'transition');
+  assert.strictEqual(CHOP.modeStage('2'), 'transition');
+  assert.strictEqual(CHOP.modeStage('2 or 3'), 'upright');
+  assert.strictEqual(CHOP.modeStage('2-3'), 'upright');
+  assert.strictEqual(CHOP.modeStage('3'), 'upright');
+  assert.strictEqual(CHOP.modeStage('any'), 'any');
+  const g = CHOP.POSTURE_TRANSITION_GUIDE;
+  assert.ok(g && g.title && g.intro && g.ready && g.pemNote);
+  assert.strictEqual(g.options.length, 4);
+});
+
+console.log('Engine');
+const T = '2026-11-09'; // måndag
+test('Start hoppar över inledande vilodag', () => {
+  const s = E.start(E.defaultState(), 1, 1, T);
+  assert.strictEqual(s.idx, CHOP.weekStartIndex(1, 1) + 1);
+  assert.strictEqual(E.status(s, T), 'today');
+});
+test('Klar cardio -> nästa dag imorgon', () => {
+  let s = E.start(E.defaultState(), 1, 1, T);
+  s = E.completePart(s, 'cardio', T);
+  assert.strictEqual(s.idx, 2);
+  assert.strictEqual(s.activeFrom, '2026-11-10');
+  assert.strictEqual(E.status(s, T), 'done');
+  assert.strictEqual(E.status(s, '2026-11-10'), 'today');
+});
+test('Träningsdag väntar, vilodag passeras automatiskt', () => {
+  let s = E.start(E.defaultState(), 1, 1, T);
+  s = E.goTo(s, 5, T); // fredag
+  s = E.completePart(s, 'cardio', T); // -> lördag (vila) från 11-10
+  assert.strictEqual(s.idx, 6);
+  s = E.sync(s, '2026-11-10');
+  assert.strictEqual(s.idx, 6, 'vilodag är dagens');
+  s = E.sync(s, '2026-11-11');
+  assert.strictEqual(s.idx, 7, 'söndag v2 (vila) är dagens');
+  s = E.sync(s, '2026-11-15');
+  assert.strictEqual(s.idx, 8, 'stannar på måndag v2 (träning)');
+  s = E.sync(s, '2026-11-20');
+  assert.strictEqual(s.idx, 8, 'träning väntar');
+});
+test('Kombinerad dag kräver båda delar', () => {
+  let s = E.start(E.defaultState(), 5, 2, T);
+  s = E.goTo(s, CHOP.weekStartIndex(5, 2) + 4, T);
+  const idx = s.idx;
+  s = E.completePart(s, 'cardio', T);
+  assert.strictEqual(s.idx, idx);
+  s = E.completePart(s, 'strength', T);
+  assert.strictEqual(s.idx, idx + 1);
+});
+test('Del som inte finns ignoreras', () => {
+  let s = E.start(E.defaultState(), 1, 1, T);
+  assert.strictEqual(E.completePart(s, 'strength', T), s);
+});
+test('Bakåt nollställer klara dagar framåt', () => {
+  let s = E.start(E.defaultState(), 1, 1, T);
+  s = E.completePart(s, 'cardio', T);
+  s = E.completePart(E.sync(s, '2026-11-10'), 'strength', '2026-11-10');
+  assert.ok(E.isDayComplete(s, 1));
+  s = E.shiftWeek(s, 0, '2026-11-11');
+  assert.strictEqual(s.idx, 0);
+  assert.ok(!E.isDayComplete(s, 1));
+  assert.strictEqual(E.dayStatus(s, 1, '2026-11-11'), 'upcoming');
+});
+test('Vecka fram/bak och gränser', () => {
+  let s = E.start(E.defaultState(), 2, 1, T);
+  s = E.shiftWeek(s, -1, T);
+  assert.strictEqual(s.idx, CHOP.weekStartIndex(1, 4));
+  s = E.goTo(s, -50, T);
+  assert.strictEqual(s.idx, 0);
+  s = E.goTo(s, 99999, T);
+  assert.strictEqual(s.idx, CHOP.DAYS.length - 1);
+});
+test('Sista dagen -> programmet klart', () => {
+  let s = E.start(E.defaultState(), 8, 5, T);
+  s = E.goTo(s, CHOP.DAYS.length - 2, T); // fredag v5
+  s = E.completePart(s, 'cardio', T);
+  s = E.sync(s, '2026-11-12');
+  assert.ok(E.isFinished(s));
+  assert.strictEqual(E.status(s, '2026-11-12'), 'finished');
+});
+test('Missade dagar', () => {
+  let s = E.start(E.defaultState(), 1, 1, T);
+  assert.strictEqual(E.missedInfo(s, '2026-11-11'), null);
+  assert.strictEqual(E.missedInfo(s, '2026-11-13').advice, 'repeat_week');
+  assert.strictEqual(E.missedInfo(s, '2026-11-20').advice, 'back_week');
+  assert.strictEqual(E.missedInfo(s, '2026-12-01').advice, 'restart_month');
+});
+test('Schemalagda vilodagar ger ingen missad-varning', () => {
+  let s = E.start(E.defaultState(), 1, 1, T);
+  s = E.goTo(s, 5, T);                       // fredag
+  s = E.completePart(s, 'cardio', T);        // klar fredag, lördag/söndag vila
+  const mon = E.addDays(T, 3);
+  s = E.sync(s, mon);
+  assert.strictEqual(CHOP.DAYS[s.idx].dayShort, 'Må');
+  assert.strictEqual(E.missedInfo(s, mon), null);
+  assert.strictEqual(E.missedInfo(s, E.addDays(mon, 2)), null);
+  assert.strictEqual(E.missedInfo(s, E.addDays(mon, 3)).advice, 'repeat_week');
+});
+test('Datumhjälp över månadsskifte', () => {
+  assert.strictEqual(E.addDays('2026-11-30', 1), '2026-12-01');
+  assert.strictEqual(E.diffDays('2026-12-30', '2027-01-02'), 3);
+});
+
+console.log(`\n${passed} test(er) gick igenom${process.exitCode ? ', men några misslyckades' : ''}.`);

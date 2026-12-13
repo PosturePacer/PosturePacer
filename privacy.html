@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Privacy Policy &amp; Terms / Integritetspolicy &amp; Villkor – PosturePacer</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px 64px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #131416;
+      color: #e5e7eb;
+      line-height: 1.65;
+    }
+    main {
+      max-width: 740px;
+      margin: 0 auto;
+    }
+    a { color: #7dd3fc; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    h1 { font-size: 1.5rem; margin: 0; color: #fff; }
+    h2 { font-size: 1.1rem; margin: 28px 0 10px; color: #fff; }
+    p, li { color: rgba(255,255,255,0.78); font-size: 0.95rem; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .meta { font-size: 0.85rem; color: rgba(255,255,255,0.5); margin-top: 4px; }
+    .card {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin: 16px 0;
+    }
+    .back {
+      display: inline-block;
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.06);
+      color: #fff;
+      text-decoration: none;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+    hr {
+      border: 0;
+      border-top: 1px solid rgba(255,255,255,0.12);
+      margin: 40px 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Privacy Policy &amp; Terms / Integritetspolicy &amp; Villkor</h1>
+        <div class="meta">PosturePacer · Last updated / Senast uppdaterad: 2026-12-12</div>
+      </div>
+      <a class="back" href="./">← Back to app / Tillbaka</a>
+    </header>
+
+    <div class="card">
+      <strong>Short version / Kort sammanfattning:</strong>
+      PosturePacer is a free, non-commercial, GPLv3 open-source, local-first web and Android app. There are no user accounts, no analytics, no advertising SDKs, and no cloud database. Your workouts, heart-rate logs, breathing sessions, and settings stay on your own device unless you explicitly export a backup, email feedback, enter an external image URL, or connect your own Google Gemini API key.
+    </div>
+
+    <h2>1. Who is responsible (Data Controller)</h2>
+    <p>
+      PosturePacer is maintained as a strictly non-commercial, free, GPLv3 open-source project by an individual developer based in Sweden (<a href="https://github.com/PosturePacer" target="_blank" rel="noopener noreferrer">github.com/PosturePacer</a>).
+      For privacy questions, data-subject requests, or legal notices, contact: <a href="mailto:posturepacer@proton.me">posturepacer@proton.me</a>.
+    </p>
+
+    <h2>2. Data stored locally on your device</h2>
+    <p>All app data is stored exclusively on your device in browser <code>localStorage</code> (and in a local private app mirror on Android with both cloud auto-backup and Android 12+ device-to-device data transfer disabled):</p>
+    <ul>
+      <li>Workout progress, schedule settings, strength levels, and custom workouts.</li>
+      <li>Optional heart-rate session logs and breathing/HRV practice logs.</li>
+      <li>App preferences (language, theme, audio, and disclaimer acknowledgment).</li>
+      <li>Optional user-supplied Google Gemini API key (stored locally only and excluded from backup exports).</li>
+    </ul>
+    <p>
+      The developer has <strong>no access</strong> to data stored on your device. You can export a JSON backup or permanently erase all local data at any time under <strong>Settings → Data</strong> (or by clearing site/app data in your browser or Android settings).
+    </p>
+
+    <h2>3. Network requests, legal bases (GDPR Art. 6 &amp; 13), retention &amp; international transfers</h2>
+    <ul>
+      <li><strong>Web hosting &amp; update checks (Vercel Inc., USA):</strong> When you load the web app — or when the Android app loads the live site and automatically checks <code>android-version.json</code> on launch/resume — standard technical request logs (IP address, user-agent, timestamp) are processed by Vercel to deliver static files securely over HTTPS. <em>Legal basis:</em> legitimate interest in secure static hosting and abuse prevention (GDPR Art. 6(1)(f)). <em>International transfer:</em> Vercel Inc. is a US-based host relying on the EU–US Data Privacy Framework, the UK Extension to the EU–US DPF / UK International Data Transfer Addendum, and Standard Contractual Clauses. Technical logs are retained only according to Vercel's standard infrastructure retention schedule.</li>
+      <li><strong>Bluetooth heart-rate sensors (optional):</strong> Heart-rate data from a paired Bluetooth chest strap or watch is read directly on your device and never transmitted to any server.</li>
+      <li><strong>Optional AI import / illustration (Google Gemini BYOK, Google LLC / USA):</strong> Only if you enter your own Google AI Studio API key and confirm the in-app privacy notice, the selected photo or exercise text is sent directly from your device to Google's Gemini API (<code>generativelanguage.googleapis.com</code>) under your own relationship with Google. Under Google's free-tier API terms, Google may log, review, and use submitted prompts and images to improve its products; avoid uploading identifiable or sensitive medical documents.</li>
+      <li><strong>Optional external exercise image URLs:</strong> If you manually paste a third-party <code>https://</code> image URL into a custom exercise or custom media link, your browser/device will request that image directly from the third-party host, which will see your IP address and user-agent.</li>
+      <li><strong>Email feedback (optional, Proton Mail / Switzerland):</strong> The feedback screen opens your own email app (<code>mailto:posturepacer@proton.me</code>). No third-party form relay is used. <em>Legal basis:</em> legitimate interest in responding to user feedback (GDPR Art. 6(1)(f)) and, if you voluntarily include health details, your explicit consent by sending the email (GDPR Art. 9(2)(a)). <em>Retention:</em> feedback emails are deleted within 30–90 days after your inquiry is resolved. <em>International transfer:</em> Proton Mail is operated by Proton AG in Switzerland (covered by EU and UK adequacy decisions). Please do not include sensitive medical records or personal ID numbers.</li>
+    </ul>
+
+    <h2>4. Age requirement</h2>
+    <p>
+      PosturePacer is intended for adults (18+). If you are under 18, please use the app only with a parent/guardian and healthcare professional's guidance, and do not email personal or health information to the feedback address.
+    </p>
+
+    <h2>5. Your rights (EU/EEA GDPR, UK GDPR, US &amp; Canada)</h2>
+    <ul>
+      <li><strong>EU/EEA &amp; UK:</strong> Because your workout and sensor data remains on your device, you exercise access, portability, and erasure directly in <strong>Settings → Data</strong>. For any emails you send us, you may request access, rectification, restriction, objection, or erasure at any time by emailing <a href="mailto:posturepacer@proton.me">posturepacer@proton.me</a>. You also have the right to lodge a complaint with the Swedish Authority for Privacy Protection (<a href="https://www.imy.se" target="_blank" rel="noopener noreferrer">IMY</a>), the UK Information Commissioner's Office (<a href="https://ico.org.uk" target="_blank" rel="noopener noreferrer">ICO</a>), or your local supervisory authority.</li>
+      <li><strong>United States (including Washington My Health My Data Act &amp; state health privacy laws) &amp; Canada (PIPEDA):</strong> We do not collect, store, share, sell, or geofence consumer health data on any server. Any health-related entries you type stay strictly on your own device unless you voluntarily transmit them to Google Gemini using your own API key.</li>
+    </ul>
+
+    <h2>6. Terms of Use &amp; Governing Law</h2>
+    <ul>
+      <li><strong>Wellness tool only:</strong> PosturePacer is a free, non-commercial, GPLv3 open-source wellness and timer tool. It is not a medical device, does not provide medical advice, diagnosis, or treatment, and is not affiliated with or endorsed by Children's Hospital of Philadelphia (CHOP) or University of Utah / Intermountain Health.</li>
+      <li><strong>No warranty / availability:</strong> The app is provided "as is" without warranties or service-level guarantees; features or hosting may change or be discontinued at any time. Always keep your own local JSON backups.</li>
+      <li><strong>Liability &amp; governing law:</strong> To the maximum extent permitted by mandatory applicable law (without limiting any non-waivable statutory consumer or personal-injury rights in your jurisdiction), the developer is not liable for injury, health outcomes, or data loss arising from use of the app. These terms are governed by the laws of Sweden, subject to mandatory consumer protection rules in your country of residence.</li>
+    </ul>
+
+    <h2>7. Open-source licenses</h2>
+    <p>
+      PosturePacer is licensed under the GNU General Public License v3.0 (GPLv3). Third-party library notices (React, ReactDOM, Babel Standalone, Tailwind CSS) are available in <a href="js/vendor/THIRD_PARTY_LICENSES.txt">THIRD_PARTY_LICENSES.txt</a>.
+    </p>
+
+    <hr />
+
+    <h2>Svensk version (Integritetspolicy &amp; Villkor)</h2>
+    <p>
+      <strong>Personuppgiftsansvarig:</strong> Enskild utvecklare i Sverige (helt icke-kommersiellt, kostnadsfritt öppen källkodsprojekt under GPLv3, <a href="https://github.com/PosturePacer" target="_blank" rel="noopener noreferrer">github.com/PosturePacer</a>). Kontakt: <a href="mailto:posturepacer@proton.me">posturepacer@proton.me</a>.
+    </p>
+    <ul>
+      <li><strong>Endast lokal lagring:</strong> Träningshistorik, programstatus, pulsloggar, andningspass, inställningar och eventuell egen Gemini-nyckel sparas bara lokalt på din enhet (i webbläsarens <code>localStorage</code> och i en lokal privat spegling i Android-appen med både molnbackup och enhets-till-enhetsöverföring avstängd). Inga konton, ingen spårning, inga analys-/reklamcookies och inga molnservrar.</li>
+      <li><strong>Radering &amp; export:</strong> Du kan när som helst exportera en JSON-säkerhetskopia eller permanent radera all lokal data under <strong>Inställningar → Data</strong>.</li>
+      <li><strong>Nätverk, rättslig grund (GDPR), lagringstid &amp; tredjelandsöverföring:</strong>
+        <ul>
+          <li><em>Webbhotell (Vercel Inc., USA):</em> Teknisk anslutningsdata (IP-adress, webbläsare, tidpunkt) behandlas för säker HTTPS-leverans — inklusive när Android-appen laddar sidan och automatiskt kontrollerar <code>android-version.json</code> vid start/återkomst — med stöd av berättigat intresse (GDPR art. 6.1 f). Överföring till USA sker enligt EU–US Data Privacy Framework / standardavtalsklausuler.</li>
+          <li><em>Bluetooth-pulsmätare:</em> Läses enbart lokalt på din enhet och skickas aldrig till någon server.</li>
+          <li><em>Valfri Google Gemini (egen API-nyckel):</em> Skickar endast den bild eller övningstext du aktivt väljer (efter bekräftad integritetsvarning) direkt från din enhet till Google (USA). På Googles gratisnivå kan inskickat material loggas och användas för produktförbättring; undvik känsliga journalhandlingar.</li>
+          <li><em>Externa bildlänkar:</em> Om du själv klistrar in en extern <code>https://</code>-bildlänk i ett eget pass hämtar din webbläsare bilden direkt från den servern (som då ser din IP-adress).</li>
+          <li><em>Feedback via e-post (Proton Mail, Schweiz):</em> Skickas via din egen e-postapp utan formulärtjänst från tredje part. Rättslig grund: berättigat intresse att besvara din fråga (art. 6.1 f) samt uttryckligt samtycke (art. 9.2 a) om du frivilligt anger hälsouppgifter. Mejl raderas inom 30–90 dagar efter att ärendet avslutats. Proton AG i Schweiz omfattas av EU:s adekvansbeslut. Skicka inte personnummer eller känsliga journaluppgifter.</li>
+        </ul>
+      </li>
+      <li><strong>Åldersgräns (18+):</strong> Appen är avsedd för vuxna (18+). Är du under 18 ska den endast användas i samråd med vårdnadshavare och vårdgivare.</li>
+      <li><strong>Dina rättigheter (GDPR):</strong> För lokal data utövar du dina rättigheter direkt under <strong>Inställningar → Data</strong>. För eventuella mejl kan du begära registerutdrag, rättelse eller radering via e-postadressen ovan. Du har också rätt att lämna klagomål till <a href="https://www.imy.se" target="_blank" rel="noopener noreferrer">Integritetsskyddsmyndigheten (IMY)</a>.</li>
+      <li><strong>Användarvillkor &amp; tillämplig lag:</strong> Appen är ett kostnadsfritt, icke-kommersiellt friskvårds- och timerverktyg under GPLv3 — inte en medicinteknisk produkt och utan koppling till CHOP eller University of Utah / Intermountain Health. Den tillhandahålls i befintligt skick utan garantier. I den utsträckning tvingande lagstiftning tillåter (utan att inskränka tvingande konsument- eller personskaderättigheter) ansvarar utvecklaren inte för skada eller dataförlust. Svensk lag tillämpas, med förbehåll för tvingande konsumentskyddsregler.</li>
+      <li><strong>Öppen källkod:</strong> Källkoden är licensierad under GNU GPLv3. Tredjepartslicenser (React, ReactDOM, Babel Standalone, Tailwind CSS) finns i <a href="js/vendor/THIRD_PARTY_LICENSES.txt">THIRD_PARTY_LICENSES.txt</a>.</li>
+    </ul>
+  </main>
+</body>
+</html>
