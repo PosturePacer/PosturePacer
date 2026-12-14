@@ -765,7 +765,8 @@
     );
   }
 
-  function HrZoneGauge({ bpm, target, tolerance, status }) {
+  function HrZoneGauge({ bpm, stats, target, tolerance, status }) {
+    const gradId = useRef('hr-bell-' + Math.random().toString(36).slice(2, 8)).current;
     if (!bpm || !target || target.low == null || target.high == null) return null;
     const tolLow = tolerance && tolerance.low > 0 ? tolerance.low : 0;
     const tolHigh = tolerance && tolerance.high > 0 ? tolerance.high : 0;
@@ -775,20 +776,81 @@
     const span = Math.max(1, max - min);
     const pct = (v) => Math.max(0, Math.min(100, ((v - min) / span) * 100));
     const tolLeft = pct(target.low - tolLow);
-    const tolWidth = Math.max(2, pct(target.high + tolHigh) - tolLeft);
+    const tolRight = pct(target.high + tolHigh);
+    const tolWidth = Math.max(2, tolRight - tolLeft);
     const coreLeft = pct(target.low);
-    const coreWidth = Math.max(4, pct(target.high) - coreLeft);
+    const coreRight = pct(target.high);
+    const coreWidth = Math.max(4, coreRight - coreLeft);
     const markerLeft = pct(bpm);
-    const dotCls = status === 'above' ? 'bg-rose-400' : status === 'below' ? 'bg-amber-300' : 'bg-emerald-300';
+    const liveStatus = bpm > target.high + tolHigh ? 'above' : bpm < target.low - tolLow ? 'below' : (bpm >= target.low && bpm <= target.high ? 'in' : 'near');
+    const dotCls = (liveStatus || status) === 'above' ? 'bg-rose-400' : (liveStatus || status) === 'below' ? 'bg-amber-300' : 'bg-emerald-300';
+
+    // Bell curve over recent rolling window: taller when concentrated (low SD), lower & wider when spread out.
+    const mean = stats && stats.mean != null ? stats.mean : bpm;
+    const rawSd = stats && stats.count >= 2 && stats.sd != null ? stats.sd : 2.2;
+    const minSigma = 1.4;
+    const maxSigma = Math.max(4, span * 0.28);
+    const sigma = Math.max(minSigma, Math.min(maxSigma, rawSd));
+    const peakRatio = Math.max(0.24, Math.min(1, minSigma / sigma));
+    const W = 300;
+    const H = 30;
+    const steps = 64;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const frac = i / steps;
+      const x = frac * W;
+      const v = min + frac * span;
+      const z = (v - mean) / sigma;
+      const g = Math.exp(-0.5 * z * z);
+      const y = H - peakRatio * (H - 3) * g;
+      pts.push(`${x.toFixed(1)},${y.toFixed(2)}`);
+    }
+    const lineD = `M ${pts.join(' L ')}`;
+    const areaD = `M 0,${H} L ${pts.join(' L ')} L ${W},${H} Z`;
+    const coreX1 = (coreLeft / 100) * W;
+    const coreX2 = (coreRight / 100) * W;
+
     return (
       <div className="my-2 px-0.5" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="w-full h-7 block overflow-visible mb-0.5">
+          <defs>
+            <linearGradient id={`${gradId}-fill`} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="rgba(251,191,36,0.30)" />
+              <stop offset={`${tolLeft}%`} stopColor="rgba(251,191,36,0.30)" />
+              <stop offset={`${tolLeft}%`} stopColor="rgba(52,211,153,0.24)" />
+              <stop offset={`${coreLeft}%`} stopColor="rgba(52,211,153,0.24)" />
+              <stop offset={`${coreLeft}%`} stopColor="rgba(52,211,153,0.48)" />
+              <stop offset={`${coreRight}%`} stopColor="rgba(52,211,153,0.48)" />
+              <stop offset={`${coreRight}%`} stopColor="rgba(52,211,153,0.24)" />
+              <stop offset={`${tolRight}%`} stopColor="rgba(52,211,153,0.24)" />
+              <stop offset={`${tolRight}%`} stopColor="rgba(251,113,133,0.32)" />
+              <stop offset="100%" stopColor="rgba(251,113,133,0.32)" />
+            </linearGradient>
+            <linearGradient id={`${gradId}-stroke`} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="rgba(251,191,36,0.80)" />
+              <stop offset={`${tolLeft}%`} stopColor="rgba(251,191,36,0.80)" />
+              <stop offset={`${tolLeft}%`} stopColor="rgba(110,231,183,0.65)" />
+              <stop offset={`${coreLeft}%`} stopColor="rgba(110,231,183,0.65)" />
+              <stop offset={`${coreLeft}%`} stopColor="rgba(110,231,183,0.95)" />
+              <stop offset={`${coreRight}%`} stopColor="rgba(110,231,183,0.95)" />
+              <stop offset={`${coreRight}%`} stopColor="rgba(110,231,183,0.65)" />
+              <stop offset={`${tolRight}%`} stopColor="rgba(110,231,183,0.65)" />
+              <stop offset={`${tolRight}%`} stopColor="rgba(251,113,133,0.85)" />
+              <stop offset="100%" stopColor="rgba(251,113,133,0.85)" />
+            </linearGradient>
+          </defs>
+          <line x1={coreX1} x2={coreX1} y1="2" y2={H} stroke="rgba(52,211,153,0.22)" strokeDasharray="2 2" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <line x1={coreX2} x2={coreX2} y1="2" y2={H} stroke="rgba(52,211,153,0.22)" strokeDasharray="2 2" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <path d={areaD} fill={`url(#${gradId}-fill)`} />
+          <path d={lineD} fill="none" stroke={`url(#${gradId}-stroke)`} strokeWidth="1.75" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        </svg>
         <div className="relative h-2 rounded-full bg-white/10 overflow-visible">
           {(tolLow > 0 || tolHigh > 0) && (
             <div className="absolute top-0 bottom-0 rounded-full bg-emerald-400/20" style={{ left: `${tolLeft}%`, width: `${tolWidth}%` }} />
           )}
           <div className="absolute top-0 bottom-0 rounded-full bg-emerald-400/55" style={{ left: `${coreLeft}%`, width: `${coreWidth}%` }} />
           <div
-            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-[#16191D] shadow transition-all duration-300 ${dotCls}`}
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full border-2 border-[#16191D] shadow transition-all duration-100 ${dotCls}`}
             style={{ left: `${markerLeft}%` }}
           />
         </div>
@@ -973,6 +1035,7 @@
     const smootherRef = useRef(null);
     if (!smootherRef.current) smootherRef.current = HR.createHrSmoother({ windowSec: 8 });
     const smoothLive = live ? smootherRef.current.push(hr.ts, live) : smootherRef.current.value(Date.now());
+    const smoothStats = smootherRef.current.stats ? smootherRef.current.stats() : null;
     const evalBpm = smoothLive != null ? smoothLive : live;
     const zoneTolerance = isAdapt ? HR.ADAPT_ZONE_TOLERANCE : null;
     const hrStatus = beta ? null : HR.zoneStatus(evalBpm, seg.zone, target, zoneTolerance);
@@ -1649,7 +1712,7 @@
                       </div>
                     </div>
                     {!beta && hrStatus && target && target.low != null && target.high != null && (
-                      <HrZoneGauge bpm={evalBpm} target={target} tolerance={zoneTolerance} status={hrStatus} />
+                      <HrZoneGauge bpm={live || evalBpm} stats={smoothStats} target={target} tolerance={zoneTolerance} status={hrStatus} />
                     )}
                     <HrLine values={recRef.current.result(total).curve.slice(-120).map(c => c[1])} band={!beta && target.low != null ? target : null} height={36} />
                   </div>

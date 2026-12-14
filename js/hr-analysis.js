@@ -51,6 +51,20 @@
       return Math.round(sum / samples.length);
     }
 
+    function computeStats() {
+      if (!samples.length) return { mean: null, sd: null, count: 0 };
+      var sum = 0;
+      for (var i = 0; i < samples.length; i++) sum += samples[i].bpm;
+      var mean = sum / samples.length;
+      var varSum = 0;
+      for (var j = 0; j < samples.length; j++) {
+        var d = samples[j].bpm - mean;
+        varSum += d * d;
+      }
+      var sd = samples.length >= 2 ? Math.sqrt(varSum / samples.length) : 0;
+      return { mean: mean, sd: sd, count: samples.length };
+    }
+
     return {
       push: function (tsMs, bpm) {
         if (!tsMs || !bpm || bpm < 30 || bpm > 250) return avg();
@@ -64,6 +78,10 @@
       value: function (nowMs) {
         if (nowMs != null) prune(nowMs);
         return avg();
+      },
+      stats: function (nowMs) {
+        if (nowMs != null) prune(nowMs);
+        return computeStats();
       },
       reset: function () {
         samples = [];

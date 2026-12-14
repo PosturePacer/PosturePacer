@@ -221,8 +221,18 @@ test('createHrSmoother beräknar glidande snitt, deduperar och rensar gamla prov
   assert.strictEqual(sm.push(10000, 99), 98);
   assert.strictEqual(sm.value(25000), null, 'alla prover utanför fönstret rensas');
   sm.push(26000, 94);
+  const st1 = sm.stats();
+  assert.strictEqual(st1.count, 1);
+  assert.strictEqual(st1.mean, 94);
+  assert.strictEqual(st1.sd, 0);
+  sm.push(27000, 98);
+  const st2 = sm.stats();
+  assert.strictEqual(st2.count, 2);
+  assert.strictEqual(st2.mean, 96);
+  assert.strictEqual(st2.sd, 2);
   sm.reset();
   assert.strictEqual(sm.value(26500), null);
+  assert.deepStrictEqual(sm.stats(), { mean: null, sd: null, count: 0 });
 });
 test('zonljud stödjer asymmetrisk marginal (marginLowBpm / marginHighBpm)', () => {
   const a = HR.createZoneCueTracker({ enterDelaySec: 1, leaveDelaySec: 2, marginLowBpm: 5, marginHighBpm: 3 });
