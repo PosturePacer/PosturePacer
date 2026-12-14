@@ -1399,7 +1399,7 @@
     <script type="text/babel" src="js/ui-adapt.jsx?v=34"></script>
     <script type="text/babel" src="js/ui-chop.jsx?v=49"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
-    <script type="text/babel" src="js/ui-breathing.jsx?v=45"></script>
+    <script type="text/babel" src="js/ui-breathing.jsx?v=46"></script>
 
     <script>
       // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
@@ -3702,7 +3702,9 @@
                 {view === 'breathing' && (
                   <BreathingHubView
                     initialAction={breathingInitialAction}
-                    volume={(settings.timerVolume ?? 1) * (settings.masterVolume ?? 1)}
+                    volume={(settings.breathingVolume ?? 1) * (settings.masterVolume ?? 1)}
+                    breathingVolume={settings.breathingVolume ?? 1}
+                    onChangeBreathingVolume={val => persistSetting('breathingVolume', val)}
                     masterVolume={settings.masterVolume ?? 1}
                     notificationsEnabled={settings.notifications?.breathing !== false}
                     onClose={() => setView('home')}
@@ -4382,7 +4384,7 @@
                               />
                             </div>
 
-                            <div className="flex flex-col gap-2.5">
+                            <div className="flex flex-col gap-2.5 border-b border-white/[0.07] pb-4">
                               <div className="flex justify-between items-center">
                                 <span className="text-xs sm:text-sm pt-ink font-medium">{tr('Bromsljud (HSR / tock)', 'Eccentric brake cue')}</span>
                                 <span className="text-[11px] font-mono tabular-nums pt-ink-2">{Number(settings.brakeVolume ?? 1).toFixed(1)}×</span>
@@ -4397,6 +4399,26 @@
                                 }}
                                 className="slider-thin w-full rounded-lg appearance-none cursor-pointer"
                               />
+                            </div>
+
+                            <div className="flex flex-col gap-2.5">
+                              <div className="flex justify-between items-center">
+                                <span className="text-xs sm:text-sm pt-ink font-medium">{tr('Andningsljud', 'Breathing cues')}</span>
+                                <span className="text-[11px] font-mono tabular-nums pt-ink-2">{Math.round((settings.breathingVolume ?? 1) * 100)}%</span>
+                              </div>
+                              <input
+                                type="range" min="0" max="2.5" step="0.1"
+                                value={settings.breathingVolume ?? 1}
+                                onChange={(e) => {
+                                  const val = parseFloat(e.target.value);
+                                  updateSetting('breathingVolume', val);
+                                  if (val > 0) playTone(261.6, 0.2, Math.min(1.0, val * 0.45) * (settings.masterVolume ?? 1), true);
+                                }}
+                                className="slider-thin w-full rounded-lg appearance-none cursor-pointer"
+                              />
+                              <p className="text-[11px] pt-ink-3 leading-snug">
+                                {tr('Kan höjas upp till 250 % om du lyssnar på musik eller podd samtidigt.', 'Can be boosted up to 250% if you listen to music or podcasts at the same time.')}
+                              </p>
                             </div>
                           </section>
                         ) : settingsTab === 'notifications' ? (

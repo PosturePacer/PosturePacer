@@ -69,28 +69,53 @@
     return AUDIO_MODES[(idx + 1 + AUDIO_MODES.length) % AUDIO_MODES.length].id;
   }
 
-  function AudioModePicker({ value, onChange }) {
+  function AudioModePicker({ value, onChange, breathingVolume, onChangeVolume, onPreviewVolume, variant = 'card', pillClassName = '' }) {
     const [open, setOpen] = useState(false);
     const activeMode = AUDIO_MODES.find(m => m.id === value) || AUDIO_MODES[0];
+    const hasVol = typeof onChangeVolume === 'function';
+    const volVal = typeof breathingVolume === 'number' && isFinite(breathingVolume) ? breathingVolume : 1;
+    const volPct = Math.round(volVal * 100);
+    const isMuted = value === 'off' || (hasVol && volVal <= 0.005);
 
     return (
       <>
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="w-full py-2.5 px-3.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.09] transition-all flex items-center justify-between gap-2 text-left"
-        >
-          <div className="min-w-0">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">
-              {tr('Andningsljud', 'Breathing sound')}
+        {variant === 'pill' ? (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            aria-label={tr('Andningsljud och volym', 'Breathing sound and volume')}
+            className={pillClassName || 'px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 hover:bg-white/[0.11] text-[10px] font-bold text-white/75 inline-flex items-center gap-1 transition-colors'}
+          >
+            <svg className="w-3 h-3 opacity-70 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              {isMuted ? (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+              ) : (
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z" />
+              )}
+            </svg>
+            <span>{tr(activeMode.sv, activeMode.en)}</span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="w-full py-2.5 px-3.5 rounded-xl bg-white/[0.05] border border-white/10 hover:bg-white/[0.09] transition-all flex items-center justify-between gap-2 text-left"
+          >
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">
+                {tr('Andningsljud', 'Breathing sound')}
+              </div>
+              <div className="text-xs font-bold text-white truncate mt-0.5">
+                {tr(activeMode.sv, activeMode.en)}
+                {hasVol && value !== 'off' && (
+                  <span className="font-mono font-normal text-white/55 ml-1.5">· {volPct}%</span>
+                )}
+                <span className="font-normal text-white/45 ml-1.5">· {tr(activeMode.descSv, activeMode.descEn)}</span>
+              </div>
             </div>
-            <div className="text-xs font-bold text-white truncate mt-0.5">
-              {tr(activeMode.sv, activeMode.en)}
-              <span className="font-normal text-white/45 ml-1.5">· {tr(activeMode.descSv, activeMode.descEn)}</span>
-            </div>
-          </div>
-          <span className="text-white/45 text-sm font-bold shrink-0">›</span>
-        </button>
+            <span className="text-white/45 text-sm font-bold shrink-0">›</span>
+          </button>
+        )}
 
         {open && (
           <div
@@ -98,12 +123,12 @@
             onClick={() => setOpen(false)}
           >
             <div
-              className="w-full max-w-sm rounded-[24px] bg-[#16181c] border border-white/10 p-4 sm:p-5 space-y-3 shadow-2xl"
+              className="w-full max-w-sm rounded-[24px] bg-[#16181c] border border-white/10 p-4 sm:p-5 space-y-3.5 shadow-2xl"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-sm font-bold text-white">{tr('Välj andningsljud', 'Choose breathing sound')}</h3>
+                  <h3 className="text-sm font-bold text-white">{tr('Andningsljud & volym', 'Breathing sound & volume')}</h3>
                   <p className="text-[11px] text-white/45 mt-0.5">
                     {tr('Tryck på ett ljud för att provlyssna.', 'Tap a sound to preview.')}
                   </p>
@@ -116,6 +141,38 @@
                   {tr('Klar', 'Done')}
                 </button>
               </div>
+
+              {hasVol && (
+                <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-white/85">
+                      <svg className="w-3.5 h-3.5 text-sky-300/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" />
+                      </svg>
+                      <span>{tr('Volym', 'Volume')}</span>
+                    </div>
+                    <span className="text-[11px] font-mono tabular-nums text-sky-300 font-bold">{volPct}%</span>
+                  </div>
+                  <input
+                    type="range"
+                    min="0"
+                    max="2.5"
+                    step="0.1"
+                    value={volVal}
+                    onChange={(e) => {
+                      const nextVol = parseFloat(e.target.value);
+                      onChangeVolume(nextVol);
+                      if (onPreviewVolume) onPreviewVolume(nextVol);
+                    }}
+                    className="slider-thin w-full rounded-lg appearance-none cursor-pointer"
+                  />
+                  <div className="flex items-center justify-between text-[10px] text-white/35 font-mono">
+                    <span>0%</span>
+                    <span>100%</span>
+                    <span>250%</span>
+                  </div>
+                </div>
+              )}
 
               <div className="space-y-1.5">
                 {AUDIO_MODES.map(m => {
@@ -285,7 +342,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.55, Math.max(0.02, vol * 0.45));
+      const v = Math.min(1.15, Math.max(0.02, vol * 0.45));
       const now = c.currentTime;
       // Varmt, mjukt lågregister (max ~294 Hz) med balanserad styrka så inandning känns lika lugn som utandning.
       const notes = phase === 'inhale'
@@ -317,7 +374,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.50, Math.max(0.02, vol * 0.42));
+      const v = Math.min(1.05, Math.max(0.02, vol * 0.42));
       const now = c.currentTime;
       const partials = phase === 'inhale'
         ? [
@@ -474,7 +531,7 @@
         }
         try {
           const targetFreq = 164 + orbScale * 102;
-          const targetAmp = Math.min(0.36, Math.max(0.015, vol * 0.30)) * (phase === 'hold_in' ? 0.55 : (0.55 + 0.45 * orbScale));
+          const targetAmp = Math.min(0.85, Math.max(0.015, vol * 0.30)) * (phase === 'hold_in' ? 0.55 : (0.55 + 0.45 * orbScale));
           toneOsc.frequency.setTargetAtTime(targetFreq, t, 0.08);
           toneGain.gain.setTargetAtTime(targetAmp, t, 0.08);
         } catch (e) {}
@@ -485,7 +542,7 @@
         if (!ensureHumanBreathGraph(c)) return;
         try {
           // Varm och rofylld andning utan vasst white-noise-väs
-          const baseGain = Math.min(0.60, Math.max(0.025, vol * 0.50));
+          const baseGain = Math.min(1.35, Math.max(0.025, vol * 0.50));
           let vel = 0;
           let f1 = 280, f2 = 720, lowCut = 920;
           let g1 = 0.72, g2 = 0.28;
@@ -527,7 +584,7 @@
       if (mode === 'ocean') {
         if (!ensureOceanGraph(c)) return;
         try {
-          const baseGain = Math.min(0.85, Math.max(0.035, vol * 0.72));
+          const baseGain = Math.min(1.80, Math.max(0.035, vol * 0.72));
           let deepAmt = 0.36;
           let bodyCut = 175;
           let bodyAmt = 0.30;
@@ -585,7 +642,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.45, Math.max(0.02, vol * 0.38));
+      const v = Math.min(0.95, Math.max(0.02, vol * 0.38));
       const now = c.currentTime;
       [[293.66, 0, 1.3], [440.0, 0.08, 1.5]].forEach(([freq, delay, dur]) => {
         try {
@@ -608,7 +665,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.40, Math.max(0.02, vol * 0.34));
+      const v = Math.min(0.85, Math.max(0.02, vol * 0.34));
       const now = c.currentTime;
       [[261.63, 0, 1.8], [329.63, 0.14, 1.9], [392.0, 0.28, 2.2]].forEach(([freq, delay, dur]) => {
         try {
@@ -1582,7 +1639,7 @@
   // ---------- AKTIV ANDNINGSSPELARE (DAGLIGT, AKUT DOS, RAMP, EGET TEMPO + AUTO-RESONANS) ----------
   function BreathingPacerView({
     title, subtitle, mode, preset, initialPace, initialMinutes, initialPosture,
-    autoStart = false, prefs, onUpdatePrefs, onApplyActivePace, onEditPace = null, volume, onComplete, onBack,
+    autoStart = false, prefs, onUpdatePrefs, onApplyActivePace, onEditPace = null, volume, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, onComplete, onBack,
     notificationsEnabled = true, mechanicsDone = true, onOpenMechanics = null
   }) {
     const hr = useHrMonitor();
@@ -2310,7 +2367,17 @@
               </div>
 
               {/* Ögon-stängt andningsljud med direkt förhandsvisning */}
-              <AudioModePicker value={audioMode} onChange={selectAudioMode} />
+              <AudioModePicker
+                value={audioMode}
+                onChange={selectAudioMode}
+                breathingVolume={breathingVolume}
+                onChangeVolume={onChangeBreathingVolume}
+                onPreviewVolume={(nextVol) => {
+                  if (audioRef.current && audioMode !== 'off' && nextVol > 0) {
+                    audioRef.current.previewMode(audioMode, nextVol * masterVolume);
+                  }
+                }}
+              />
 
               {/* Haptik & Zen */}
               <div className="grid grid-cols-2 gap-1.5 pt-0.5">
@@ -2403,9 +2470,18 @@
                     {autoResOn ? tr('Auto på', 'Auto on') : tr('Auto av', 'Auto off')}
                   </button>
                 )}
-                <button type="button" onClick={cycleAudioMode} className="px-2.5 py-1 rounded-full bg-white/[0.07] border border-white/10 text-[10px] font-bold text-white/75">
-                  {audioLabel}
-                </button>
+                <AudioModePicker
+                  variant="pill"
+                  value={audioMode}
+                  onChange={selectAudioMode}
+                  breathingVolume={breathingVolume}
+                  onChangeVolume={onChangeBreathingVolume}
+                  onPreviewVolume={(nextVol) => {
+                    if (stage !== 'running' && audioRef.current && audioMode !== 'off' && nextVol > 0) {
+                      audioRef.current.previewMode(audioMode, nextVol * masterVolume);
+                    }
+                  }}
+                />
                 <button type="button" onClick={toggleZen} className={`px-2.5 py-1 rounded-full border text-[10px] font-bold ${zenMode ? 'bg-violet-500/20 border-violet-400/40 text-violet-200' : 'bg-white/[0.07] border-white/10 text-white/70'}`}>
                   {zenMode ? 'Zen' : tr('Live-puls', 'Live HR')}
                 </button>
@@ -3268,7 +3344,7 @@
 
   // ---------- 5-MINUTERS FLÖDANDE MEKANIKGUIDE MED LUGN RÖST ----------
   function BreathingMechanicsView({
-    prefs, onUpdatePrefs, volume = 0.85, masterVolume = 1.0, lastGentlePauseSec = null,
+    prefs, onUpdatePrefs, volume = 0.85, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, lastGentlePauseSec = null,
     onDone, onStartRfa, onStartBeginnerRamp, onBack, notificationsEnabled = true
   }) {
     const breathNotif = useBreathingNotifications(notificationsEnabled);
@@ -3645,7 +3721,17 @@
               </div>
 
               {/* Rytmljud under nedtrappningen */}
-              <AudioModePicker value={audioMode} onChange={selectAudioMode} />
+              <AudioModePicker
+                value={audioMode}
+                onChange={selectAudioMode}
+                breathingVolume={breathingVolume}
+                onChangeVolume={onChangeBreathingVolume}
+                onPreviewVolume={(nextVol) => {
+                  if (audioRef.current && audioMode !== 'off' && nextVol > 0) {
+                    audioRef.current.previewMode(audioMode, nextVol * masterVolume);
+                  }
+                }}
+              />
 
               {/* Snabbreglage för röst & haptik */}
               <div className="grid grid-cols-2 gap-1.5">
@@ -3725,13 +3811,19 @@
                   >
                     {voiceOn ? tr('Röst på', 'Voice on') : tr('Röst av', 'Voice off')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={cycleAudioMode}
-                    className="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 text-[10px] font-bold text-white/70"
-                  >
-                    {audioLabel}
-                  </button>
+                  <AudioModePicker
+                    variant="pill"
+                    pillClassName="px-2 py-0.5 rounded-full bg-white/[0.06] border border-white/10 hover:bg-white/[0.11] text-[10px] font-bold text-white/70 inline-flex items-center gap-1 transition-colors"
+                    value={audioMode}
+                    onChange={selectAudioMode}
+                    breathingVolume={breathingVolume}
+                    onChangeVolume={onChangeBreathingVolume}
+                    onPreviewVolume={(nextVol) => {
+                      if (stage !== 'running' && audioRef.current && audioMode !== 'off' && nextVol > 0) {
+                        audioRef.current.previewMode(audioMode, nextVol * masterVolume);
+                      }
+                    }}
+                  />
                 </div>
               </div>
             </div>
@@ -6109,7 +6201,7 @@
     return match || BP.DOSAGE_PRESETS.find(d => d.id === 'standing_relief') || BP.DOSAGE_PRESETS[0];
   }
 
-  function BreathingHubView({ initialAction = 'hub', volume = 0.8, masterVolume = 1.0, notificationsEnabled = true, onClose }) {
+  function BreathingHubView({ initialAction = 'hub', volume = 0.8, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, notificationsEnabled = true, onClose }) {
     const hr = useHrMonitor();
     const [bState, setBState] = useState(() => BP.load());
     const [screen, setScreen] = useState(() => {
@@ -6203,6 +6295,9 @@
           autoStart={!!pacerConfig.autoStart}
           prefs={bState.prefs}
           volume={volume}
+          breathingVolume={breathingVolume}
+          onChangeBreathingVolume={onChangeBreathingVolume}
+          masterVolume={masterVolume}
           notificationsEnabled={notificationsEnabled}
           mechanicsDone={!!bState.mechanicsDoneAt}
           onOpenMechanics={() => setScreen('mechanics')}
@@ -6221,6 +6316,8 @@
           prefs={bState.prefs}
           onUpdatePrefs={(part) => setBState(BP.updatePrefs(null, part))}
           volume={volume}
+          breathingVolume={breathingVolume}
+          onChangeBreathingVolume={onChangeBreathingVolume}
           masterVolume={masterVolume}
           notificationsEnabled={notificationsEnabled}
           lastGentlePauseSec={bState.lastGentlePauseSec}
