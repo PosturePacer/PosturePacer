@@ -1399,7 +1399,7 @@
     <script type="text/babel" src="js/ui-adapt.jsx?v=34"></script>
     <script type="text/babel" src="js/ui-chop.jsx?v=49"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
-    <script type="text/babel" src="js/ui-breathing.jsx?v=56"></script>
+    <script type="text/babel" src="js/ui-breathing.jsx?v=57"></script>
 
     <script>
       // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
@@ -4407,7 +4407,7 @@
                                 <span className="text-[11px] font-mono tabular-nums pt-ink-2">{Math.round((settings.breathingVolume ?? 1) * 100)}%</span>
                               </div>
                               <input
-                                type="range" min="0" max="2.5" step="0.1"
+                                type="range" min="0" max="5" step="0.1"
                                 value={settings.breathingVolume ?? 1}
                                 onChange={(e) => {
                                   const val = parseFloat(e.target.value);
@@ -4417,7 +4417,7 @@
                                 className="slider-thin w-full rounded-lg appearance-none cursor-pointer"
                               />
                               <p className="text-[11px] pt-ink-3 leading-snug">
-                                {tr('Kan höjas upp till 250 % om du lyssnar på musik eller podd samtidigt.', 'Can be boosted up to 250% if you listen to music or podcasts at the same time.')}
+                                {tr('Kan höjas upp till 500 % om du lyssnar på musik eller podd samtidigt.', 'Can be boosted up to 500% if you listen to music or podcasts at the same time.')}
                               </p>
                             </div>
                           </section>

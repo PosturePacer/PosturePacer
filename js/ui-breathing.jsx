@@ -154,7 +154,7 @@
                   <input
                     type="range"
                     min="0"
-                    max="2.5"
+                    max="5"
                     step="0.1"
                     value={volVal}
                     onChange={(e) => {
@@ -167,7 +167,7 @@
                   <div className="flex items-center justify-between text-[10px] text-white/35 font-mono">
                     <span>0%</span>
                     <span>100%</span>
-                    <span>250%</span>
+                    <span>500%</span>
                   </div>
                 </div>
               )}
@@ -336,7 +336,7 @@
     function sampleGainFor(vol) {
       if (vol <= 0.005) return 0;
       if (vol <= 1) return Math.max(0.01, vol * 0.65);
-      return Math.min(0.85, 0.65 + ((vol - 1) / 1.5) * 0.20);
+      return Math.min(1.0, 0.65 + ((vol - 1) / 4.0) * 0.35);
     }
 
     function playSampleBuffer(key, vol, fadeInSec = 0.25, asContinuous = false) {
