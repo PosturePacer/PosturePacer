@@ -370,9 +370,9 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      // Håll grundtonen under 0.72 så den aldrig distar/klipper; över 100% blandas en ren oktavöverton in
-      // (där örat är 10-15 dB känsligare) så klangen hörs tydligt över podd/musik helt utan sprak.
-      const v = Math.min(0.72, Math.max(0.02, vol * 0.45));
+      // Håll grundtonen ren och varm (under klippgränsen); vid >100% läggs bara en diskret,
+      // mjuk oktavskugga till så klangen behåller sitt lugn utan att bli vass eller distad.
+      const v = Math.min(0.85, Math.max(0.02, vol * 0.45));
       const presence = vol > 1 ? Math.min(1, (vol - 1) / 1.5) : 0;
       const out = getOutputNode(c);
       const now = c.currentTime;
@@ -387,11 +387,10 @@
       notes.forEach(([freq, delay, dur, ampMul = 1]) => {
         const partials = presence > 0.01
           ? [
-              [freq, dur, ampMul, 0.09],
-              [freq * 2, dur * 0.75, ampMul * 0.42 * presence, 0.05],
-              [freq * 3, dur * 0.45, ampMul * 0.12 * presence, 0.03]
+              [freq, dur, ampMul, 0.10],
+              [freq * 2, dur * 0.8, ampMul * 0.16 * presence, 0.11]
             ]
-          : [[freq, dur, ampMul, 0.09]];
+          : [[freq, dur, ampMul, 0.10]];
         partials.forEach(([pFreq, pDur, pAmp, attack]) => {
           try {
             const osc = c.createOscillator();
@@ -415,7 +414,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(2.6, Math.max(0.02, boostVol(vol) * 0.46));
+      const v = Math.min(0.85, Math.max(0.02, vol * 0.44));
       const out = getOutputNode(c);
       const now = c.currentTime;
       const partials = phase === 'inhale'
@@ -573,7 +572,7 @@
         }
         try {
           const targetFreq = 164 + orbScale * 102;
-          const targetAmp = Math.min(2.2, Math.max(0.015, boostVol(vol) * 0.34)) * (phase === 'hold_in' ? 0.55 : (0.55 + 0.45 * orbScale));
+          const targetAmp = Math.min(0.75, Math.max(0.015, vol * 0.34)) * (phase === 'hold_in' ? 0.55 : (0.55 + 0.45 * orbScale));
           toneOsc.frequency.setTargetAtTime(targetFreq, t, 0.08);
           toneGain.gain.setTargetAtTime(targetAmp, t, 0.08);
         } catch (e) {}
