@@ -142,6 +142,16 @@
     return hasPrivateFlag && isSv;
   };
 
+  POTS.setPrivateMode = function (enabled) {
+    try {
+      if (root.localStorage) {
+        if (enabled) root.localStorage.setItem(PRIVATE_STORAGE_KEY, '1');
+        else root.localStorage.removeItem(PRIVATE_STORAGE_KEY);
+      }
+    } catch (e) {}
+    return POTS.isPrivateMode();
+  };
+
   POTS.isPassAvailable = function (pass) {
     if (!pass) return false;
     return !pass.privateOnly || POTS.isPrivateMode();
