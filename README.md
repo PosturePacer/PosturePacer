@@ -6,7 +6,7 @@ A free, non-commercial, GPLv3 open-source **workout timer, posture-paced trainin
 - **Privacy policy & terms:** [privacy.html](privacy.html)
 - **License:** [GNU GPLv3](LICENSE) (third-party notices in [`js/vendor/THIRD_PARTY_LICENSES.txt`](js/vendor/THIRD_PARTY_LICENSES.txt))
 - **Copyright:** Copyright (C) 2026 PosturePacer. This program comes with ABSOLUTELY NO WARRANTY; it is free software under GPLv3.
-- **Audio:** the guided breathing voice audio is synthesized via the official Microsoft Azure AI Speech API (`sv-SE-SofieNeural` and `en-US-LolaMultilingualNeural`), and ambient breathing sound cues (`assets/audio/breathing/cues/`) are generated with [elevenlabs.io](https://elevenlabs.io) (non-commercial).
+- **Audio:** the guided breathing audio is synthesized via the official Microsoft Azure AI Speech API (`sv-SE-SofieNeural` and `en-US-LolaMultilingualNeural`); it is not a recording of a person.
 - **Not affiliated** with CHOP, the Utah ADaPT team or any clinic; programs are inspired by publicly available material.
 
 ## Important Notice
