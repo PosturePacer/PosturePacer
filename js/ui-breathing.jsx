@@ -240,6 +240,8 @@
     let ocWarm = null;
     let ocMaster = null;
 
+    let limiter = null;
+
     function getCtx() {
       if (typeof window === 'undefined') return null;
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -249,6 +251,33 @@
         try { ctx.resume(); } catch (e) {}
       }
       return ctx;
+    }
+
+    function getOutputNode(c) {
+      if (limiter && limiter.context === c) return limiter;
+      try {
+        const comp = c.createDynamicsCompressor();
+        comp.threshold.setValueAtTime(-10, c.currentTime);
+        comp.knee.setValueAtTime(10, c.currentTime);
+        comp.ratio.setValueAtTime(12, c.currentTime);
+        comp.attack.setValueAtTime(0.001, c.currentTime);
+        comp.release.setValueAtTime(0.12, c.currentTime);
+        const trim = c.createGain();
+        trim.gain.setValueAtTime(0.85, c.currentTime);
+        comp.connect(trim);
+        trim.connect(c.destination);
+        limiter = comp;
+        return comp;
+      } catch (e) {
+        return c.destination;
+      }
+    }
+
+    // 0..1 = normal kurva, >1 = kraftig boost för att höras över podd/musik (skyddas av soft-limitern)
+    function boostVol(vol) {
+      if (vol <= 0.005) return 0;
+      if (vol <= 1) return vol;
+      return Math.pow(vol, 1.85);
     }
 
     function getPinkBuffer(c) {
@@ -342,7 +371,8 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(1.15, Math.max(0.02, vol * 0.45));
+      const v = Math.min(2.8, Math.max(0.02, boostVol(vol) * 0.50));
+      const out = getOutputNode(c);
       const now = c.currentTime;
       // Varmt, mjukt lågregister (max ~294 Hz) med balanserad styrka så inandning känns lika lugn som utandning.
       const notes = phase === 'inhale'
@@ -362,7 +392,7 @@
           gain.gain.linearRampToValueAtTime(v * ampMul, now + delay + 0.09);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
-          gain.connect(c.destination);
+          gain.connect(out);
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.04);
         } catch (e) {}
@@ -374,7 +404,8 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(1.05, Math.max(0.02, vol * 0.42));
+      const v = Math.min(2.6, Math.max(0.02, boostVol(vol) * 0.46));
+      const out = getOutputNode(c);
       const now = c.currentTime;
       const partials = phase === 'inhale'
         ? [
@@ -406,7 +437,7 @@
           gain.gain.linearRampToValueAtTime(v * ampMul, now + delay + attack);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
-          gain.connect(c.destination);
+          gain.connect(out);
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.06);
         } catch (e) {}
@@ -440,7 +471,7 @@
         src.connect(f2); f2.connect(g2); g2.connect(f3);
         f3.connect(low);
         low.connect(master);
-        master.connect(c.destination);
+        master.connect(getOutputNode(c));
         src.start();
 
         hbSrc = src; hbF1 = f1; hbF2 = f2; hbF3 = f3;
@@ -479,7 +510,7 @@
         src.connect(lp); lp.connect(lpGain); lpGain.connect(warm);
         src.connect(foam); foam.connect(foamGain); foamGain.connect(warm);
         warm.connect(master);
-        master.connect(c.destination);
+        master.connect(getOutputNode(c));
         src.start();
 
         ocSrc = src; ocDeep = deep; ocDeepGain = deepGain;
@@ -521,7 +552,7 @@
             toneOsc.frequency.setValueAtTime(174, t);
             toneGain.gain.setValueAtTime(0.0001, t);
             toneOsc.connect(toneGain);
-            toneGain.connect(c.destination);
+            toneGain.connect(getOutputNode(c));
             toneOsc.start();
           } catch (e) {
             toneOsc = null;
@@ -531,7 +562,7 @@
         }
         try {
           const targetFreq = 164 + orbScale * 102;
-          const targetAmp = Math.min(0.85, Math.max(0.015, vol * 0.30)) * (phase === 'hold_in' ? 0.55 : (0.55 + 0.45 * orbScale));
+          const targetAmp = Math.min(2.2, Math.max(0.015, boostVol(vol) * 0.34)) * (phase === 'hold_in' ? 0.55 : (0.55 + 0.45 * orbScale));
           toneOsc.frequency.setTargetAtTime(targetFreq, t, 0.08);
           toneGain.gain.setTargetAtTime(targetAmp, t, 0.08);
         } catch (e) {}
@@ -542,7 +573,7 @@
         if (!ensureHumanBreathGraph(c)) return;
         try {
           // Varm och rofylld andning utan vasst white-noise-väs
-          const baseGain = Math.min(1.35, Math.max(0.025, vol * 0.50));
+          const baseGain = Math.min(5.5, Math.max(0.025, boostVol(vol) * 0.95));
           let vel = 0;
           let f1 = 280, f2 = 720, lowCut = 920;
           let g1 = 0.72, g2 = 0.28;
@@ -584,7 +615,7 @@
       if (mode === 'ocean') {
         if (!ensureOceanGraph(c)) return;
         try {
-          const baseGain = Math.min(1.80, Math.max(0.035, vol * 0.72));
+          const baseGain = Math.min(5.5, Math.max(0.035, boostVol(vol) * 1.10));
           let deepAmt = 0.36;
           let bodyCut = 175;
           let bodyAmt = 0.30;
@@ -642,7 +673,8 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.95, Math.max(0.02, vol * 0.38));
+      const v = Math.min(2.2, Math.max(0.02, boostVol(vol) * 0.42));
+      const out = getOutputNode(c);
       const now = c.currentTime;
       [[293.66, 0, 1.3], [440.0, 0.08, 1.5]].forEach(([freq, delay, dur]) => {
         try {
@@ -654,7 +686,7 @@
           gain.gain.linearRampToValueAtTime(v, now + delay + 0.08);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
-          gain.connect(c.destination);
+          gain.connect(out);
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.04);
         } catch (e) {}
@@ -665,7 +697,8 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.85, Math.max(0.02, vol * 0.34));
+      const v = Math.min(2.0, Math.max(0.02, boostVol(vol) * 0.38));
+      const out = getOutputNode(c);
       const now = c.currentTime;
       [[261.63, 0, 1.8], [329.63, 0.14, 1.9], [392.0, 0.28, 2.2]].forEach(([freq, delay, dur]) => {
         try {
@@ -677,7 +710,7 @@
           gain.gain.linearRampToValueAtTime(v, now + delay + 0.1);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
-          gain.connect(c.destination);
+          gain.connect(out);
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.05);
         } catch (e) {}
