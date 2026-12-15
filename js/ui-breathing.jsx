@@ -47,14 +47,10 @@
   }
 
   const AUDIO_MODES = [
-    { id: 'chime',        sv: 'Klang',            en: 'Chime',        descSv: 'Mjuk ton vid vändning',        descEn: 'Soft chime on turns' },
-    { id: 'koshi',        sv: 'Koshi-klang',      en: 'Koshi chime',  descSv: 'Organisk bambuklang',          descEn: 'Organic bamboo chime' },
-    { id: 'bowl',         sv: 'Klangskål',        en: 'Singing bowl', descSv: 'Djup varm klangskål',          descEn: 'Warm resonant singing bowl' },
-    { id: 'tibetan_bowl', sv: 'Tibetansk skål',   en: 'Tibetan bowl', descSv: 'Akustisk tibetansk skål',      descEn: 'Acoustic Tibetan bowl' },
-    { id: 'human_breath', sv: 'Mänsklig andning', en: 'Human breath', descSv: 'Lugn naturlig in- & utandning', descEn: 'Calm natural inhale & exhale' },
-    { id: 'ocean',        sv: 'Havsvåg',          en: 'Ocean wave',   descSv: 'Våg som rullar in & tillbaka',  descEn: 'Wave rolling in & receding' },
-    { id: 'breath_tone',  sv: 'Klangmatta',       en: 'Ambient pad',  descSv: 'Varm cello- & harpaklang',      descEn: 'Warm cello & harp pad' },
-    { id: 'off',          sv: 'Tyst',             en: 'Silent',       descSv: 'Endast cirkel / haptik',        descEn: 'Visual / haptics only' }
+    { id: 'chime',        sv: 'Klang',      en: 'Chime',        descSv: 'Mjuk ton vid vändning',   descEn: 'Soft chime on turns' },
+    { id: 'bowl',         sv: 'Klangskål',  en: 'Singing bowl', descSv: 'Djup varm klangskål',     descEn: 'Warm resonant singing bowl' },
+    { id: 'breath_tone',  sv: 'Klangmatta', en: 'Ambient pad',  descSv: 'Varm cello- & harpaklang', descEn: 'Warm cello & harp pad' },
+    { id: 'off',          sv: 'Tyst',       en: 'Silent',       descSv: 'Endast cirkel / haptik',  descEn: 'Visual / haptics only' }
   ];
 
   function isContinuousAudioMode(mode) {
@@ -278,28 +274,14 @@
       return Math.pow(vol, 1.45);
     }
 
-    // ElevenLabs SFX v3 ljudklipp (original chime & bowl behålls som ren Web Audio-synth)
+    // ElevenLabs SFX v3 ljudklipp för Klangmatta (chime & bowl är ren Web Audio-synth)
     const SAMPLE_BASE = 'assets/audio/breathing/cues/';
     const SAMPLE_URLS = {
-      koshi_inhale:         SAMPLE_BASE + 'koshi_inhale.mp3',
-      koshi_exhale:         SAMPLE_BASE + 'koshi_exhale.mp3',
-      koshi_inhale2:        SAMPLE_BASE + 'koshi_inhale2.mp3',
-      tibetan_bowl_inhale:  SAMPLE_BASE + 'tibetan_inhale.mp3',
-      tibetan_bowl_exhale:  SAMPLE_BASE + 'tibetan_exhale.mp3',
-      tibetan_bowl_inhale2: SAMPLE_BASE + 'tibetan_inhale2.mp3',
-      breath_inhale:        SAMPLE_BASE + 'breath_inhale.mp3',
-      breath_exhale:        SAMPLE_BASE + 'breath_exhale.mp3',
-      ocean_inhale:         SAMPLE_BASE + 'ocean_inhale.mp3',
-      ocean_exhale:         SAMPLE_BASE + 'ocean_exhale.mp3',
-      pad_inhale:           SAMPLE_BASE + 'pad_inhale.mp3',
-      pad_exhale:           SAMPLE_BASE + 'pad_exhale.mp3'
+      pad_inhale: SAMPLE_BASE + 'pad_inhale.mp3',
+      pad_exhale: SAMPLE_BASE + 'pad_exhale.mp3'
     };
     const MODE_SAMPLE_KEYS = {
-      koshi:        ['koshi_inhale', 'koshi_exhale', 'koshi_inhale2'],
-      tibetan_bowl: ['tibetan_bowl_inhale', 'tibetan_bowl_exhale', 'tibetan_bowl_inhale2'],
-      human_breath: ['breath_inhale', 'breath_exhale'],
-      ocean:        ['ocean_inhale', 'ocean_exhale'],
-      breath_tone:  ['pad_inhale', 'pad_exhale']
+      breath_tone: ['pad_inhale', 'pad_exhale']
     };
     const sampleCache = {};
     const samplePromises = {};
@@ -330,16 +312,17 @@
       return Promise.all(keys.map(loadSampleKey));
     }
 
-    function stopContSample(fadeSec = 0.22, resetPhase = true) {
+    function stopContSample(fadeSec = 0.30, resetPhase = true) {
       try {
         if (contSampleGain && ctx) {
           const t = ctx.currentTime;
           contSampleGain.gain.cancelScheduledValues(t);
-          contSampleGain.gain.setTargetAtTime(0.0001, t, Math.max(0.03, fadeSec / 3));
+          contSampleGain.gain.setValueAtTime(Math.max(0.0001, contSampleGain.gain.value), t);
+          contSampleGain.gain.linearRampToValueAtTime(0.0001, t + fadeSec);
         }
-        if (contSampleSrc) {
+        if (contSampleSrc && ctx) {
           const oldSrc = contSampleSrc;
-          setTimeout(() => { try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) {} }, Math.round(fadeSec * 1000) + 80);
+          try { oldSrc.stop(ctx.currentTime + fadeSec + 0.04); } catch (e) {}
         }
       } catch (e) {}
       contSampleSrc = null;
@@ -348,19 +331,19 @@
     }
 
     function sampleGainFor(vol) {
-      // Mastrade MP3-filer får aldrig gå över 1.0 (då sprakar de): 100% -> 0.72, 250% -> 1.00 (helt rent!)
+      // Mastrade MP3-filer hålls under 0.95 så de aldrig klipper eller sprakar
       if (vol <= 0.005) return 0;
-      if (vol <= 1) return Math.max(0.01, vol * 0.72);
-      return Math.min(1.0, 0.72 + ((vol - 1) / 1.5) * 0.28);
+      if (vol <= 1) return Math.max(0.01, vol * 0.68);
+      return Math.min(0.95, 0.68 + ((vol - 1) / 1.5) * 0.27);
     }
 
-    function playSampleBuffer(key, vol, fadeInSec = 0.02, asContinuous = false) {
+    function playSampleBuffer(key, vol, fadeInSec = 0.22, asContinuous = false) {
       const buf = sampleCache[key];
       if (!buf || vol <= 0.005) return false;
       const c = getCtx();
       if (!c) return false;
       try {
-        if (asContinuous) stopContSample(0.28, false);
+        if (asContinuous) stopContSample(0.32, false);
         const src = c.createBufferSource();
         src.buffer = buf;
         const gain = c.createGain();
@@ -369,7 +352,7 @@
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(targetGain, t + fadeInSec);
         src.connect(gain);
-        gain.connect(getOutputNode(c));
+        gain.connect(c.destination);
         src.start(t);
         if (asContinuous) {
           contSampleSrc = src;
@@ -553,14 +536,6 @@
     }
 
     function playPhaseCue(mode, phase, vol) {
-      if (mode === 'koshi' || mode === 'tibetan_bowl') {
-        ensureModeSamples(mode);
-        const key = `${mode}_${phase}`;
-        if (playSampleBuffer(key, vol, 0.02, false)) return;
-        if (mode === 'koshi') playChime(phase, vol);
-        else playBowl(phase, vol);
-        return;
-      }
       if (mode === 'chime') playChime(phase, vol);
       else if (mode === 'bowl') playBowl(phase, vol);
     }

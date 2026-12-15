@@ -12,6 +12,7 @@ import android.media.AudioAttributes;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
+import android.media.MediaPlayer;
 import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Handler;
@@ -333,6 +334,8 @@ public class CardioForegroundService extends Service {
         } catch (Exception ignored) {}
     }
 
+    private volatile MediaPlayer activePadPlayer = null;
+
     private void stopContinuousTone() {
         activeGlideGen++;
         AudioTrack tr = activeGlideTrack;
@@ -340,6 +343,12 @@ public class CardioForegroundService extends Service {
         if (tr != null) {
             try { tr.stop(); } catch (Exception ignored) {}
             try { tr.release(); } catch (Exception ignored) {}
+        }
+        MediaPlayer mp = activePadPlayer;
+        activePadPlayer = null;
+        if (mp != null) {
+            try { mp.stop(); } catch (Exception ignored) {}
+            try { mp.release(); } catch (Exception ignored) {}
         }
     }
 
@@ -480,7 +489,7 @@ public class CardioForegroundService extends Service {
             this.hapticsEnabled = obj.optBoolean("haptics", true);
             this.vibrateAlerts = obj.optBoolean("vibrateAlerts", false);
             this.audioMode = obj.optString("audioMode", "chime");
-            this.masterVolume = Math.max(0.0, Math.min(2.0, obj.optDouble("volume", 0.85)));
+            this.masterVolume = Math.max(0.0, Math.min(2.5, obj.optDouble("volume", 0.85)));
             this.brakeVolume = Math.max(0.0, Math.min(3.0, obj.optDouble("brakeVolume", this.masterVolume)));
             this.doneCue = obj.optString("doneCue", "done");
             this.breathingPace = obj.optJSONObject("pace");
@@ -716,7 +725,7 @@ public class CardioForegroundService extends Service {
                     } else if ("bowl".equals(audioMode)) {
                         playBreathingBowl(curPhase);
                     } else if ("breath_tone".equals(audioMode)) {
-                        playBreathingGlide(curPhase, bs.phaseDurSec);
+                        playBreathingPad(curPhase);
                     } else if ("human_breath".equals(audioMode)) {
                         playHumanBreath(curPhase, bs.phaseDurSec);
                     } else if ("ocean".equals(audioMode)) {
@@ -1033,6 +1042,41 @@ public class CardioForegroundService extends Service {
     }
 
     // Mjuk stigande/sjunkande sinuston för andningsläge "Andningston" i bakgrunden.
+    private void playBreathingPad(final String phase) {
+        stopContinuousTone();
+        if (soundsMuted || masterVolume <= 0.005) return;
+        if ("hold_in".equals(phase) || "hold_out".equals(phase)) return;
+        final int resId;
+        if ("inhale".equals(phase) || "inhale2".equals(phase)) {
+            resId = R.raw.pad_inhale;
+        } else if ("exhale".equals(phase)) {
+            resId = R.raw.pad_exhale;
+        } else {
+            return;
+        }
+        final float vol;
+        if (masterVolume <= 1.0) {
+            vol = (float) Math.max(0.01, masterVolume * 0.68);
+        } else {
+            vol = (float) Math.min(0.95, 0.68 + ((masterVolume - 1.0) / 1.5) * 0.27);
+        }
+        try {
+            MediaPlayer mp = MediaPlayer.create(this, resId);
+            if (mp == null) return;
+            mp.setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build());
+            mp.setVolume(vol, vol);
+            mp.setOnCompletionListener(player -> {
+                if (activePadPlayer == player) activePadPlayer = null;
+                try { player.release(); } catch (Exception ignored) {}
+            });
+            activePadPlayer = mp;
+            mp.start();
+        } catch (Exception ignored) {}
+    }
+
     private void playBreathingGlide(final String phase, final double durSec) {
         stopContinuousTone();
         if ("hold_out".equals(phase) || durSec <= 0.15) return;
