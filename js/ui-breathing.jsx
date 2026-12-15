@@ -331,7 +331,7 @@
       return Promise.all(keys.map(loadSampleKey));
     }
 
-    function stopContSample(fadeSec = 0.22) {
+    function stopContSample(fadeSec = 0.22, resetPhase = true) {
       try {
         if (contSampleGain && ctx) {
           const t = ctx.currentTime;
@@ -345,7 +345,7 @@
       } catch (e) {}
       contSampleSrc = null;
       contSampleGain = null;
-      contSamplePhaseKey = null;
+      if (resetPhase) contSamplePhaseKey = null;
     }
 
     function playSampleBuffer(key, vol, fadeInSec = 0.015, asContinuous = false) {
@@ -354,12 +354,12 @@
       const c = getCtx();
       if (!c) return false;
       try {
-        if (asContinuous) stopContSample(0.28);
+        if (asContinuous) stopContSample(0.28, false);
         const src = c.createBufferSource();
         src.buffer = buf;
         const gain = c.createGain();
         const t = c.currentTime;
-        const targetGain = Math.min(2.5, Math.max(0.01, vol));
+        const targetGain = Math.min(1.5, Math.max(0.01, vol));
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.linearRampToValueAtTime(targetGain, t + fadeInSec);
         src.connect(gain);
