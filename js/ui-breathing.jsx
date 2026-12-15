@@ -336,7 +336,7 @@
     function sampleGainFor(vol) {
       if (vol <= 0.005) return 0;
       if (vol <= 1) return Math.max(0.01, vol * 0.65);
-      return Math.min(1.0, 0.65 + ((vol - 1) / 4.0) * 0.35);
+      return Math.min(1.2, 0.65 + ((vol - 1) / 4.0) * 0.55);
     }
 
     function playSampleBuffer(key, vol, fadeInSec = 0.25, asContinuous = false) {
@@ -354,7 +354,7 @@
         gain.gain.setValueAtTime(0.0001, t);
         gain.gain.setTargetAtTime(targetGain, t, Math.max(0.04, fadeInSec / 3));
         src.connect(gain);
-        gain.connect(c.destination);
+        gain.connect(getOutputNode(c));
         src.start(t);
         if (asContinuous) {
           contSampleSrc = src;
@@ -464,7 +464,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.80, Math.max(0.02, vol * 0.45));
+      const v = Math.min(1.6, Math.max(0.02, vol * 0.45));
       const out = getOutputNode(c);
       const now = c.currentTime;
       // Varmt, mjukt lågregister (max ~294 Hz) med balanserad styrka så inandning känns lika lugn som utandning.
@@ -497,7 +497,7 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(0.85, Math.max(0.02, vol * 0.44));
+      const v = Math.min(1.5, Math.max(0.02, vol * 0.44));
       const out = getOutputNode(c);
       const now = c.currentTime;
       const partials = phase === 'inhale'
