@@ -312,17 +312,20 @@
       return Promise.all(keys.map(loadSampleKey));
     }
 
-    function stopContSample(fadeSec = 0.30, resetPhase = true) {
+    function stopContSample(fadeSec = 0.28, resetPhase = true) {
       try {
         if (contSampleGain && ctx) {
           const t = ctx.currentTime;
-          contSampleGain.gain.cancelScheduledValues(t);
-          contSampleGain.gain.setValueAtTime(Math.max(0.0001, contSampleGain.gain.value), t);
-          contSampleGain.gain.linearRampToValueAtTime(0.0001, t + fadeSec);
+          if (typeof contSampleGain.gain.cancelAndHoldAtTime === 'function') {
+            contSampleGain.gain.cancelAndHoldAtTime(t);
+          } else {
+            contSampleGain.gain.cancelScheduledValues(t);
+          }
+          contSampleGain.gain.setTargetAtTime(0.0001, t, Math.max(0.04, fadeSec / 4));
         }
         if (contSampleSrc && ctx) {
           const oldSrc = contSampleSrc;
-          try { oldSrc.stop(ctx.currentTime + fadeSec + 0.04); } catch (e) {}
+          try { oldSrc.stop(ctx.currentTime + fadeSec + 0.15); } catch (e) {}
         }
       } catch (e) {}
       contSampleSrc = null;
@@ -331,30 +334,28 @@
     }
 
     function sampleGainFor(vol) {
-      // Mastrade MP3-filer hålls under 0.85 så övertoningen mellan in- och utandning aldrig summerar över 1.0
       if (vol <= 0.005) return 0;
       if (vol <= 1) return Math.max(0.01, vol * 0.65);
       return Math.min(0.85, 0.65 + ((vol - 1) / 1.5) * 0.20);
     }
 
-    function playSampleBuffer(key, vol, fadeInSec = 0.35, asContinuous = false) {
+    function playSampleBuffer(key, vol, fadeInSec = 0.25, asContinuous = false) {
       const buf = sampleCache[key];
       if (!buf || vol <= 0.005) return false;
       const c = getCtx();
       if (!c) return false;
       try {
-        if (asContinuous) stopContSample(0.15, false);
+        if (asContinuous) stopContSample(0.28, false);
         const src = c.createBufferSource();
         src.buffer = buf;
         const gain = c.createGain();
         const t = c.currentTime;
         const targetGain = sampleGainFor(vol);
         gain.gain.setValueAtTime(0.0001, t);
-        gain.gain.linearRampToValueAtTime(targetGain, t + fadeInSec);
+        gain.gain.setTargetAtTime(targetGain, t, Math.max(0.04, fadeInSec / 3));
         src.connect(gain);
         gain.connect(c.destination);
-        const startOffset = buf.duration > 0.2 ? 0.03 : 0;
-        src.start(t, startOffset);
+        src.start(t);
         if (asContinuous) {
           contSampleSrc = src;
           contSampleGain = gain;
