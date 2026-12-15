@@ -256,16 +256,15 @@
     function getOutputNode(c) {
       if (limiter && limiter.context === c) return limiter;
       try {
+        // Brickwall-limiter vid -1 dBFS: helt transparent vid normal volym,
+        // men tillåter full ljudstyrka (+9 dB mer än tidigare -10 dB) utan klippning/knaster.
         const comp = c.createDynamicsCompressor();
-        comp.threshold.setValueAtTime(-10, c.currentTime);
-        comp.knee.setValueAtTime(10, c.currentTime);
-        comp.ratio.setValueAtTime(12, c.currentTime);
+        comp.threshold.setValueAtTime(-1.0, c.currentTime);
+        comp.knee.setValueAtTime(2, c.currentTime);
+        comp.ratio.setValueAtTime(20, c.currentTime);
         comp.attack.setValueAtTime(0.001, c.currentTime);
-        comp.release.setValueAtTime(0.12, c.currentTime);
-        const trim = c.createGain();
-        trim.gain.setValueAtTime(0.85, c.currentTime);
-        comp.connect(trim);
-        trim.connect(c.destination);
+        comp.release.setValueAtTime(0.06, c.currentTime);
+        comp.connect(c.destination);
         limiter = comp;
         return comp;
       } catch (e) {
@@ -371,7 +370,10 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(2.8, Math.max(0.02, boostVol(vol) * 0.50));
+      // Håll grundtonen under 0.72 så den aldrig distar/klipper; över 100% blandas en ren oktavöverton in
+      // (där örat är 10-15 dB känsligare) så klangen hörs tydligt över podd/musik helt utan sprak.
+      const v = Math.min(0.72, Math.max(0.02, vol * 0.45));
+      const presence = vol > 1 ? Math.min(1, (vol - 1) / 1.5) : 0;
       const out = getOutputNode(c);
       const now = c.currentTime;
       // Varmt, mjukt lågregister (max ~294 Hz) med balanserad styrka så inandning känns lika lugn som utandning.
@@ -383,19 +385,28 @@
             ? [[261.6, 0, 0.52, 0.85], [196.0, 0.17, 0.85, 0.92]]
             : [];
       notes.forEach(([freq, delay, dur, ampMul = 1]) => {
-        try {
-          const osc = c.createOscillator();
-          const gain = c.createGain();
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now + delay);
-          gain.gain.setValueAtTime(0.0001, now + delay);
-          gain.gain.linearRampToValueAtTime(v * ampMul, now + delay + 0.09);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
-          osc.connect(gain);
-          gain.connect(out);
-          osc.start(now + delay);
-          osc.stop(now + delay + dur + 0.04);
-        } catch (e) {}
+        const partials = presence > 0.01
+          ? [
+              [freq, dur, ampMul, 0.09],
+              [freq * 2, dur * 0.75, ampMul * 0.42 * presence, 0.05],
+              [freq * 3, dur * 0.45, ampMul * 0.12 * presence, 0.03]
+            ]
+          : [[freq, dur, ampMul, 0.09]];
+        partials.forEach(([pFreq, pDur, pAmp, attack]) => {
+          try {
+            const osc = c.createOscillator();
+            const gain = c.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(pFreq, now + delay);
+            gain.gain.setValueAtTime(0.0001, now + delay);
+            gain.gain.linearRampToValueAtTime(v * pAmp, now + delay + attack);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + pDur);
+            osc.connect(gain);
+            gain.connect(out);
+            osc.start(now + delay);
+            osc.stop(now + delay + pDur + 0.04);
+          } catch (e) {}
+        });
       });
     }
 
