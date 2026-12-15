@@ -48,9 +48,11 @@
 
   const AUDIO_MODES = [
     { id: 'chime',        sv: 'Klang',            en: 'Chime',        descSv: 'Mjuk ton vid vändning',        descEn: 'Soft chime on turns' },
+    { id: 'koshi',        sv: 'Koshi-klang',      en: 'Koshi chime',  descSv: 'Organisk bambuklang',          descEn: 'Organic bamboo chime' },
+    { id: 'bowl',         sv: 'Klangskål',        en: 'Singing bowl', descSv: 'Djup varm klangskål',          descEn: 'Warm resonant singing bowl' },
+    { id: 'tibetan_bowl', sv: 'Tibetansk skål',   en: 'Tibetan bowl', descSv: 'Akustisk tibetansk skål',      descEn: 'Acoustic Tibetan bowl' },
     { id: 'human_breath', sv: 'Mänsklig andning', en: 'Human breath', descSv: 'Lugn naturlig in- & utandning', descEn: 'Calm natural inhale & exhale' },
     { id: 'ocean',        sv: 'Havsvåg',          en: 'Ocean wave',   descSv: 'Våg som rullar in & tillbaka',  descEn: 'Wave rolling in & receding' },
-    { id: 'bowl',         sv: 'Klangskål',        en: 'Singing bowl', descSv: 'Djup varm klangskål',           descEn: 'Warm resonant singing bowl' },
     { id: 'breath_tone',  sv: 'Klangmatta',       en: 'Ambient pad',  descSv: 'Varm cello- & harpaklang',      descEn: 'Warm cello & harp pad' },
     { id: 'off',          sv: 'Tyst',             en: 'Silent',       descSv: 'Endast cirkel / haptik',        descEn: 'Visual / haptics only' }
   ];
@@ -276,6 +278,115 @@
       return Math.pow(vol, 1.45);
     }
 
+    // ElevenLabs SFX v3 ljudklipp (original chime & bowl behålls som ren Web Audio-synth)
+    const SAMPLE_BASE = 'assets/audio/breathing/cues/';
+    const SAMPLE_URLS = {
+      koshi_inhale:         SAMPLE_BASE + 'koshi_inhale.mp3',
+      koshi_exhale:         SAMPLE_BASE + 'koshi_exhale.mp3',
+      koshi_inhale2:        SAMPLE_BASE + 'koshi_inhale2.mp3',
+      tibetan_bowl_inhale:  SAMPLE_BASE + 'tibetan_inhale.mp3',
+      tibetan_bowl_exhale:  SAMPLE_BASE + 'tibetan_exhale.mp3',
+      tibetan_bowl_inhale2: SAMPLE_BASE + 'tibetan_inhale2.mp3',
+      breath_inhale:        SAMPLE_BASE + 'breath_inhale.mp3',
+      breath_exhale:        SAMPLE_BASE + 'breath_exhale.mp3',
+      ocean_inhale:         SAMPLE_BASE + 'ocean_inhale.mp3',
+      ocean_exhale:         SAMPLE_BASE + 'ocean_exhale.mp3',
+      pad_inhale:           SAMPLE_BASE + 'pad_inhale.mp3',
+      pad_exhale:           SAMPLE_BASE + 'pad_exhale.mp3'
+    };
+    const MODE_SAMPLE_KEYS = {
+      koshi:        ['koshi_inhale', 'koshi_exhale', 'koshi_inhale2'],
+      tibetan_bowl: ['tibetan_bowl_inhale', 'tibetan_bowl_exhale', 'tibetan_bowl_inhale2'],
+      human_breath: ['breath_inhale', 'breath_exhale'],
+      ocean:        ['ocean_inhale', 'ocean_exhale'],
+      breath_tone:  ['pad_inhale', 'pad_exhale']
+    };
+    const sampleCache = {};
+    const samplePromises = {};
+    let contSampleSrc = null;
+    let contSampleGain = null;
+    let contSamplePhaseKey = null;
+
+    function loadSampleKey(key) {
+      if (sampleCache[key]) return Promise.resolve(sampleCache[key]);
+      if (samplePromises[key]) return samplePromises[key];
+      const url = SAMPLE_URLS[key];
+      const c = getCtx();
+      if (!url || !c || typeof fetch !== 'function') return Promise.resolve(null);
+      samplePromises[key] = fetch(url)
+        .then(r => (r.ok ? r.arrayBuffer() : null))
+        .then(ab => (ab ? c.decodeAudioData(ab.slice(0)) : null))
+        .then(buf => {
+          if (buf) sampleCache[key] = buf;
+          return buf;
+        })
+        .catch(() => null);
+      return samplePromises[key];
+    }
+
+    function ensureModeSamples(mode) {
+      const keys = MODE_SAMPLE_KEYS[mode];
+      if (!keys) return Promise.resolve();
+      return Promise.all(keys.map(loadSampleKey));
+    }
+
+    function stopContSample(fadeSec = 0.22, resetPhase = true) {
+      try {
+        if (contSampleGain && ctx) {
+          const t = ctx.currentTime;
+          contSampleGain.gain.cancelScheduledValues(t);
+          contSampleGain.gain.setTargetAtTime(0.0001, t, Math.max(0.03, fadeSec / 3));
+        }
+        if (contSampleSrc) {
+          const oldSrc = contSampleSrc;
+          setTimeout(() => { try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) {} }, Math.round(fadeSec * 1000) + 80);
+        }
+      } catch (e) {}
+      contSampleSrc = null;
+      contSampleGain = null;
+      if (resetPhase) contSamplePhaseKey = null;
+    }
+
+    function sampleGainFor(vol) {
+      // Mastrade MP3-filer får aldrig gå över 1.0 (då sprakar de): 100% -> 0.72, 250% -> 1.00 (helt rent!)
+      if (vol <= 0.005) return 0;
+      if (vol <= 1) return Math.max(0.01, vol * 0.72);
+      return Math.min(1.0, 0.72 + ((vol - 1) / 1.5) * 0.28);
+    }
+
+    function playSampleBuffer(key, vol, fadeInSec = 0.02, asContinuous = false) {
+      const buf = sampleCache[key];
+      if (!buf || vol <= 0.005) return false;
+      const c = getCtx();
+      if (!c) return false;
+      try {
+        if (asContinuous) stopContSample(0.28, false);
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        const gain = c.createGain();
+        const t = c.currentTime;
+        const targetGain = sampleGainFor(vol);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(targetGain, t + fadeInSec);
+        src.connect(gain);
+        gain.connect(getOutputNode(c));
+        src.start(t);
+        if (asContinuous) {
+          contSampleSrc = src;
+          contSampleGain = gain;
+          src.onended = () => {
+            if (contSampleSrc === src) {
+              contSampleSrc = null;
+              contSampleGain = null;
+            }
+          };
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function getPinkBuffer(c) {
       if (pinkBuffer && pinkBuffer.sampleRate === c.sampleRate) return pinkBuffer;
       const sr = c.sampleRate;
@@ -357,6 +468,7 @@
     }
 
     function stopTone() {
+      stopContSample(0.20, true);
       stopSineTone();
       stopHumanBreath();
       stopOcean();
@@ -441,6 +553,14 @@
     }
 
     function playPhaseCue(mode, phase, vol) {
+      if (mode === 'koshi' || mode === 'tibetan_bowl') {
+        ensureModeSamples(mode);
+        const key = `${mode}_${phase}`;
+        if (playSampleBuffer(key, vol, 0.02, false)) return;
+        if (mode === 'koshi') playChime(phase, vol);
+        else playBowl(phase, vol);
+        return;
+      }
       if (mode === 'chime') playChime(phase, vol);
       else if (mode === 'bowl') playBowl(phase, vol);
     }
@@ -532,6 +652,35 @@
       activeContMode = mode;
       const t = c.currentTime;
       const u = Math.max(0, Math.min(1, isFinite(phaseProgress) ? phaseProgress : 0));
+
+      // Använd ElevenLabs SFX v3-klipp för Mänsklig andning, Havsvåg & Klangmatta
+      ensureModeSamples(mode);
+      const prefix = mode === 'human_breath' ? 'breath' : mode === 'ocean' ? 'ocean' : mode === 'breath_tone' ? 'pad' : null;
+      if (prefix && (sampleCache[prefix + '_inhale'] || sampleCache[prefix + '_exhale'])) {
+        stopSineTone();
+        stopHumanBreath();
+        stopOcean();
+        if (phase === 'hold_in' || phase === 'hold_out') {
+          if (contSampleGain) {
+            try { contSampleGain.gain.setTargetAtTime(0.0001, t, 0.14); } catch (e) {}
+          }
+          contSamplePhaseKey = `${mode}:${phase}`;
+          return;
+        }
+        const sampleKey = (phase === 'inhale' || phase === 'inhale2') ? `${prefix}_inhale` : phase === 'exhale' ? `${prefix}_exhale` : null;
+        if (sampleKey && sampleCache[sampleKey]) {
+          const phaseSig = `${mode}:${phase}`;
+          if (contSamplePhaseKey !== phaseSig) {
+            contSamplePhaseKey = phaseSig;
+            playSampleBuffer(sampleKey, vol, 0.14, true);
+          } else if (contSampleGain) {
+            try {
+              contSampleGain.gain.setTargetAtTime(sampleGainFor(vol), t, 0.08);
+            } catch (e) {}
+          }
+          return;
+        }
+      }
 
       if (mode === 'breath_tone') {
         if (phase === 'hold_out') {
@@ -778,33 +927,41 @@
         }, 1350);
         return;
       }
+      if (mode === 'koshi' || mode === 'tibetan_bowl') {
+        ensureModeSamples(mode).then(() => {
+          playPhaseCue(mode, 'inhale', vol);
+          previewTimer = setTimeout(() => {
+            previewTimer = null;
+            playPhaseCue(mode, 'exhale', vol);
+          }, mode === 'koshi' ? 1200 : 1600);
+        });
+        return;
+      }
       if (mode === 'human_breath' || mode === 'ocean' || mode === 'breath_tone') {
-        const startMs = Date.now();
-        const inDur = 1.25;
-        const gapDur = mode === 'human_breath' ? 0.14 : 0.06;
-        const outDur = 1.55;
-        const total = inDur + gapDur + outDur;
-        const step = () => {
-          const el = (Date.now() - startMs) / 1000;
-          if (el >= total) {
-            previewRaf = null;
-            stopTone();
-            return;
-          }
-          if (el < inDur) {
-            const u = el / inDur;
-            const orb = 0.5 - 0.5 * Math.cos(Math.PI * u);
-            updateContinuous(mode, 'inhale', orb, u, vol);
-          } else if (el < inDur + gapDur) {
-            updateContinuous(mode, 'hold_in', 1, 0.5, vol);
+        const prefix = mode === 'human_breath' ? 'breath' : mode === 'ocean' ? 'ocean' : 'pad';
+        ensureModeSamples(mode).then(() => {
+          if (sampleCache[prefix + '_inhale']) {
+            playSampleBuffer(prefix + '_inhale', vol, 0.12, true);
+            previewTimer = setTimeout(() => {
+              if (sampleCache[prefix + '_exhale']) {
+                playSampleBuffer(prefix + '_exhale', vol, 0.14, true);
+                previewTimer = setTimeout(() => {
+                  previewTimer = null;
+                  stopContSample(0.35, true);
+                }, 2200);
+              } else {
+                previewTimer = null;
+                stopContSample(0.25, true);
+              }
+            }, 1900);
           } else {
-            const u = (el - inDur - gapDur) / outDur;
-            const orb = 0.5 + 0.5 * Math.cos(Math.PI * u);
-            updateContinuous(mode, 'exhale', orb, u, vol);
+            updateContinuous(mode, 'inhale', 0.6, 0.5, vol);
+            previewTimer = setTimeout(() => {
+              previewTimer = null;
+              stopTone();
+            }, 1600);
           }
-          previewRaf = requestAnimationFrame(step);
-        };
-        previewRaf = requestAnimationFrame(step);
+        });
         return;
       }
     }
