@@ -51,7 +51,7 @@
     { id: 'human_breath', sv: 'Mänsklig andning', en: 'Human breath', descSv: 'Lugn naturlig in- & utandning', descEn: 'Calm natural inhale & exhale' },
     { id: 'ocean',        sv: 'Havsvåg',          en: 'Ocean wave',   descSv: 'Våg som rullar in & tillbaka',  descEn: 'Wave rolling in & receding' },
     { id: 'bowl',         sv: 'Klangskål',        en: 'Singing bowl', descSv: 'Djup varm klangskål',           descEn: 'Warm resonant singing bowl' },
-    { id: 'breath_tone',  sv: 'Andningston',      en: 'Breath tone',  descSv: 'Stigande & sjunkande ton',      descEn: 'Rising & falling sine tone' },
+    { id: 'breath_tone',  sv: 'Klangmatta',       en: 'Ambient pad',  descSv: 'Varm cello- & harpaklang',      descEn: 'Warm cello & harp pad' },
     { id: 'off',          sv: 'Tyst',             en: 'Silent',       descSv: 'Endast cirkel / haptik',        descEn: 'Visual / haptics only' }
   ];
 
@@ -279,6 +279,108 @@
       return Math.pow(vol, 1.85);
     }
 
+    // AI-genererade organiska ljudklipp (ElevenLabs) med mjuk Web Audio-fallback om ej laddade ännu
+    const SAMPLE_BASE = 'assets/audio/breathing/cues/';
+    const SAMPLE_URLS = {
+      chime_inhale:  SAMPLE_BASE + 'chime_inhale.mp3',
+      chime_exhale:  SAMPLE_BASE + 'chime_exhale.mp3',
+      chime_inhale2: SAMPLE_BASE + 'chime_inhale2.mp3',
+      bowl_inhale:   SAMPLE_BASE + 'bowl_inhale.mp3',
+      bowl_exhale:   SAMPLE_BASE + 'bowl_exhale.mp3',
+      bowl_inhale2:  SAMPLE_BASE + 'bowl_inhale2.mp3',
+      breath_inhale: SAMPLE_BASE + 'breath_inhale.mp3',
+      breath_exhale: SAMPLE_BASE + 'breath_exhale.mp3',
+      ocean_inhale:  SAMPLE_BASE + 'ocean_inhale.mp3',
+      ocean_exhale:  SAMPLE_BASE + 'ocean_exhale.mp3',
+      pad_inhale:    SAMPLE_BASE + 'pad_inhale.mp3',
+      pad_exhale:    SAMPLE_BASE + 'pad_exhale.mp3'
+    };
+    const MODE_SAMPLE_KEYS = {
+      chime:        ['chime_inhale', 'chime_exhale', 'chime_inhale2'],
+      bowl:         ['bowl_inhale', 'bowl_exhale', 'bowl_inhale2'],
+      human_breath: ['breath_inhale', 'breath_exhale'],
+      ocean:        ['ocean_inhale', 'ocean_exhale'],
+      breath_tone:  ['pad_inhale', 'pad_exhale']
+    };
+    const sampleCache = {};
+    const samplePromises = {};
+    let contSampleSrc = null;
+    let contSampleGain = null;
+    let contSamplePhaseKey = null;
+
+    function loadSampleKey(key) {
+      if (sampleCache[key]) return Promise.resolve(sampleCache[key]);
+      if (samplePromises[key]) return samplePromises[key];
+      const url = SAMPLE_URLS[key];
+      const c = getCtx();
+      if (!url || !c || typeof fetch !== 'function') return Promise.resolve(null);
+      samplePromises[key] = fetch(url)
+        .then(r => (r.ok ? r.arrayBuffer() : null))
+        .then(ab => (ab ? c.decodeAudioData(ab.slice(0)) : null))
+        .then(buf => {
+          if (buf) sampleCache[key] = buf;
+          return buf;
+        })
+        .catch(() => null);
+      return samplePromises[key];
+    }
+
+    function ensureModeSamples(mode) {
+      const keys = MODE_SAMPLE_KEYS[mode];
+      if (!keys) return Promise.resolve();
+      return Promise.all(keys.map(loadSampleKey));
+    }
+
+    function stopContSample(fadeSec = 0.22) {
+      try {
+        if (contSampleGain && ctx) {
+          const t = ctx.currentTime;
+          contSampleGain.gain.cancelScheduledValues(t);
+          contSampleGain.gain.setTargetAtTime(0.0001, t, Math.max(0.03, fadeSec / 3));
+        }
+        if (contSampleSrc) {
+          const oldSrc = contSampleSrc;
+          setTimeout(() => { try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) {} }, Math.round(fadeSec * 1000) + 80);
+        }
+      } catch (e) {}
+      contSampleSrc = null;
+      contSampleGain = null;
+      contSamplePhaseKey = null;
+    }
+
+    function playSampleBuffer(key, vol, fadeInSec = 0.015, asContinuous = false) {
+      const buf = sampleCache[key];
+      if (!buf || vol <= 0.005) return false;
+      const c = getCtx();
+      if (!c) return false;
+      try {
+        if (asContinuous) stopContSample(0.28);
+        const src = c.createBufferSource();
+        src.buffer = buf;
+        const gain = c.createGain();
+        const t = c.currentTime;
+        const targetGain = Math.min(2.5, Math.max(0.01, vol));
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(targetGain, t + fadeInSec);
+        src.connect(gain);
+        gain.connect(getOutputNode(c));
+        src.start(t);
+        if (asContinuous) {
+          contSampleSrc = src;
+          contSampleGain = gain;
+          src.onended = () => {
+            if (contSampleSrc === src) {
+              contSampleSrc = null;
+              contSampleGain = null;
+            }
+          };
+        }
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
     function getPinkBuffer(c) {
       if (pinkBuffer && pinkBuffer.sampleRate === c.sampleRate) return pinkBuffer;
       const sr = c.sampleRate;
@@ -360,6 +462,7 @@
     }
 
     function stopTone() {
+      stopContSample(0.20);
       stopSineTone();
       stopHumanBreath();
       stopOcean();
@@ -455,6 +558,11 @@
     }
 
     function playPhaseCue(mode, phase, vol) {
+      if (mode === 'chime' || mode === 'bowl') {
+        ensureModeSamples(mode);
+        const key = `${mode}_${phase}`;
+        if (playSampleBuffer(key, vol, 0.015, false)) return;
+      }
       if (mode === 'chime') playChime(phase, vol);
       else if (mode === 'bowl') playBowl(phase, vol);
     }
@@ -546,6 +654,35 @@
       activeContMode = mode;
       const t = c.currentTime;
       const u = Math.max(0, Math.min(1, isFinite(phaseProgress) ? phaseProgress : 0));
+
+      // Använd riktiga AI-ljud för Mänsklig andning, Havsvåg & Klangmatta så fort bufferten är laddad
+      ensureModeSamples(mode);
+      const prefix = mode === 'human_breath' ? 'breath' : mode === 'ocean' ? 'ocean' : mode === 'breath_tone' ? 'pad' : null;
+      if (prefix && (sampleCache[prefix + '_inhale'] || sampleCache[prefix + '_exhale'])) {
+        stopSineTone();
+        stopHumanBreath();
+        stopOcean();
+        if (phase === 'hold_in' || phase === 'hold_out') {
+          if (contSampleGain) {
+            try { contSampleGain.gain.setTargetAtTime(0.0001, t, 0.14); } catch (e) {}
+          }
+          contSamplePhaseKey = `${mode}:${phase}`;
+          return;
+        }
+        const sampleKey = (phase === 'inhale' || phase === 'inhale2') ? `${prefix}_inhale` : phase === 'exhale' ? `${prefix}_exhale` : null;
+        if (sampleKey && sampleCache[sampleKey]) {
+          const phaseSig = `${mode}:${phase}`;
+          if (contSamplePhaseKey !== phaseSig) {
+            contSamplePhaseKey = phaseSig;
+            playSampleBuffer(sampleKey, vol, 0.14, true);
+          } else if (contSampleGain) {
+            try {
+              contSampleGain.gain.setTargetAtTime(Math.min(2.5, Math.max(0.01, vol)), t, 0.08);
+            } catch (e) {}
+          }
+          return;
+        }
+      }
 
       if (mode === 'breath_tone') {
         if (phase === 'hold_out') {
@@ -760,81 +897,42 @@
     function previewMode(mode, vol) {
       stopPreview();
       if (mode === 'off' || vol <= 0.005) return;
-      if (mode === 'chime') {
-        playChime('inhale', vol);
-        previewTimer = setTimeout(() => {
-          previewTimer = null;
-          playChime('exhale', vol);
-        }, 1050);
-        return;
-      }
-      if (mode === 'bowl') {
-        playBowl('inhale', vol);
-        previewTimer = setTimeout(() => {
-          previewTimer = null;
-          playBowl('exhale', vol);
-        }, 1350);
-        return;
-      }
-      if (mode === 'human_breath' || mode === 'ocean') {
-        const startMs = Date.now();
-        const inDur = 1.25;
-        const gapDur = mode === 'human_breath' ? 0.14 : 0.06;
-        const outDur = 1.55;
-        const total = inDur + gapDur + outDur;
-        const step = () => {
-          const el = (Date.now() - startMs) / 1000;
-          if (el >= total) {
-            previewRaf = null;
-            stopTone();
-            return;
-          }
-          if (el < inDur) {
-            const u = el / inDur;
-            const orb = 0.5 - 0.5 * Math.cos(Math.PI * u);
-            updateContinuous(mode, 'inhale', orb, u, vol);
-          } else if (el < inDur + gapDur) {
-            updateContinuous(mode, 'hold_in', 1, 0.5, vol);
-          } else {
-            const u = (el - inDur - gapDur) / outDur;
-            const orb = 0.5 + 0.5 * Math.cos(Math.PI * u);
-            updateContinuous(mode, 'exhale', orb, u, vol);
-          }
-          previewRaf = requestAnimationFrame(step);
-        };
-        previewRaf = requestAnimationFrame(step);
-        return;
-      }
-      if (mode === 'breath_tone') {
-        const c = getCtx();
-        if (!c) return;
-        try {
-          const osc = c.createOscillator();
-          const gain = c.createGain();
-          const now = c.currentTime;
-          const peakAmp = Math.min(0.16, Math.max(0.02, vol * 0.11));
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(164, now);
-          osc.frequency.linearRampToValueAtTime(266, now + 0.85);
-          osc.frequency.linearRampToValueAtTime(164, now + 1.85);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.linearRampToValueAtTime(peakAmp, now + 0.25);
-          gain.gain.setValueAtTime(peakAmp, now + 0.85);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
-          osc.connect(gain);
-          gain.connect(c.destination);
-          osc.start(now);
-          osc.stop(now + 1.95);
-          previewOsc = osc;
-          previewGain = gain;
+      if (mode === 'chime' || mode === 'bowl') {
+        ensureModeSamples(mode).then(() => {
+          playPhaseCue(mode, 'inhale', vol);
           previewTimer = setTimeout(() => {
             previewTimer = null;
-            if (previewOsc === osc) {
-              previewOsc = null;
-              previewGain = null;
-            }
-          }, 2000);
-        } catch (e) {}
+            playPhaseCue(mode, 'exhale', vol);
+          }, mode === 'chime' ? 1200 : 1600);
+        });
+        return;
+      }
+      if (mode === 'human_breath' || mode === 'ocean' || mode === 'breath_tone') {
+        const prefix = mode === 'human_breath' ? 'breath' : mode === 'ocean' ? 'ocean' : 'pad';
+        ensureModeSamples(mode).then(() => {
+          if (sampleCache[prefix + '_inhale']) {
+            playSampleBuffer(prefix + '_inhale', vol, 0.12, true);
+            previewTimer = setTimeout(() => {
+              if (sampleCache[prefix + '_exhale']) {
+                playSampleBuffer(prefix + '_exhale', vol, 0.14, true);
+                previewTimer = setTimeout(() => {
+                  previewTimer = null;
+                  stopContSample(0.35);
+                }, 2200);
+              } else {
+                previewTimer = null;
+                stopContSample(0.25);
+              }
+            }, 1900);
+          } else {
+            updateContinuous(mode, 'inhale', 0.6, 0.5, vol);
+            previewTimer = setTimeout(() => {
+              previewTimer = null;
+              stopTone();
+            }, 1600);
+          }
+        });
+        return;
       }
     }
 
