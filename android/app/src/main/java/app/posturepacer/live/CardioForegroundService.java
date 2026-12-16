@@ -944,15 +944,16 @@ public class CardioForegroundService extends Service {
         }
 
         boolean interactive = isScreenInteractive();
-        boolean animateFast = MainActivity.isInBackground || !MainActivity.hasWindowFocus;
+        boolean inBgOrShade = MainActivity.isInBackground || !MainActivity.hasWindowFocus;
         long notifIntervalMs;
         if (!interactive) {
-            notifIntervalMs = 2000L;
-        } else if (animateFast && curPhase != null) {
-            // 4.0 fps (250 ms) — tydligt mjukare än 2.5 fps och säkert under Androids 5/s-gräns.
-            notifIntervalMs = 250L;
-        } else {
+            notifIntervalMs = 3000L;
+        } else if (inBgOrShade) {
+            // 1.0 s (1 Hz) — samma beprövade takt som kondis/styrka så Samsung/Android inte stryper notisen.
             notifIntervalMs = 1000L;
+        } else {
+            // Inne i appen behöver notisen inte animeras; spara kvot och håll statusikonen lugn.
+            notifIntervalMs = 5000L;
         }
 
         if (notifDirty || (now - lastNotifPushMs >= notifIntervalMs)) {
@@ -1938,7 +1939,8 @@ public class CardioForegroundService extends Service {
     };
 
     private int breathSmallIconRes(BreathState bs) {
-        if (bs == null || bs.phase == null) {
+        boolean inBgOrShade = MainActivity.isInBackground || !MainActivity.hasWindowFocus;
+        if (!inBgOrShade || bs == null || bs.phase == null) {
             return R.drawable.ic_stat_pulse;
         }
         double orb = Math.max(0.0, Math.min(1.0, bs.orbScale));
@@ -1947,7 +1949,7 @@ public class CardioForegroundService extends Service {
     }
 
     private Bitmap renderBreathOrbBitmap(BreathState bs) {
-        final int size = 84;
+        final int size = 64;
         final float cx = size * 0.5f;
         final float cy = size * 0.5f;
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -1972,19 +1974,19 @@ public class CardioForegroundService extends Service {
         // Yttre referensring (visar max-storlek vid full inandning)
         Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         trackPaint.setStyle(Paint.Style.STROKE);
-        trackPaint.setStrokeWidth(2.4f);
+        trackPaint.setStrokeWidth(2.0f);
         trackPaint.setColor(0x40000000 | baseRgb);
-        canvas.drawCircle(cx, cy, 37f, trackPaint);
+        canvas.drawCircle(cx, cy, 28f, trackPaint);
 
         // Mjuk glöd som följer andetaget
-        float glowR = (float) (15.5 + 22.0 * orb);
+        float glowR = (float) (12.0 + 17.0 * orb);
         Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         glowPaint.setStyle(Paint.Style.FILL);
         glowPaint.setColor(0x36000000 | baseRgb);
         canvas.drawCircle(cx, cy, glowR, glowPaint);
 
         // Huvudcirkel som expanderar på inandning och drar ihop sig på utandning
-        float coreR = (float) (13.0 + 20.5 * orb);
+        float coreR = (float) (10.0 + 15.5 * orb);
         Paint corePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         corePaint.setStyle(Paint.Style.FILL);
         corePaint.setColor(0xEB000000 | baseRgb);
@@ -1998,7 +2000,7 @@ public class CardioForegroundService extends Service {
         textPaint.setColor(0xFFFFFFFF);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        textPaint.setTextSize(phase != null ? 21f : 23f);
+        textPaint.setTextSize(phase != null ? 16f : 18f);
         Paint.FontMetrics fm = textPaint.getFontMetrics();
         float textY = cy - (fm.ascent + fm.descent) * 0.5f;
         canvas.drawText(centerText, cx, textY, textPaint);
