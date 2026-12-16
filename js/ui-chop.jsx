@@ -1806,6 +1806,7 @@
     const z = state.zones;
     const [showEstimator, setShowEstimator] = useState(!!defaultOpenEstimator);
     const [showRpeGuide, setShowRpeGuide] = useState(false);
+    const [showRpeInfo, setShowRpeInfo] = useState(false);
     const [ageDraft, setAgeDraft] = useState('');
     const [rhrDraft, setRhrDraft] = useState('');
     useEffect(() => { if (defaultOpenEstimator) setShowEstimator(true); }, [defaultOpenEstimator]);
@@ -1935,6 +1936,28 @@
               <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${state.betaBlocker ? 'right-[1px]' : 'left-[1px]'}`}></span>
             </button>
           </div>
+
+          {RpeInfoModal && (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowRpeInfo(true)}
+                aria-haspopup="dialog"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/10 text-[10.5px] font-bold text-white/75 hover:bg-white/[0.08] transition-colors"
+              >
+                <span className="flex items-center gap-2">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="opacity-75 shrink-0">
+                    <circle cx="12" cy="12" r="10" />
+                    <line x1="12" y1="16" x2="12" y2="12" />
+                    <line x1="12" y1="8" x2="12.01" y2="8" />
+                  </svg>
+                  {tr('Vad betyder RPE (0–10)?', 'What does RPE (0–10) mean?')}
+                </span>
+                <span className="text-white/45 shrink-0">{tr('Visa ›', 'Show ›')}</span>
+              </button>
+              <RpeInfoModal open={showRpeInfo} onClose={() => setShowRpeInfo(false)} />
+            </>
+          )}
 
           <button
             type="button"
