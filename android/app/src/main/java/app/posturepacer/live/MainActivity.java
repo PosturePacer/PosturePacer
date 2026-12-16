@@ -611,14 +611,22 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void syncWorkout(String planJson) {
-            Intent i = new Intent(MainActivity.this, CardioForegroundService.class);
-            i.setAction(CardioForegroundService.ACTION_SYNC);
-            i.putExtra("plan", planJson);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                startForegroundService(i);
-            } else {
-                startService(i);
-            }
+            if (planJson == null || planJson.isEmpty()) return;
+            mainHandler.post(() -> {
+                if (CardioForegroundService.syncActivePlan(planJson)) {
+                    return;
+                }
+                try {
+                    Intent i = new Intent(MainActivity.this, CardioForegroundService.class);
+                    i.setAction(CardioForegroundService.ACTION_SYNC);
+                    i.putExtra("plan", planJson);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        startForegroundService(i);
+                    } else {
+                        startService(i);
+                    }
+                } catch (Exception ignored) {}
+            });
         }
 
         @JavascriptInterface
@@ -638,9 +646,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void stopWorkout() {
-            Intent i = new Intent(MainActivity.this, CardioForegroundService.class);
-            i.setAction(CardioForegroundService.ACTION_STOP);
-            startService(i);
+            mainHandler.post(() -> CardioForegroundService.stopActiveService(MainActivity.this));
         }
     }
 

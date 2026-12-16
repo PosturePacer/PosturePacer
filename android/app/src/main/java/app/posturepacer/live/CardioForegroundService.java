@@ -8,12 +8,19 @@ import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.res.AssetFileDescriptor;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
 import android.media.MediaPlayer;
 import android.media.ToneGenerator;
+import android.media.audiofx.LoudnessEnhancer;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -22,6 +29,7 @@ import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.speech.tts.TextToSpeech;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -123,11 +131,36 @@ public class CardioForegroundService extends Service {
         }
     }
 
+    public static boolean syncActivePlan(String json) {
+        CardioForegroundService svc = activeInstance;
+        if (svc == null || json == null) return false;
+        svc.applyPlan(json);
+        return true;
+    }
+
     public static void onAppForegroundChanged(boolean inBackground) {
         CardioForegroundService svc = activeInstance;
         if (svc == null) return;
         if (!inBackground) {
-            svc.stopContinuousTone();
+            svc.stopBreathingAudio();
+            svc.abandonBreathingAudioFocus();
+            if (svc.running && "breathing".equals(svc.mode)) {
+                svc.requestImmediateStatusRefresh();
+            }
+        } else if (svc.running && "breathing".equals(svc.mode) && svc.handler != null) {
+            svc.handler.post(() -> {
+                if (!svc.running || !"breathing".equals(svc.mode) || !MainActivity.isInBackground) return;
+                double elapsed = svc.offsetSec + (System.currentTimeMillis() - svc.resumedAtMs) / 1000.0;
+                svc.pushStatusNotification(elapsed);
+                if (!svc.soundsMuted && svc.masterVolume > 0.005 && "breath_tone".equals(svc.audioMode)) {
+                    BreathState bs = svc.evaluateBreathing(elapsed);
+                    if (bs != null && bs.phase != null && bs.phaseRemSec >= 1.2
+                            && ("inhale".equals(bs.phase) || "inhale2".equals(bs.phase) || "exhale".equals(bs.phase))) {
+                        int seekMs = Math.max(0, (int) Math.round(bs.phaseElapsedSec * 1000.0));
+                        svc.playBreathingPad(bs.phase, seekMs);
+                    }
+                }
+            });
         }
     }
 
@@ -185,12 +218,18 @@ public class CardioForegroundService extends Service {
     private boolean hrAlertsEnabled = true;
     private boolean hapticsEnabled = true;
     private boolean vibrateAlerts = false;
-    private String audioMode = "chime"; // för breathing: "chime" | "breath_tone" | "off"
+    private String audioMode = "chime"; // för breathing: "chime" | "bowl" | "breath_tone" | "off"
     private double masterVolume = 0.85;
     private double brakeVolume = 0.85;
     private String doneCue = "done";
+    private String rhythmLabel = "";
+    private int breathOffset = 0;
     private JSONObject breathingPace = null;
     private JSONArray segments = new JSONArray();
+
+    private PowerManager powerManager;
+    private AudioManager audioManager;
+    private AudioFocusRequest breathFocusRequest;
 
     private int lastSegIdx = -1;
     private int lastBrakeSegIdx = -1;
@@ -199,9 +238,11 @@ public class CardioForegroundService extends Service {
     private long lastNotifPushMs = 0L;
     private long lastHrRecordMs = 0L;
 
-    // Aktiv kontinuerlig andningston (stoppas direkt vid förgrund eller paus/avslut).
+    // Aktiv andningston / klangspår (stoppas direkt vid förgrund, fasbyte eller paus/avslut).
     private volatile AudioTrack activeGlideTrack = null;
     private volatile int activeGlideGen = 0;
+    private volatile AudioTrack activeBreathCueTrack = null;
+    private volatile int activeBreathCueGen = 0;
 
     // State för pulszonljud i bakgrunden (cardio).
     private int zoneTrackerSeg = -1;
@@ -222,10 +263,22 @@ public class CardioForegroundService extends Service {
         }
     };
 
+    private boolean isScreenInteractive() {
+        try {
+            if (powerManager == null) {
+                powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            }
+            return powerManager == null || powerManager.isInteractive();
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     private void requestImmediateStatusRefresh() {
         if (handler == null || !running) return;
         long now = System.currentTimeMillis();
-        if (now - lastNotifPushMs < 450L) return;
+        long minGap = "breathing".equals(mode) ? 200L : 450L;
+        if (now - lastNotifPushMs < minGap) return;
         handler.post(() -> {
             if (!running) return;
             double elapsed = offsetSec + (System.currentTimeMillis() - resumedAtMs) / 1000.0;
@@ -238,6 +291,8 @@ public class CardioForegroundService extends Service {
         super.onCreate();
         activeInstance = this;
         handler = new Handler(Looper.getMainLooper());
+        powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
+        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         createChannels();
         acquireWakeLock();
         try {
@@ -335,6 +390,7 @@ public class CardioForegroundService extends Service {
     }
 
     private volatile MediaPlayer activePadPlayer = null;
+    private volatile LoudnessEnhancer activePadEnhancer = null;
 
     private void stopContinuousTone() {
         activeGlideGen++;
@@ -344,6 +400,11 @@ public class CardioForegroundService extends Service {
             try { tr.stop(); } catch (Exception ignored) {}
             try { tr.release(); } catch (Exception ignored) {}
         }
+        LoudnessEnhancer le = activePadEnhancer;
+        activePadEnhancer = null;
+        if (le != null) {
+            try { le.release(); } catch (Exception ignored) {}
+        }
         MediaPlayer mp = activePadPlayer;
         activePadPlayer = null;
         if (mp != null) {
@@ -352,23 +413,66 @@ public class CardioForegroundService extends Service {
         }
     }
 
+    private void stopBreathingAudio() {
+        stopContinuousTone();
+        activeBreathCueGen++;
+        AudioTrack cue = activeBreathCueTrack;
+        activeBreathCueTrack = null;
+        if (cue != null) {
+            try { cue.stop(); } catch (Exception ignored) {}
+            try { cue.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void ensureBreathingAudioFocus() {
+        try {
+            if (audioManager == null) {
+                audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+            }
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (breathFocusRequest == null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                            .build();
+                    breathFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                            .setAudioAttributes(attrs)
+                            .setAcceptsDelayedFocusGain(false)
+                            .setWillPauseWhenDucked(false)
+                            .build();
+                }
+                audioManager.requestAudioFocus(breathFocusRequest);
+            } else {
+                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private void abandonBreathingAudioFocus() {
+        try {
+            if (audioManager == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (breathFocusRequest != null) {
+                    audioManager.abandonAudioFocusRequest(breathFocusRequest);
+                }
+            } else {
+                audioManager.abandonAudioFocus(null);
+            }
+        } catch (Exception ignored) {}
+    }
+
     public static void stopActiveService(Context ctx) {
         CardioForegroundService svc = activeInstance;
         if (svc != null) {
             svc.stopForegroundAndSelf();
-            return;
-        }
-        if (ctx != null) {
-            try {
-                ctx.stopService(new Intent(ctx, CardioForegroundService.class));
-            } catch (Exception ignored) {}
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || ACTION_STOP.equals(intent.getAction())) {
-            stopForegroundAndSelf();
+            stopForegroundAndSelf(startId);
             return START_NOT_STICKY;
         }
 
@@ -462,12 +566,15 @@ public class CardioForegroundService extends Service {
                 return;
             }
             String nextMode = obj.optString("mode", "cardio");
+            String prevBreathPhase = "breathing".equals(this.mode) ? this.lastBreathPhase : null;
             if (!nextMode.equals(this.mode)) {
-                stopContinuousTone();
+                stopBreathingAudio();
+                abandonBreathingAudioFocus();
                 this.lastSegIdx = -1;
                 this.lastBrakeSegIdx = -1;
                 this.lastBeepKey = "";
                 this.lastBreathPhase = null;
+                prevBreathPhase = null;
             }
             this.mode = nextMode;
             this.activityName = obj.optString("activity", "breathing".equals(nextMode) ? "Andning" : "Kondition");
@@ -489,9 +596,11 @@ public class CardioForegroundService extends Service {
             this.hapticsEnabled = obj.optBoolean("haptics", true);
             this.vibrateAlerts = obj.optBoolean("vibrateAlerts", false);
             this.audioMode = obj.optString("audioMode", "chime");
-            this.masterVolume = Math.max(0.0, Math.min(2.5, obj.optDouble("volume", 0.85)));
+            this.masterVolume = Math.max(0.0, Math.min(5.0, obj.optDouble("volume", 0.85)));
             this.brakeVolume = Math.max(0.0, Math.min(3.0, obj.optDouble("brakeVolume", this.masterVolume)));
             this.doneCue = obj.optString("doneCue", "done");
+            this.rhythmLabel = obj.optString("rhythmLabel", "");
+            this.breathOffset = Math.max(0, obj.optInt("breathOffset", 0));
             this.breathingPace = obj.optJSONObject("pace");
             this.segments = obj.optJSONArray("segments");
             if (this.segments == null) this.segments = new JSONArray();
@@ -505,7 +614,11 @@ public class CardioForegroundService extends Service {
             this.lastSegIdx = segIdx;
             if ("breathing".equals(this.mode)) {
                 BreathState bs = evaluateBreathing(elapsed);
-                this.lastBreathPhase = bs != null ? bs.phase : null;
+                String nextPhase = bs != null ? bs.phase : null;
+                this.lastBreathPhase = nextPhase;
+                if (prevBreathPhase == null && nextPhase != null && MainActivity.isInBackground) {
+                    triggerBreathingPhaseCue(nextPhase, bs.phaseDurSec);
+                }
             } else {
                 this.lastBreathPhase = null;
             }
@@ -541,16 +654,55 @@ public class CardioForegroundService extends Service {
     private static class BreathState {
         String phase;
         double phaseDurSec;
+        double phaseElapsedSec;
         double phaseRemSec;
+        double phaseProgress;
+        double orbScale;
         double bpm;
+        int breathNumber;
+        String rhythmText;
         String stageTitle;
+        String stageTarget;
+        double stageDurSec;
         double stageRemSec;
     }
 
+    private String formatSecCompact(double sec) {
+        double r = Math.round(sec * 10.0) / 10.0;
+        if (Math.abs(r - Math.rint(r)) < 0.05) {
+            return ((int) Math.rint(r)) + "s";
+        }
+        return String.format(Locale.US, "%.1fs", r);
+    }
+
+    private String formatPaceRhythm(JSONObject pace, boolean isEn) {
+        if (pace == null) return "";
+        String pattern = pace.optString("pattern", "standard");
+        double in1 = Math.max(0.0, pace.optDouble("inhaleSec", 4.0));
+        double in2 = "cyclic_sigh".equals(pattern) ? Math.max(0.0, pace.optDouble("inhale2Sec", 0.0)) : 0.0;
+        double hIn = "cyclic_sigh".equals(pattern) ? 0.0 : Math.max(0.0, pace.optDouble("holdInSec", 0.0));
+        double out = Math.max(0.0, pace.optDouble("exhaleSec", 6.0));
+        double hOut = Math.max(0.0, pace.optDouble("holdOutSec", 0.0));
+        String inLbl = "in";
+        String outLbl = isEn ? "out" : "ut";
+        if ("cyclic_sigh".equals(pattern) && in2 > 0) {
+            return formatSecCompact(in1) + "+" + formatSecCompact(in2) + " " + inLbl + " · " + formatSecCompact(out) + " " + outLbl;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append(formatSecCompact(in1)).append(' ').append(inLbl);
+        if (hIn > 0) sb.append(" · ").append(formatSecCompact(hIn)).append(isEn ? " hold" : " paus");
+        sb.append(" · ").append(formatSecCompact(out)).append(' ').append(outLbl);
+        if (hOut > 0) sb.append(" · ").append(formatSecCompact(hOut)).append(isEn ? " rest" : " vila");
+        return sb.toString();
+    }
+
     private BreathState evaluateBreathing(double elapsed) {
+        boolean isEn = langTag != null && langTag.toLowerCase(Locale.US).startsWith("en");
         JSONObject activePace = this.breathingPace;
         double originSec = activePace != null ? activePace.optDouble("cycleOriginSec", 0.0) : 0.0;
         String stageTitle = "";
+        String stageTarget = "";
+        double stageDurSec = totalSec;
         double stageRemSec = totalSec > 0 ? Math.max(0.0, totalSec - elapsed) : 0.0;
 
         if (segments != null && segments.length() > 0) {
@@ -558,9 +710,10 @@ public class CardioForegroundService extends Service {
             JSONObject seg = segments.optJSONObject(sIdx);
             if (seg != null) {
                 stageTitle = seg.optString("phase", "");
+                stageTarget = seg.optString("target", "");
                 double segStart = seg.optDouble("start", 0.0);
-                double segDur = seg.optDouble("seconds", 0.0);
-                stageRemSec = Math.max(0.0, segStart + segDur - elapsed);
+                stageDurSec = seg.optDouble("seconds", 0.0);
+                stageRemSec = Math.max(0.0, segStart + stageDurSec - elapsed);
                 if (seg.has("pace")) {
                     if (seg.isNull("pace")) {
                         activePace = null;
@@ -575,7 +728,10 @@ public class CardioForegroundService extends Service {
         if (activePace == null) {
             BreathState none = new BreathState();
             none.phase = null;
+            none.orbScale = 0.5;
             none.stageTitle = stageTitle;
+            none.stageTarget = stageTarget;
+            none.stageDurSec = stageDurSec;
             none.stageRemSec = stageRemSec;
             return none;
         }
@@ -590,44 +746,66 @@ public class CardioForegroundService extends Service {
         if (cycleSec <= 0.1) cycleSec = 10.0;
 
         double local = Math.max(0.0, elapsed - originSec);
+        int cycleIdx = (int) Math.floor(local / cycleSec);
         double pos = local % cycleSec;
 
         BreathState st = new BreathState();
         st.bpm = activePace.optDouble("bpm", 60.0 / cycleSec);
+        st.breathNumber = breathOffset + cycleIdx + 1;
+        st.rhythmText = (rhythmLabel != null && !rhythmLabel.isEmpty() && (segments == null || segments.length() == 0))
+                ? rhythmLabel
+                : formatPaceRhythm(activePace, isEn);
         st.stageTitle = stageTitle;
+        st.stageTarget = stageTarget;
+        st.stageDurSec = stageDurSec;
         st.stageRemSec = stageRemSec;
 
         if (pos < in1) {
             st.phase = "inhale";
             st.phaseDurSec = in1;
+            st.phaseElapsedSec = pos;
             st.phaseRemSec = Math.max(0.0, in1 - pos);
+            st.phaseProgress = in1 > 0.01 ? Math.max(0.0, Math.min(1.0, pos / in1)) : 1.0;
+            st.orbScale = 0.5 - 0.5 * Math.cos(Math.PI * st.phaseProgress);
             return st;
         }
         pos -= in1;
         if (in2 > 0 && pos < in2) {
             st.phase = "inhale2";
             st.phaseDurSec = in2;
+            st.phaseElapsedSec = pos;
             st.phaseRemSec = Math.max(0.0, in2 - pos);
+            st.phaseProgress = Math.max(0.0, Math.min(1.0, pos / in2));
+            st.orbScale = 0.78 + 0.22 * (0.5 - 0.5 * Math.cos(Math.PI * st.phaseProgress));
             return st;
         }
         pos -= in2;
         if (hIn > 0 && pos < hIn) {
             st.phase = "hold_in";
             st.phaseDurSec = hIn;
+            st.phaseElapsedSec = pos;
             st.phaseRemSec = Math.max(0.0, hIn - pos);
+            st.phaseProgress = Math.max(0.0, Math.min(1.0, pos / hIn));
+            st.orbScale = 1.0;
             return st;
         }
         pos -= hIn;
         if (pos < out) {
             st.phase = "exhale";
             st.phaseDurSec = out;
+            st.phaseElapsedSec = pos;
             st.phaseRemSec = Math.max(0.0, out - pos);
+            st.phaseProgress = out > 0.01 ? Math.max(0.0, Math.min(1.0, pos / out)) : 1.0;
+            st.orbScale = 0.5 + 0.5 * Math.cos(Math.PI * st.phaseProgress);
             return st;
         }
         pos -= out;
         st.phase = "hold_out";
         st.phaseDurSec = hOut;
+        st.phaseElapsedSec = pos;
         st.phaseRemSec = Math.max(0.0, hOut - pos);
+        st.phaseProgress = hOut > 0.01 ? Math.max(0.0, Math.min(1.0, pos / hOut)) : 1.0;
+        st.orbScale = 0.0;
         return st;
     }
 
@@ -638,7 +816,7 @@ public class CardioForegroundService extends Service {
 
         if (elapsed >= totalSec && totalSec > 0) {
             running = false;
-            stopContinuousTone();
+            stopBreathingAudio();
             onSessionCompleted();
             stopForegroundAndSelf();
             return;
@@ -697,6 +875,28 @@ public class CardioForegroundService extends Service {
         pushStatusNotification(elapsed);
     }
 
+    private void triggerBreathingPhaseCue(String curPhase, double phaseDurSec) {
+        if (curPhase == null) return;
+        if (!soundsMuted && masterVolume > 0.005) {
+            if ("chime".equals(audioMode)) {
+                playBreathingChime(curPhase);
+            } else if ("bowl".equals(audioMode)) {
+                playBreathingBowl(curPhase);
+            } else if ("breath_tone".equals(audioMode)) {
+                playBreathingPad(curPhase, 0);
+            } else if ("human_breath".equals(audioMode)) {
+                playHumanBreath(curPhase, phaseDurSec);
+            } else if ("ocean".equals(audioMode)) {
+                playOceanWave(curPhase, phaseDurSec);
+            }
+        }
+        if (hapticsEnabled) {
+            if ("inhale".equals(curPhase)) vibrateAlways(new long[]{0, 25});
+            else if ("inhale2".equals(curPhase)) vibrateAlways(new long[]{0, 15});
+            else if ("exhale".equals(curPhase)) vibrateAlways(new long[]{0, 18, 45, 18});
+        }
+    }
+
     private void onBreathingTick(long now, double elapsed) {
         boolean notifDirty = false;
         if (segments != null && segments.length() > 1) {
@@ -715,34 +915,29 @@ public class CardioForegroundService extends Service {
         BreathState bs = evaluateBreathing(elapsed);
         String curPhase = bs != null ? bs.phase : null;
         if (curPhase != null && !curPhase.equals(lastBreathPhase)) {
-            boolean hadPrev = (lastBreathPhase != null);
             lastBreathPhase = curPhase;
             notifDirty = true;
-            if (hadPrev && MainActivity.isInBackground) {
-                if (!soundsMuted && masterVolume > 0.005) {
-                    if ("chime".equals(audioMode)) {
-                        playBreathingChime(curPhase);
-                    } else if ("bowl".equals(audioMode)) {
-                        playBreathingBowl(curPhase);
-                    } else if ("breath_tone".equals(audioMode)) {
-                        playBreathingPad(curPhase);
-                    } else if ("human_breath".equals(audioMode)) {
-                        playHumanBreath(curPhase, bs.phaseDurSec);
-                    } else if ("ocean".equals(audioMode)) {
-                        playOceanWave(curPhase, bs.phaseDurSec);
-                    }
-                }
-                if (hapticsEnabled) {
-                    if ("inhale".equals(curPhase)) vibrateAlways(new long[]{0, 25});
-                    else if ("inhale2".equals(curPhase)) vibrateAlways(new long[]{0, 15});
-                    else if ("exhale".equals(curPhase)) vibrateAlways(new long[]{0, 18, 45, 18});
-                }
+            if (MainActivity.isInBackground) {
+                triggerBreathingPhaseCue(curPhase, bs.phaseDurSec);
             }
-        } else if (curPhase == null) {
+        } else if (curPhase == null && lastBreathPhase != null) {
             lastBreathPhase = null;
+            notifDirty = true;
+            stopContinuousTone();
         }
 
-        if (notifDirty || (now - lastNotifPushMs >= 1000L)) {
+        boolean interactive = isScreenInteractive();
+        long notifIntervalMs;
+        if (!interactive) {
+            notifIntervalMs = 2000L;
+        } else if (MainActivity.isInBackground && curPhase != null) {
+            // Mjuk andningstakt-animering (~2.85 Hz) under Androids rate-limit på 5/s.
+            notifIntervalMs = 350L;
+        } else {
+            notifIntervalMs = 1000L;
+        }
+
+        if (notifDirty || (now - lastNotifPushMs >= notifIntervalMs)) {
             pushStatusNotification(elapsed);
         }
     }
@@ -933,10 +1128,36 @@ public class CardioForegroundService extends Service {
         } catch (Exception ignored) {}
     }
 
-    // Mjuk sinuston-syntes (exakt spegel av Web Audio i ui-breathing.jsx & index.html).
+    private static double softLimit(double x) {
+        double abs = Math.abs(x);
+        if (abs <= 0.72) return x;
+        // Mjuk tanh-kompression ovanför 0.72 så höga volymlägen (upp till 500%) förblir varma utan klippning.
+        double excess = (abs - 0.72) / 0.24;
+        double limited = 0.72 + 0.24 * Math.tanh(excess);
+        return x < 0 ? -limited : limited;
+    }
+
+    // Mjuk sinuston-syntes (spegel av Web Audio i ui-breathing.jsx & index.html).
     // notes: { freqHz, durMs, delayMs, peakGain, attackMs }
     private void playSineNotes(final double[][] notes, final double volScale, final String threadName) {
+        playSineNotes(notes, volScale, threadName, false);
+    }
+
+    private void playSineNotes(final double[][] notes, final double volScale, final String threadName, final boolean isBreathCue) {
         if (notes == null || notes.length == 0 || volScale <= 0.005) return;
+        final int cueGen;
+        if (isBreathCue) {
+            ensureBreathingAudioFocus();
+            cueGen = ++activeBreathCueGen;
+            AudioTrack prev = activeBreathCueTrack;
+            activeBreathCueTrack = null;
+            if (prev != null) {
+                try { prev.stop(); } catch (Exception ignored) {}
+                try { prev.release(); } catch (Exception ignored) {}
+            }
+        } else {
+            cueGen = 0;
+        }
         Thread t = new Thread(() -> {
             AudioTrack track = null;
             try {
@@ -945,7 +1166,7 @@ public class CardioForegroundService extends Service {
                 for (double[] n : notes) {
                     totalMs = Math.max(totalMs, n[2] + n[1]);
                 }
-                int totalSamples = (int) Math.ceil((totalMs + 40.0) * sampleRate / 1000.0);
+                int totalSamples = (int) Math.ceil((totalMs + 60.0) * sampleRate / 1000.0);
                 double[] mix = new double[totalSamples];
 
                 for (double[] n : notes) {
@@ -972,30 +1193,63 @@ public class CardioForegroundService extends Service {
 
                 short[] pcm = new short[totalSamples];
                 for (int i = 0; i < totalSamples; i++) {
-                    double v = Math.max(-0.98, Math.min(0.98, mix[i]));
-                    pcm[i] = (short) Math.round(v * Short.MAX_VALUE);
+                    double v = softLimit(mix[i]);
+                    pcm[i] = (short) Math.round(Math.max(-0.98, Math.min(0.98, v)) * Short.MAX_VALUE);
                 }
+
+                if (isBreathCue && (cueGen != activeBreathCueGen || !MainActivity.isInBackground)) return;
+
+                int minBuf = AudioTrack.getMinBufferSize(
+                        sampleRate,
+                        AudioFormat.CHANNEL_OUT_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                );
+                int bufBytes = Math.max(minBuf > 0 ? minBuf * 2 : 8192, 16384);
 
                 track = new AudioTrack.Builder()
                         .setAudioAttributes(new AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setContentType(isBreathCue ? AudioAttributes.CONTENT_TYPE_MUSIC : AudioAttributes.CONTENT_TYPE_SONIFICATION)
                                 .build())
                         .setAudioFormat(new AudioFormat.Builder()
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                 .setSampleRate(sampleRate)
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                                 .build())
-                        .setBufferSizeInBytes(pcm.length * 2)
-                        .setTransferMode(AudioTrack.MODE_STATIC)
+                        .setBufferSizeInBytes(bufBytes)
+                        .setTransferMode(AudioTrack.MODE_STREAM)
                         .build();
 
-                track.write(pcm, 0, pcm.length);
+                if (track.getState() != AudioTrack.STATE_INITIALIZED) return;
+
+                if (isBreathCue) {
+                    if (cueGen != activeBreathCueGen || !MainActivity.isInBackground) return;
+                    activeBreathCueTrack = track;
+                }
+
                 track.play();
-                Thread.sleep((long) totalMs + 120L);
+                int offset = 0;
+                final int chunk = 4096;
+                while (offset < pcm.length) {
+                    if (isBreathCue && (cueGen != activeBreathCueGen || !MainActivity.isInBackground)) {
+                        break;
+                    }
+                    int count = Math.min(chunk, pcm.length - offset);
+                    int written = track.write(pcm, offset, count);
+                    if (written <= 0) break;
+                    offset += written;
+                }
+                if (!isBreathCue || (cueGen == activeBreathCueGen && MainActivity.isInBackground)) {
+                    // Vänta ut kvarvarande buffert i AudioFlinger så slutet på tonen aldrig klipps av.
+                    int tailMs = Math.min(240, Math.max(80, (bufBytes * 1000) / (sampleRate * 2) + 40));
+                    Thread.sleep(tailMs);
+                }
             } catch (Exception ignored) {
             } finally {
                 if (track != null) {
+                    if (isBreathCue && activeBreathCueTrack == track) {
+                        activeBreathCueTrack = null;
+                    }
                     try { track.stop(); } catch (Exception ignored) {}
                     try { track.release(); } catch (Exception ignored) {}
                 }
@@ -1006,43 +1260,43 @@ public class CardioForegroundService extends Service {
     }
 
     private void playBreathingChime(String phase) {
-        double v = Math.min(0.32, Math.max(0.04, masterVolume * 0.24));
+        double v = Math.min(1.5, Math.max(0.04, masterVolume * 0.45));
         if ("inhale".equals(phase)) {
             playSineNotes(new double[][]{
                     {220.0, 580.0, 0.0, 0.88, 90.0},
                     {261.6, 780.0, 160.0, 0.72, 90.0}
-            }, v, "PotsBreathChime");
+            }, v, "PotsBreathChime", true);
         } else if ("inhale2".equals(phase)) {
             playSineNotes(new double[][]{
                     {293.7, 450.0, 0.0, 0.65, 90.0}
-            }, v, "PotsBreathChime");
+            }, v, "PotsBreathChime", true);
         } else if ("exhale".equals(phase)) {
             playSineNotes(new double[][]{
                     {261.6, 520.0, 0.0, 0.85, 90.0},
                     {196.0, 850.0, 170.0, 0.92, 90.0}
-            }, v, "PotsBreathChime");
+            }, v, "PotsBreathChime", true);
         }
     }
 
     private void playBreathingTransitionChime() {
-        double v = Math.min(0.26, Math.max(0.04, masterVolume * 0.20));
+        double v = Math.min(1.2, Math.max(0.04, masterVolume * 0.35));
         playSineNotes(new double[][]{
                 {293.66, 1300.0, 0.0, 0.90, 80.0},
                 {440.0, 1500.0, 80.0, 0.90, 80.0}
-        }, v, "PotsBreathTrans");
+        }, v, "PotsBreathTrans", false);
     }
 
     private void playBreathingCompleteChord() {
-        double v = Math.min(0.28, Math.max(0.04, masterVolume * 0.22));
+        double v = Math.min(1.3, Math.max(0.04, masterVolume * 0.38));
         playSineNotes(new double[][]{
                 {261.63, 1800.0, 0.0, 0.85, 100.0},
                 {329.63, 1900.0, 140.0, 0.85, 100.0},
                 {392.0, 2200.0, 280.0, 0.85, 100.0}
-        }, v, "PotsBreathDone");
+        }, v, "PotsBreathDone", false);
     }
 
-    // Mjuk stigande/sjunkande sinuston för andningsläge "Andningston" i bakgrunden.
-    private void playBreathingPad(final String phase) {
+    // Varm cello- & harpaklang (Klangmatta) i bakgrunden: ställer AudioAttributes FÖRE prepare() så MediaPlayer aldrig kastar IllegalStateException.
+    private void playBreathingPad(final String phase, final int seekMs) {
         stopContinuousTone();
         if (soundsMuted || masterVolume <= 0.005) return;
         if ("hold_in".equals(phase) || "hold_out".equals(phase)) return;
@@ -1054,27 +1308,74 @@ public class CardioForegroundService extends Service {
         } else {
             return;
         }
+        ensureBreathingAudioFocus();
         final float vol;
         if (masterVolume <= 1.0) {
-            vol = (float) Math.max(0.01, masterVolume * 0.68);
+            vol = (float) Math.max(0.02, masterVolume * 0.68);
         } else {
-            vol = (float) Math.min(0.95, 0.68 + ((masterVolume - 1.0) / 1.5) * 0.27);
+            vol = (float) Math.min(1.0, 0.68 + ((masterVolume - 1.0) / 4.0) * 0.32);
         }
+        MediaPlayer mp = null;
         try {
-            MediaPlayer mp = MediaPlayer.create(this, resId);
-            if (mp == null) return;
+            mp = new MediaPlayer();
             mp.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
                     .build());
+            try (AssetFileDescriptor afd = getResources().openRawResourceFd(resId)) {
+                if (afd == null) {
+                    mp.release();
+                    return;
+                }
+                mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            }
+            mp.prepare();
             mp.setVolume(vol, vol);
+            if (masterVolume > 1.05) {
+                try {
+                    int gainMb = (int) Math.round(Math.min(450.0, ((masterVolume - 1.0) / 4.0) * 450.0));
+                    LoudnessEnhancer le = new LoudnessEnhancer(mp.getAudioSessionId());
+                    le.setTargetGain(gainMb);
+                    le.setEnabled(true);
+                    activePadEnhancer = le;
+                } catch (Exception ignored) {}
+            }
+            if (seekMs > 120) {
+                int dur = mp.getDuration();
+                if (dur > 0 && seekMs < dur - 350) {
+                    mp.seekTo(seekMs);
+                }
+            }
             mp.setOnCompletionListener(player -> {
-                if (activePadPlayer == player) activePadPlayer = null;
+                if (activePadPlayer == player) {
+                    activePadPlayer = null;
+                    LoudnessEnhancer le = activePadEnhancer;
+                    activePadEnhancer = null;
+                    if (le != null) {
+                        try { le.release(); } catch (Exception ignored) {}
+                    }
+                }
                 try { player.release(); } catch (Exception ignored) {}
+            });
+            mp.setOnErrorListener((player, what, extra) -> {
+                if (activePadPlayer == player) {
+                    activePadPlayer = null;
+                    LoudnessEnhancer le = activePadEnhancer;
+                    activePadEnhancer = null;
+                    if (le != null) {
+                        try { le.release(); } catch (Exception ignored) {}
+                    }
+                }
+                try { player.release(); } catch (Exception ignored) {}
+                return true;
             });
             activePadPlayer = mp;
             mp.start();
-        } catch (Exception ignored) {}
+        } catch (Exception e) {
+            if (mp != null) {
+                try { mp.release(); } catch (Exception ignored) {}
+            }
+        }
     }
 
     private void playBreathingGlide(final String phase, final double durSec) {
@@ -1144,26 +1445,26 @@ public class CardioForegroundService extends Service {
 
     // Varm klangskål stämd i ren kvint (G3 -> C3) med mjuka oktav-/kvintövertoner (helt utan tritonus).
     private void playBreathingBowl(String phase) {
-        double v = Math.min(0.28, Math.max(0.04, masterVolume * 0.21));
+        double v = Math.min(1.4, Math.max(0.04, masterVolume * 0.44));
         if ("inhale".equals(phase)) {
             playSineNotes(new double[][]{
                     {196.0, 3400.0, 0.0, 0.60, 140.0},
                     {196.9, 3400.0, 0.0, 0.42, 160.0},
                     {392.0, 2400.0, 10.0, 0.18, 100.0},
                     {587.3, 1500.0, 20.0, 0.06, 80.0}
-            }, v, "PotsBreathBowl");
+            }, v, "PotsBreathBowl", true);
         } else if ("inhale2".equals(phase)) {
             playSineNotes(new double[][]{
                     {293.7, 1500.0, 0.0, 0.42, 80.0},
                     {294.6, 1500.0, 0.0, 0.28, 90.0}
-            }, v, "PotsBreathBowl");
+            }, v, "PotsBreathBowl", true);
         } else if ("exhale".equals(phase)) {
             playSineNotes(new double[][]{
                     {130.8, 3900.0, 0.0, 0.66, 160.0},
                     {131.6, 3900.0, 0.0, 0.46, 180.0},
                     {261.6, 2600.0, 10.0, 0.18, 100.0},
                     {392.0, 1800.0, 20.0, 0.07, 90.0}
-            }, v, "PotsBreathBowl");
+            }, v, "PotsBreathBowl", true);
         }
     }
 
@@ -1590,9 +1891,200 @@ public class CardioForegroundService extends Service {
         return isEn ? "Breathing" : "Andning";
     }
 
+    private String breathPhaseArrow(String phase) {
+        if ("inhale".equals(phase) || "inhale2".equals(phase)) return "↑";
+        if ("exhale".equals(phase)) return "↓";
+        if ("hold_in".equals(phase)) return "•";
+        if ("hold_out".equals(phase)) return "·";
+        return "〰";
+    }
+
+    private String breathWaveDots(double orbScale) {
+        double clamped = Math.max(0.0, Math.min(1.0, orbScale));
+        int filled = Math.max(0, Math.min(5, (int) Math.round(clamped * 5.0)));
+        StringBuilder sb = new StringBuilder(5);
+        for (int i = 0; i < 5; i++) {
+            sb.append(i < filled ? '●' : '○');
+        }
+        return sb.toString();
+    }
+
+    private Bitmap renderBreathOrbBitmap(BreathState bs) {
+        final int size = 96;
+        final float cx = size * 0.5f;
+        final float cy = size * 0.5f;
+        Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+
+        String phase = bs != null ? bs.phase : null;
+        double orb = bs != null ? Math.max(0.0, Math.min(1.0, bs.orbScale)) : 0.5;
+
+        int baseRgb;
+        if ("inhale".equals(phase)) {
+            baseRgb = 0x38BDF8; // himmelsblå
+        } else if ("inhale2".equals(phase)) {
+            baseRgb = 0x7DD3FC; // ljus cyan
+        } else if ("hold_in".equals(phase)) {
+            baseRgb = 0xA78BFA; // lugn violett
+        } else if ("exhale".equals(phase)) {
+            baseRgb = 0x34D399; // mjuk salvia/smaragd
+        } else {
+            baseRgb = 0x94A3B8; // neutral skiffer
+        }
+
+        // Yttre referensring (visar max-storlek vid full inandning)
+        Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        trackPaint.setStyle(Paint.Style.STROKE);
+        trackPaint.setStrokeWidth(2.6f);
+        trackPaint.setColor(0x40000000 | baseRgb);
+        canvas.drawCircle(cx, cy, 42f, trackPaint);
+
+        // Mjuk glöd som följer andetaget
+        float glowR = (float) (18.0 + 25.0 * orb);
+        Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        glowPaint.setStyle(Paint.Style.FILL);
+        glowPaint.setColor(0x36000000 | baseRgb);
+        canvas.drawCircle(cx, cy, glowR, glowPaint);
+
+        // Huvudcirkel som expanderar på inandning och drar ihop sig på utandning
+        float coreR = (float) (15.0 + 23.0 * orb);
+        Paint corePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        corePaint.setStyle(Paint.Style.FILL);
+        corePaint.setColor(0xEB000000 | baseRgb);
+        canvas.drawCircle(cx, cy, coreR, corePaint);
+
+        // Tydlig sekundnedräkning (eller vågsymbol i baslinje/guide) centrerad i cirkeln
+        String centerText = (phase != null)
+                ? String.valueOf(Math.max(1, (int) Math.ceil(bs.phaseRemSec)))
+                : "〰";
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(0xFFFFFFFF);
+        textPaint.setTextAlign(Paint.Align.CENTER);
+        textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        textPaint.setTextSize(phase != null ? 24f : 26f);
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float textY = cy - (fm.ascent + fm.descent) * 0.5f;
+        canvas.drawText(centerText, cx, textY, textPaint);
+
+        return bmp;
+    }
+
+    private Notification buildBreathingStatusNotification(double elapsed, boolean isEn, int pulse) {
+        BreathState bs = evaluateBreathing(elapsed);
+        double remSec = totalSec > 0 ? Math.max(0.0, totalSec - elapsed) : 0.0;
+        String remFormatted = formatTime(Math.ceil(remSec));
+        String elapsedFormatted = formatTime(elapsed);
+
+        String phaseLabel;
+        String paceBadge;
+        int badgeColorRes;
+        String detailText;
+        String collapsedTitle;
+        String collapsedText;
+        int waveProgress;
+
+        if (bs != null && bs.phase != null) {
+            String arrow = breathPhaseArrow(bs.phase);
+            String rawPhase = breathPhaseLabel(bs.phase);
+            int phaseSec = Math.max(1, (int) Math.ceil(bs.phaseRemSec));
+            phaseLabel = arrow + " " + rawPhase + " · " + phaseSec + "s";
+
+            String bpmStr = String.format(Locale.US, "%.1f /min", bs.bpm);
+            paceBadge = bpmStr;
+            if ("exhale".equals(bs.phase)) {
+                badgeColorRes = R.color.notif_zone_in;
+            } else if ("inhale".equals(bs.phase) || "inhale2".equals(bs.phase)) {
+                badgeColorRes = R.color.notif_zone_below;
+            } else {
+                badgeColorRes = R.color.notif_zone_neutral;
+            }
+
+            StringBuilder det = new StringBuilder();
+            if (bs.stageTitle != null && !bs.stageTitle.isEmpty()) {
+                det.append(bs.stageTitle);
+            } else if (bs.rhythmText != null && !bs.rhythmText.isEmpty()) {
+                det.append(bs.rhythmText);
+            }
+            if (bs.breathNumber > 0) {
+                if (det.length() > 0) det.append(" · ");
+                det.append(isEn ? "Breath #" : "Andetag #").append(bs.breathNumber);
+            }
+            detailText = det.toString();
+
+            collapsedTitle = arrow + " " + rawPhase + " (" + phaseSec + "s) · " + activityName;
+            collapsedText = breathWaveDots(bs.orbScale)
+                    + " · " + bpmStr
+                    + (isEn ? " · Left " : " · Kvar ") + remFormatted
+                    + (pulse > 0 ? (" · ♥ " + pulse) : "");
+
+            waveProgress = (int) Math.round(Math.max(0.0, Math.min(1.0, bs.orbScale)) * 1000.0);
+        } else {
+            String stTitle = (bs != null && bs.stageTitle != null && !bs.stageTitle.isEmpty())
+                    ? bs.stageTitle
+                    : (isEn ? "Breathing" : "Andning");
+            phaseLabel = stTitle;
+            paceBadge = (bs != null && bs.stageTitle != null && !bs.stageTitle.isEmpty())
+                    ? (isEn ? "GUIDE" : "GUIDE")
+                    : (isEn ? "BREATHING" : "ANDNING");
+            badgeColorRes = R.color.notif_zone_neutral;
+            detailText = (bs != null && bs.stageTarget != null && !bs.stageTarget.isEmpty())
+                    ? bs.stageTarget
+                    : (isEn ? "Breathe naturally" : "Andas naturligt");
+
+            collapsedTitle = activityName + " · " + stTitle;
+            collapsedText = detailText
+                    + (isEn ? " · Left " : " · Kvar ") + remFormatted
+                    + (pulse > 0 ? (" · ♥ " + pulse) : "");
+
+            double stageDur = (bs != null && bs.stageDurSec > 0) ? bs.stageDurSec : totalSec;
+            double stageRem = (bs != null) ? bs.stageRemSec : remSec;
+            double frac = stageDur > 0 ? Math.max(0.0, Math.min(1.0, (stageDur - stageRem) / stageDur)) : 0.0;
+            waveProgress = (int) Math.round(frac * 1000.0);
+        }
+
+        RemoteViews expanded = new RemoteViews(getPackageName(), R.layout.notification_breathing_expanded);
+        expanded.setTextViewText(R.id.breath_title, activityName);
+        expanded.setTextViewText(R.id.breath_pace_badge, paceBadge);
+        expanded.setTextColor(R.id.breath_pace_badge, getColor(badgeColorRes));
+        expanded.setImageViewBitmap(R.id.breath_orb, renderBreathOrbBitmap(bs));
+        expanded.setTextViewText(R.id.breath_phase, phaseLabel);
+        expanded.setTextViewText(R.id.breath_detail, detailText);
+
+        if (pulse > 0) {
+            expanded.setViewVisibility(R.id.breath_hr_row, View.VISIBLE);
+            expanded.setTextViewText(R.id.breath_pulse, String.valueOf(pulse));
+            expanded.setTextViewText(R.id.breath_pulse_unit, "bpm");
+        } else {
+            expanded.setViewVisibility(R.id.breath_hr_row, View.GONE);
+        }
+        expanded.setTextViewText(R.id.breath_remaining, remFormatted + (isEn ? " left" : " kvar"));
+        expanded.setProgressBar(R.id.breath_wave_bar, 1000, waveProgress, false);
+
+        String footerLeft = (isEn ? "Time " : "Tid ") + elapsedFormatted;
+        if (bs != null && bs.phase != null && bs.rhythmText != null && !bs.rhythmText.isEmpty()
+                && bs.stageTitle != null && !bs.stageTitle.isEmpty()) {
+            footerLeft = footerLeft + " · " + bs.rhythmText;
+        }
+        expanded.setTextViewText(R.id.breath_footer_left, footerLeft);
+        expanded.setTextViewText(R.id.breath_footer_right, totalSec > 0 ? ((isEn ? "Total " : "Totalt ") + formatTime(totalSec)) : "");
+
+        return buildBaseBuilder(CHANNEL_STATUS)
+                .setContentTitle(collapsedTitle)
+                .setContentText(collapsedText)
+                .setCustomBigContentView(expanded)
+                .setStyle(new Notification.DecoratedCustomViewStyle())
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .build();
+    }
+
     private Notification buildStatusNotification(double elapsed) {
         boolean isEn = langTag == null || !langTag.toLowerCase(Locale.US).startsWith("sv");
         int pulse = getFreshPulse();
+        if ("breathing".equals(mode)) {
+            return buildBreathingStatusNotification(elapsed, isEn, pulse);
+        }
+
         String phase = isEn ? "In progress" : "Pågår";
         String targetText = "";
         double segStart = 0;
@@ -1602,24 +2094,7 @@ public class CardioForegroundService extends Service {
         int badgeColorRes = R.color.notif_zone_neutral;
         String collapsedZoneSuffix = "";
 
-        if ("breathing".equals(mode)) {
-            BreathState bs = evaluateBreathing(elapsed);
-            if (bs != null && bs.phase != null) {
-                phase = breathPhaseLabel(bs.phase);
-                String bpmStr = String.format(Locale.US, "%.1f /min", bs.bpm);
-                zoneBadge = bpmStr;
-                badgeColorRes = "exhale".equals(bs.phase) ? R.color.notif_zone_in : R.color.notif_zone_neutral;
-                targetText = (bs.stageTitle != null && !bs.stageTitle.isEmpty()) ? bs.stageTitle : bpmStr;
-            } else if (bs != null && bs.stageTitle != null && !bs.stageTitle.isEmpty()) {
-                phase = bs.stageTitle;
-                zoneBadge = "GUIDE";
-            } else {
-                zoneBadge = isEn ? "BREATHING" : "ANDNING";
-            }
-            segStart = 0;
-            segDur = totalSec;
-            segRem = totalSec > 0 ? Math.max(0, totalSec - elapsed) : 0;
-        } else if ("workout".equals(mode)) {
+        if ("workout".equals(mode)) {
             int segIdx = findSegmentIndex(elapsed);
             JSONObject seg = segments.optJSONObject(segIdx);
             if (seg != null) {
@@ -1711,24 +2186,34 @@ public class CardioForegroundService extends Service {
     }
 
     private void stopForegroundAndSelf() {
+        stopForegroundAndSelf(-1);
+    }
+
+    private void stopForegroundAndSelf(int startId) {
         running = false;
-        stopContinuousTone();
-        handler.removeCallbacks(tickRunnable);
+        stopBreathingAudio();
+        abandonBreathingAudioFocus();
+        if (handler != null) handler.removeCallbacks(tickRunnable);
         releaseWakeLock();
         try {
             stopForeground(true);
         } catch (Exception ignored) {}
-        stopSelf();
+        if (startId > 0) {
+            stopSelf(startId);
+        } else {
+            stopSelf();
+        }
     }
 
     @Override
     public void onDestroy() {
         running = false;
-        stopContinuousTone();
+        stopBreathingAudio();
+        abandonBreathingAudioFocus();
         if (activeInstance == this) {
             activeInstance = null;
         }
-        handler.removeCallbacks(tickRunnable);
+        if (handler != null) handler.removeCallbacks(tickRunnable);
         releaseWakeLock();
         try {
             if (tts != null) {

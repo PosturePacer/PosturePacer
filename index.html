@@ -1399,7 +1399,7 @@
     <script type="text/babel" src="js/ui-adapt.jsx?v=35"></script>
     <script type="text/babel" src="js/ui-chop.jsx?v=52"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
-    <script type="text/babel" src="js/ui-breathing.jsx?v=58"></script>
+    <script type="text/babel" src="js/ui-breathing.jsx?v=59"></script>
 
     <script>
       // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
@@ -2577,7 +2577,7 @@
 
           // Säkerhetsspärr: om appen öppnas på startsidan (eller lämnar aktivt pass) stängs ev. kvarliggande bakgrundstjänst.
           useEffect(() => {
-            const activeSessionViews = ['workout', 'chop_cardio', 'recovery', 'breathing'];
+            const activeSessionViews = ['workout', 'chop_cardio', 'adapt_cardio', 'recovery', 'breathing'];
             if (activeSessionViews.indexOf(view) === -1) {
               if (typeof window !== 'undefined' && window.AndroidCardio && typeof window.AndroidCardio.stopWorkout === 'function') {
                 try { window.AndroidCardio.stopWorkout(); } catch (e) {}
