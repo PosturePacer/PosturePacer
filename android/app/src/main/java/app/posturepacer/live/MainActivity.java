@@ -81,6 +81,7 @@ import java.util.UUID;
 public class MainActivity extends Activity {
     public static final String LIVE_URL = "https://posturepacer.vercel.app/";
     public static volatile boolean isInBackground = false;
+    public static volatile boolean hasWindowFocus = true;
 
     private static final String RELEASE_API_URL = "https://posturepacer.vercel.app/android-version.json";
     private static final String APK_DOWNLOAD_URL = "https://posturepacer.vercel.app/downloads/posturepacer.apk";
@@ -502,6 +503,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         isInBackground = false;
+        hasWindowFocus = true;
         CardioForegroundService.onAppForegroundChanged(false);
     }
 
@@ -509,8 +511,16 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         isInBackground = true;
+        hasWindowFocus = false;
         CardioForegroundService.onAppForegroundChanged(true);
         CookieManager.getInstance().flush();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        hasWindowFocus = hasFocus;
+        CardioForegroundService.onWindowFocusChanged(hasFocus);
     }
 
     @Override

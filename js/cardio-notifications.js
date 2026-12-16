@@ -22,7 +22,7 @@
     opts = opts || {};
     var webOnly = !!opts.webOnly;
     var activeTag = opts.tag || TAG;
-    var registration = null, enabled = false, generation = 0, lastTime = -Infinity, lastKey = null;
+    var registration = null, enabled = false, generation = 0, lastTime = -Infinity, lastKey = null, lastBridgePulse = undefined;
     var queue = Promise.resolve(), queuedUpdate = null, latestSegment = 0;
     var holdoffUntil = -Infinity, consecutiveErrors = 0;
     function getBridge() { return webOnly ? null : nativeBridge(env); }
@@ -45,6 +45,7 @@
       return queue;
     }
     function closeNotifications() {
+      lastBridgePulse = undefined;
       var bridge = getBridge();
       if (bridge && typeof bridge.stopWorkout === 'function') {
         try { bridge.stopWorkout(); } catch (e) {}
@@ -77,6 +78,7 @@
           generation++;
           lastTime = -Infinity;
           lastKey = null;
+          lastBridgePulse = undefined;
           holdoffUntil = -Infinity;
           consecutiveErrors = 0;
           return;
@@ -97,12 +99,14 @@
         generation++;
         lastTime = -Infinity;
         lastKey = null;
+        lastBridgePulse = undefined;
         holdoffUntil = -Infinity;
         consecutiveErrors = 0;
       },
       syncPlan: function (plan) {
         if (!enabled) return;
         generation++;
+        lastBridgePulse = undefined;
         var bridge = getBridge();
         if (bridge && typeof bridge.syncWorkout === 'function') {
           try { bridge.syncWorkout(JSON.stringify(plan)); } catch (e) {}
@@ -112,8 +116,10 @@
         if (!enabled) return;
         var bridge = getBridge();
         if (bridge) {
-          if (typeof bridge.updatePulse === 'function') {
-            try { bridge.updatePulse(status.pulse == null ? -1 : status.pulse); } catch (e) {}
+          var nextP = status.pulse == null ? -1 : status.pulse;
+          if (nextP !== lastBridgePulse && typeof bridge.updatePulse === 'function') {
+            lastBridgePulse = nextP;
+            try { bridge.updatePulse(nextP); } catch (e) {}
           }
           return;
         }
@@ -148,7 +154,11 @@
         var bridge = getBridge();
         if (bridge) {
           if (status && status.pulse !== undefined && typeof bridge.updatePulse === 'function') {
-            try { bridge.updatePulse(status.pulse == null ? -1 : status.pulse); } catch (e) {}
+            var nextP = status.pulse == null ? -1 : status.pulse;
+            if (nextP !== lastBridgePulse) {
+              lastBridgePulse = nextP;
+              try { bridge.updatePulse(nextP); } catch (e) {}
+            }
           }
           return;
         }

@@ -92,11 +92,12 @@ public class CardioForegroundService extends Service {
 
     public static void updateLivePulse(int pulse) {
         long now = System.currentTimeMillis();
+        int prev = webPulse;
         if (pulse > 0) {
             webPulse = pulse;
             webPulseAtMs = now;
             CardioForegroundService svc = activeInstance;
-            if (svc != null && svc.running) {
+            if (svc != null && svc.running && pulse != prev) {
                 svc.requestImmediateStatusRefresh();
             }
         } else {
@@ -138,6 +139,20 @@ public class CardioForegroundService extends Service {
         return true;
     }
 
+    public static void onWindowFocusChanged(boolean hasFocus) {
+        CardioForegroundService svc = activeInstance;
+        if (svc == null || !svc.running || !"breathing".equals(svc.mode)) return;
+        if (!hasFocus && svc.handler != null) {
+            svc.handler.post(() -> {
+                if (!svc.running || !"breathing".equals(svc.mode)) return;
+                if (System.currentTimeMillis() - svc.lastNotifPushMs >= 120L) {
+                    double elapsed = svc.offsetSec + (System.currentTimeMillis() - svc.resumedAtMs) / 1000.0;
+                    svc.pushStatusNotification(elapsed);
+                }
+            });
+        }
+    }
+
     public static void onAppForegroundChanged(boolean inBackground) {
         CardioForegroundService svc = activeInstance;
         if (svc == null) return;
@@ -151,7 +166,9 @@ public class CardioForegroundService extends Service {
             svc.handler.post(() -> {
                 if (!svc.running || !"breathing".equals(svc.mode) || !MainActivity.isInBackground) return;
                 double elapsed = svc.offsetSec + (System.currentTimeMillis() - svc.resumedAtMs) / 1000.0;
-                svc.pushStatusNotification(elapsed);
+                if (System.currentTimeMillis() - svc.lastNotifPushMs >= 120L) {
+                    svc.pushStatusNotification(elapsed);
+                }
                 if (!svc.soundsMuted && svc.masterVolume > 0.005 && "breath_tone".equals(svc.audioMode)) {
                     BreathState bs = svc.evaluateBreathing(elapsed);
                     if (bs != null && bs.phase != null && bs.phaseRemSec >= 1.2
@@ -257,7 +274,7 @@ public class CardioForegroundService extends Service {
             if (!running) return;
             onTick();
             if (running) {
-                long delay = "breathing".equals(mode) ? 100L : ("workout".equals(mode) ? 200L : 1000L);
+                long delay = "breathing".equals(mode) ? 50L : ("workout".equals(mode) ? 200L : 1000L);
                 handler.postDelayed(this, delay);
             }
         }
@@ -633,7 +650,7 @@ public class CardioForegroundService extends Service {
             }
 
             handler.removeCallbacks(tickRunnable);
-            long delay = "breathing".equals(mode) ? 100L : ("workout".equals(mode) ? 200L : 1000L);
+            long delay = "breathing".equals(mode) ? 50L : ("workout".equals(mode) ? 200L : 1000L);
             handler.postDelayed(tickRunnable, delay);
         } catch (Exception e) {
             stopForegroundAndSelf();
@@ -927,12 +944,13 @@ public class CardioForegroundService extends Service {
         }
 
         boolean interactive = isScreenInteractive();
+        boolean animateFast = MainActivity.isInBackground || !MainActivity.hasWindowFocus;
         long notifIntervalMs;
         if (!interactive) {
             notifIntervalMs = 2000L;
-        } else if (MainActivity.isInBackground && curPhase != null) {
-            // Mjuk andningstakt-animering (~2.85 Hz) under Androids rate-limit på 5/s.
-            notifIntervalMs = 350L;
+        } else if (animateFast && curPhase != null) {
+            // 4.0 fps (250 ms) — tydligt mjukare än 2.5 fps och säkert under Androids 5/s-gräns.
+            notifIntervalMs = 250L;
         } else {
             notifIntervalMs = 1000L;
         }
@@ -1909,8 +1927,27 @@ public class CardioForegroundService extends Service {
         return sb.toString();
     }
 
+    private static final int[] BREATH_SMALL_ICONS = new int[]{
+            R.drawable.ic_stat_breath_0,
+            R.drawable.ic_stat_breath_1,
+            R.drawable.ic_stat_breath_2,
+            R.drawable.ic_stat_breath_3,
+            R.drawable.ic_stat_breath_4,
+            R.drawable.ic_stat_breath_5,
+            R.drawable.ic_stat_breath_6
+    };
+
+    private int breathSmallIconRes(BreathState bs) {
+        if (bs == null || bs.phase == null) {
+            return R.drawable.ic_stat_pulse;
+        }
+        double orb = Math.max(0.0, Math.min(1.0, bs.orbScale));
+        int idx = Math.max(0, Math.min(BREATH_SMALL_ICONS.length - 1, (int) Math.round(orb * (BREATH_SMALL_ICONS.length - 1))));
+        return BREATH_SMALL_ICONS[idx];
+    }
+
     private Bitmap renderBreathOrbBitmap(BreathState bs) {
-        final int size = 96;
+        final int size = 84;
         final float cx = size * 0.5f;
         final float cy = size * 0.5f;
         Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
@@ -1935,19 +1972,19 @@ public class CardioForegroundService extends Service {
         // Yttre referensring (visar max-storlek vid full inandning)
         Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         trackPaint.setStyle(Paint.Style.STROKE);
-        trackPaint.setStrokeWidth(2.6f);
+        trackPaint.setStrokeWidth(2.4f);
         trackPaint.setColor(0x40000000 | baseRgb);
-        canvas.drawCircle(cx, cy, 42f, trackPaint);
+        canvas.drawCircle(cx, cy, 37f, trackPaint);
 
         // Mjuk glöd som följer andetaget
-        float glowR = (float) (18.0 + 25.0 * orb);
+        float glowR = (float) (15.5 + 22.0 * orb);
         Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         glowPaint.setStyle(Paint.Style.FILL);
         glowPaint.setColor(0x36000000 | baseRgb);
         canvas.drawCircle(cx, cy, glowR, glowPaint);
 
         // Huvudcirkel som expanderar på inandning och drar ihop sig på utandning
-        float coreR = (float) (15.0 + 23.0 * orb);
+        float coreR = (float) (13.0 + 20.5 * orb);
         Paint corePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         corePaint.setStyle(Paint.Style.FILL);
         corePaint.setColor(0xEB000000 | baseRgb);
@@ -1961,7 +1998,7 @@ public class CardioForegroundService extends Service {
         textPaint.setColor(0xFFFFFFFF);
         textPaint.setTextAlign(Paint.Align.CENTER);
         textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
-        textPaint.setTextSize(phase != null ? 24f : 26f);
+        textPaint.setTextSize(phase != null ? 21f : 23f);
         Paint.FontMetrics fm = textPaint.getFontMetrics();
         float textY = cy - (fm.ascent + fm.descent) * 0.5f;
         canvas.drawText(centerText, cx, textY, textPaint);
@@ -2069,6 +2106,7 @@ public class CardioForegroundService extends Service {
         expanded.setTextViewText(R.id.breath_footer_right, totalSec > 0 ? ((isEn ? "Total " : "Totalt ") + formatTime(totalSec)) : "");
 
         return buildBaseBuilder(CHANNEL_STATUS)
+                .setSmallIcon(breathSmallIconRes(bs))
                 .setContentTitle(collapsedTitle)
                 .setContentText(collapsedText)
                 .setCustomBigContentView(expanded)
