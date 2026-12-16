@@ -12,7 +12,7 @@
   const {
     BTN_PRIMARY, BTN_SECONDARY,
     fmt, BackIcon, askConfirm, StepperRow, StrengthLevelSlider,
-    useScreenWakeLock, useHrMonitor, HrConnect, tr, ProtocolReferencesCard
+    useScreenWakeLock, useHrMonitor, HrConnect, tr, ProtocolReferencesCard, RpeInfoModal
   } = window.ChopUI;
 
   const isEn = () => !!(I18N && I18N.isEn());
@@ -1873,6 +1873,7 @@
   // Förklarar progressionen i klartext: tid först, sedan intensitet. Appen föreslår, användaren trycker själv.
   function ProgressionGuide({ state, target, info, stats }) {
     const [showTerms, setShowTerms] = useState(false);
+    const [showRpeInfo, setShowRpeInfo] = useState(false);
     const isAuto = state.progressionMode === 'auto';
     const timeDone = state.durationMin >= info.goalMin;
     const stableDone = stats.qualifyingDays >= stats.requiredQualifyingDays;
@@ -1934,12 +1935,20 @@
         </button>
         {showTerms && (
           <ul className="text-[10.5px] text-white/60 leading-snug space-y-1.5 list-disc pl-4">
-            <li><strong className="text-white/80">RPE</strong> {tr('= upplevd ansträngning 1–10. RPE 2 är mycket lätt (du kan prata obehindrat), RPE 5 är medelhårt.', '= perceived exertion 1–10. RPE 2 is very easy (you can talk freely), RPE 5 is moderate.')}</li>
+            <li>
+              <strong className="text-white/80">RPE</strong> {tr('= upplevd ansträngning 0–10 (0 = vila, 2 = mycket lätt och du kan prata obehindrat, 5–6 = lite hårt).', '= perceived exertion 0–10 (0 = rest, 2 = very light and you can talk freely, 5–6 = somewhat hard).')}{' '}
+              {RpeInfoModal && (
+                <button type="button" onClick={() => setShowRpeInfo(true)} className="text-[#A6D3B8] hover:text-white underline underline-offset-2 font-semibold">
+                  {tr('Visa hela skalan', 'View full scale')}
+                </button>
+              )}
+            </li>
             <li><strong className="text-white/80">{tr('Tid i målzon', 'Time in target zone')}</strong> {tr('= själva huvuddelen av passet. Uppvärmning och nedvarvning kommer utöver, räknas inte in i måltiden och ändras aldrig automatiskt.', '= the main part of the session. Warm-up and cool-down come on top, do not count toward the goal and never change automatically.')}</li>
             <li><strong className="text-white/80">{tr('Stabilt pass', 'Steady session')}</strong> {tr('= minst måltiden i sträck och du mådde okej efteråt.', '= at least the goal time continuous and you felt okay afterward.')}</li>
             <li><strong className="text-white/80">{tr('Ny ställning (t.ex. Steg 4)', 'New posture (e.g. Stage 4)')}</strong> {tr('= gravitationen gör jobbet tyngre för hjärtat, så du börjar om lugnare i det nya steget och bygger upp igen (t.ex. från lugn gång mot rask gång, jogg eller intervaller). Du behöver aldrig sluta cykla — du kan mixa eller stanna på cykel som underhåll.', '= gravity makes your heart work harder, so you start easier in the new posture and build back up (e.g. from easy walking to brisk walking, jogging, or intervals). You never have to quit cycling — you can mix both or stay with cycling for maintenance.')}</li>
           </ul>
         )}
+        {RpeInfoModal && <RpeInfoModal open={showRpeInfo} onClose={() => setShowRpeInfo(false)} lo={target && target.rpe} hi={target && target.rpe} />}
       </section>
     );
   }
@@ -2515,6 +2524,7 @@
     const target = A.targetFor(state);
     const calibration = useMemo(() => (A.evaluateCalibration ? A.evaluateCalibration(state, today) : { active: false }), [state, today]);
     const [showMeasure, setShowMeasure] = useState(false);
+    const [showRpeInfo, setShowRpeInfo] = useState(false);
 
     return (
       <section className="glass-card p-5 sm:p-6 rounded-[22px] sm:rounded-[24px] flex flex-col gap-3">
@@ -2604,6 +2614,28 @@
             <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${state.useRpe ? 'right-[1px]' : 'left-[1px]'}`} />
           </button>
         </div>
+
+        {RpeInfoModal && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowRpeInfo(true)}
+              aria-haspopup="dialog"
+              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/10 text-[10.5px] font-bold text-white/75 hover:bg-white/[0.08] transition-colors"
+            >
+              <span className="flex items-center gap-2">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="opacity-75 shrink-0">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="12" y1="16" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12.01" y2="8" />
+                </svg>
+                {tr('Vad betyder RPE (0–10)?', 'What does RPE (0–10) mean?')}
+              </span>
+              <span className="text-white/45 shrink-0">{tr('Visa ›', 'Show ›')}</span>
+            </button>
+            <RpeInfoModal open={showRpeInfo} onClose={() => setShowRpeInfo(false)} lo={target && target.rpe} hi={target && target.rpe} />
+          </>
+        )}
 
         <div className="flex justify-between items-center gap-3 pt-2 border-t border-white/10">
           <div>
