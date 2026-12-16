@@ -1,6 +1,6 @@
 {
-  "versionCode": 34,
-  "versionName": "2.0.33",
+  "versionCode": 35,
+  "versionName": "2.0.34",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "3254ccbb549fb06b9324485feb19af3b2d5ed46bc51ca29b2eb8f1c2cf43cf69"
+  "apkSha256": "c42196c17a2fb09bbefdddcac5e41cc4685db7a2b77925c383919392147863ac"
 }
