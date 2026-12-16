@@ -274,7 +274,7 @@ public class CardioForegroundService extends Service {
             if (!running) return;
             onTick();
             if (running) {
-                long delay = "breathing".equals(mode) ? 40L : ("workout".equals(mode) ? 200L : 1000L);
+                long delay = "breathing".equals(mode) ? 50L : ("workout".equals(mode) ? 200L : 1000L);
                 handler.postDelayed(this, delay);
             }
         }
@@ -650,7 +650,7 @@ public class CardioForegroundService extends Service {
             }
 
             handler.removeCallbacks(tickRunnable);
-            long delay = "breathing".equals(mode) ? 40L : ("workout".equals(mode) ? 200L : 1000L);
+            long delay = "breathing".equals(mode) ? 50L : ("workout".equals(mode) ? 200L : 1000L);
             handler.postDelayed(tickRunnable, delay);
         } catch (Exception e) {
             stopForegroundAndSelf();
@@ -949,8 +949,8 @@ public class CardioForegroundService extends Service {
         if (!interactive) {
             notifIntervalMs = 3000L;
         } else if (inBgOrShade) {
-            // ~3.5 fps (280 ms) — snäppet mjukare än 330 ms men över 250 ms där Samsung ströp notisen.
-            notifIntervalMs = 280L;
+            // ~3 fps (330 ms) — högsta stabila takten på Samsung utan att notisen hakar upp sig.
+            notifIntervalMs = 330L;
         } else {
             // Inne i appen behöver notisen inte animeras; spara kvot och håll statusikonen lugn.
             notifIntervalMs = 5000L;
