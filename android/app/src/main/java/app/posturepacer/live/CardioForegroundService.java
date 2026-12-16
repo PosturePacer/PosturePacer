@@ -949,8 +949,8 @@ public class CardioForegroundService extends Service {
         if (!interactive) {
             notifIntervalMs = 3000L;
         } else if (inBgOrShade) {
-            // 1.0 s (1 Hz) — samma beprövade takt som kondis/styrka så Samsung/Android inte stryper notisen.
-            notifIntervalMs = 1000L;
+            // ~3 fps (330 ms) — smidigare cirkel/ikon utan hoppande stapel och under 5/s-gränsen.
+            notifIntervalMs = 330L;
         } else {
             // Inne i appen behöver notisen inte animeras; spara kvot och håll statusikonen lugn.
             notifIntervalMs = 5000L;
