@@ -765,6 +765,148 @@
     );
   }
 
+  const RPE_INFO_LEVELS = [
+    {
+      min: 0, max: 0, range: '0', dot: 'bg-slate-400',
+      svTitle: 'Vila',
+      svDesc: 'Som att ligga eller sitta helt stilla. Ingen ansträngning alls.',
+      enTitle: 'Rest',
+      enDesc: 'Like lying or sitting completely still. No effort at all.'
+    },
+    {
+      min: 1, max: 2, range: '1–2', dot: 'bg-teal-400',
+      svTitle: 'Mycket lätt',
+      svDesc: 'Lugn rörelse och helt normal andning. Du kan prata helt obehindrat eller sjunga.',
+      enTitle: 'Very light',
+      enDesc: 'Gentle movement and normal breathing. You can talk effortlessly or sing.'
+    },
+    {
+      min: 3, max: 4, range: '3–4', dot: 'bg-emerald-400',
+      svTitle: 'Lätt till måttligt',
+      svDesc: 'Du känner att du rör på dig och andas lite djupare, men kan prata i hela meningar utan att flåsa.',
+      enTitle: 'Light to moderate',
+      enDesc: 'You feel yourself working and breathing slightly deeper, yet can speak in full sentences comfortably.'
+    },
+    {
+      min: 5, max: 6, range: '5–6', dot: 'bg-amber-400',
+      svTitle: 'Lite hårt',
+      svDesc: 'Tydligt märkbar ansträngning och djupare andning. Du kan säga korta meningar, men vill helst inte småprata.',
+      enTitle: 'Somewhat hard',
+      enDesc: 'Noticeably challenging with deeper breathing. You can speak in short sentences, though chatting feels harder.'
+    },
+    {
+      min: 7, max: 8, range: '7–8', dot: 'bg-orange-400',
+      svTitle: 'Mycket hårt',
+      svDesc: 'Tung och flåsig ansträngning. Du orkar bara säga enstaka ord mellan andetagen.',
+      enTitle: 'Very hard',
+      enDesc: 'Heavy effort and brisk breathing. You can only say a few words at a time between breaths.'
+    },
+    {
+      min: 9, max: 10, range: '9–10', dot: 'bg-rose-400',
+      svTitle: 'Nära max / maximalt',
+      svDesc: 'Hårdast tänkbara ansträngning — går bara att hålla en kort stund, inget utrymme att prata.',
+      enTitle: 'Near-max / maximal',
+      enDesc: 'Hardest effort imaginable — only sustainable briefly, no ability to talk.'
+    }
+  ];
+
+  function RpeInfoModal({ open, onClose, lo, hi, color }) {
+    useEffect(() => {
+      if (!open) return;
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, [open, onClose]);
+
+    if (!open) return null;
+    const isEn = !!(I18N && I18N.isEn());
+    const hasTarget = lo != null && hi != null;
+    const targetLabel = hasTarget ? (lo === hi ? `${lo}/10` : `${lo}–${hi}/10`) : null;
+    const c = (color && COLORS[color]) || COLORS.emerald;
+
+    return (
+      <div
+        className="pt-modal-scrim fixed inset-0 z-[95] flex items-center justify-center p-4 backdrop-blur-sm"
+        onClick={onClose}
+      >
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={tr('Vad betyder RPE (0–10)?', 'What does RPE (0–10) mean?')}
+          onClick={(e) => e.stopPropagation()}
+          className="nordic-hero w-full max-w-sm max-h-[86vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left"
+        >
+          <div className="flex items-start justify-between gap-2 px-5 pt-5 pb-3 border-b border-white/10 shrink-0">
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-widest pt-ink-3">{tr('Grad av utmaning', 'Perceived effort')}</div>
+              <h2 className="text-sm font-bold pt-ink mt-0.5">{tr('Vad betyder RPE (0–10)?', 'What does RPE (0–10) mean?')}</h2>
+            </div>
+            <button
+              type="button"
+              aria-label={tr('Stäng', 'Close')}
+              onClick={onClose}
+              className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/15 pt-ink-2 hover:pt-ink flex items-center justify-center text-xs transition-colors shrink-0"
+            >✕</button>
+          </div>
+
+          <div className="p-5 overflow-y-auto scrollbar-hide space-y-3">
+            <p className="text-[11.5px] pt-ink-2 leading-relaxed">
+              {tr(
+                'RPE (Rating of Perceived Exertion) är en enkel 0–10-skala för hur ansträngande aktiviteten känns i kroppen och andningen just nu — från vila (0) till max (10).',
+                'RPE (Rating of Perceived Exertion) is a simple 0–10 scale for how hard an activity feels in your body and breathing right now — from rest (0) to max (10).'
+              )}
+            </p>
+
+            {targetLabel && (
+              <div className={`rounded-[12px] px-3 py-2 border flex items-center justify-between gap-2 ${c.bg} ${c.border}`}>
+                <span className="text-[10.5px] font-semibold pt-ink-2">{tr('Riktvärde just nu', 'Current target')}</span>
+                <span className={`text-[11px] font-mono font-bold ${c.text}`}>RPE {targetLabel}</span>
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              {RPE_INFO_LEVELS.map((lvl) => {
+                const isActive = hasTarget && hi >= lvl.min && lo <= lvl.max;
+                return (
+                  <div
+                    key={lvl.range}
+                    className={`rounded-[12px] px-3 py-2 border transition-colors ${isActive ? `${c.bg} ${c.border}` : 'pt-surface-soft border-white/[0.06]'}`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className={`w-2 h-2 rounded-full shrink-0 ${lvl.dot}`} aria-hidden="true" />
+                        <span className="text-[11.5px] font-bold pt-ink truncate">{isEn ? lvl.enTitle : lvl.svTitle}</span>
+                      </div>
+                      <span className={`text-[10.5px] font-mono font-bold shrink-0 ${isActive ? c.text : 'pt-ink-2'}`}>{lvl.range}</span>
+                    </div>
+                    <p className="text-[10.5px] pt-ink-2 leading-snug mt-1">{isEn ? lvl.enDesc : lvl.svDesc}</p>
+                  </div>
+                );
+              })}
+            </div>
+
+            <p className="text-[10px] pt-ink-3 leading-relaxed pt-1">
+              {tr(
+                'RPE är en personlig och ungefärlig uppskattning för allmänt välbefinnande — inte medicinsk rådgivning. Anpassa alltid tempot efter dagsform och hur kroppen känns, och sänk eller avbryt om något känns obehagligt.',
+                'RPE is a personal, approximate guide for general wellness — not medical advice. Always adjust your pace to how you feel today, and ease off or stop if anything feels uncomfortable.'
+              )}
+            </p>
+          </div>
+
+          <div className="px-5 pb-5 pt-2 shrink-0">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full py-2.5 rounded-[14px] glass-primary text-white text-[11px] font-black uppercase tracking-widest active:scale-[0.98] transition-all"
+            >{tr('Förstått', 'Got it')}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   function HrZoneGauge({ bpm, stats, target, tolerance, status }) {
     const gradId = useRef('hr-bell-' + Math.random().toString(36).slice(2, 8)).current;
     if (!bpm || !target || target.low == null || target.high == null) return null;
@@ -885,6 +1027,7 @@
     const zones = isAdapt ? adaptSession.zones : state.zones;
     const beta = isAdapt ? !!adaptSession.betaBlocker : state.betaBlocker;
     const [showSettings, setShowSettings] = useState(false);
+    const [showRpeInfo, setShowRpeInfo] = useState(false);
     const [adaptSymptom, setAdaptSymptom] = useState(null);
 
     const starts = useMemo(() => {
@@ -1590,6 +1733,13 @@
     return (
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide select-none" onPointerDown={audio.unlock}>
         {cardioSettingsModal}
+        <RpeInfoModal
+          open={showRpeInfo}
+          onClose={() => setShowRpeInfo(false)}
+          lo={curSegRpe[0]}
+          hi={curSegRpe[1]}
+          color={zi.color}
+        />
         {error && <p role="alert" className="text-rose-300 text-xs">{error}</p>}
         <header className="flex items-center justify-between mb-3 shrink-0">
           <button onClick={close} className="p-2 -ml-2 rounded-full hover:bg-white/10 transition-colors"><BackIcon /></button>
@@ -1729,11 +1879,26 @@
                     <div className={`${targetText.length > 7 ? 'text-[15px] min-[400px]:text-[16px] sm:text-lg' : 'text-xl'} font-bold pt-ink flex items-baseline gap-1 whitespace-nowrap`}><span className="text-rose-400 text-sm sm:text-base">♥</span><span>{targetText}</span><span className="text-[10px] pt-ink-3 font-normal">bpm</span></div>
                   )}
                 </div>
-                <div className="pt-surface-soft border border-white/[0.06] rounded-[16px] p-3">
-                  <div className="text-[9px] font-bold uppercase tracking-widest pt-ink-3 mb-1">{tr('Grad av utmaning', 'Perceived effort')}</div>
+                <button
+                  type="button"
+                  onClick={() => setShowRpeInfo(true)}
+                  aria-haspopup="dialog"
+                  aria-label={tr('Visa förklaring av RPE-skalan', 'Show RPE scale explanation')}
+                  className="pt-surface-soft border border-white/[0.06] hover:border-white/15 active:scale-[0.98] transition-all rounded-[16px] p-3 text-left cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <div className="text-[9px] font-bold uppercase tracking-widest pt-ink-3">{tr('Grad av utmaning', 'Perceived effort')}</div>
+                    <span aria-hidden="true" className="pt-ink-3 opacity-75 shrink-0 inline-flex items-center justify-center">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="16" x2="12" y2="12" />
+                        <line x1="12" y1="8" x2="12.01" y2="8" />
+                      </svg>
+                    </span>
+                  </div>
                   <RpeScale lo={curSegRpe[0]} hi={curSegRpe[1]} color={zi.color} />
                   <div className="text-[10px] pt-ink-2 mt-1 leading-tight">{I18N ? I18N.txRpeText(curSegRpe[0], curSegRpe[1], CHOP.rpeText(curSegRpe[0], curSegRpe[1])) : CHOP.rpeText(curSegRpe[0], curSegRpe[1])} <span className="pt-ink-3">· RPE {fmtRpe(curSegRpe)}</span></div>
-                </div>
+                </button>
               </div>
               <p className="text-[12px] pt-ink-2 leading-relaxed mt-3">{segInstruction(seg)}</p>
             </section>
