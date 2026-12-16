@@ -220,11 +220,11 @@
           start: acc,
           seconds: sec,
           phase: ds.name || s.name || tr('Rutin', 'Routine'),
-          target: `${tr('Steg', 'Step')} ${curStep.number}/${curStep.total}`,
+          target: `${tr('Steg', 'Step')} ${curStep.exerciseIndex + 1}/${curStep.exerciseCount}`,
           badge: s.kind === 'work' ? tr('HÅLL', 'HOLD') : tr('BYT', 'SWITCH'),
           cue: nativeCue,
           speak: stepChanged ? (s.transition ? tr('Släpp lugnt. Nästa: ', 'Release gently. Next: ') + spokenName : spokenName) : '',
-          alert: stepChanged,
+          alert: false,
           brakeAt: -1,
           countdown: false,
           low: null,
@@ -257,7 +257,7 @@
       const payload = {
         key: `${index}|${Math.ceil(remaining)}`,
         title: `${routineTitle} · ${name}`,
-        body: `${Math.ceil(remaining)} s ${tr('kvar', 'left')}\n${tr('Steg', 'Step')} ${curStep.number}/${curStep.total}`
+        body: `${Math.ceil(remaining)} s ${tr('kvar', 'left')}\n${tr('Steg', 'Step')} ${curStep.exerciseIndex + 1}/${curStep.exerciseCount}`
       };
       const changed = prevRoutineIdxRef.current !== -1 && prevRoutineIdxRef.current !== index;
       prevRoutineIdxRef.current = index;
