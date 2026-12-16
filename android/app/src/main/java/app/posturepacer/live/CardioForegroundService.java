@@ -2020,7 +2020,6 @@ public class CardioForegroundService extends Service {
         String detailText;
         String collapsedTitle;
         String collapsedText;
-        int waveProgress;
 
         if (bs != null && bs.phase != null) {
             String arrow = breathPhaseArrow(bs.phase);
@@ -2055,8 +2054,6 @@ public class CardioForegroundService extends Service {
                     + " · " + bpmStr
                     + (isEn ? " · Left " : " · Kvar ") + remFormatted
                     + (pulse > 0 ? (" · ♥ " + pulse) : "");
-
-            waveProgress = (int) Math.round(Math.max(0.0, Math.min(1.0, bs.orbScale)) * 1000.0);
         } else {
             String stTitle = (bs != null && bs.stageTitle != null && !bs.stageTitle.isEmpty())
                     ? bs.stageTitle
@@ -2074,11 +2071,6 @@ public class CardioForegroundService extends Service {
             collapsedText = detailText
                     + (isEn ? " · Left " : " · Kvar ") + remFormatted
                     + (pulse > 0 ? (" · ♥ " + pulse) : "");
-
-            double stageDur = (bs != null && bs.stageDurSec > 0) ? bs.stageDurSec : totalSec;
-            double stageRem = (bs != null) ? bs.stageRemSec : remSec;
-            double frac = stageDur > 0 ? Math.max(0.0, Math.min(1.0, (stageDur - stageRem) / stageDur)) : 0.0;
-            waveProgress = (int) Math.round(frac * 1000.0);
         }
 
         RemoteViews expanded = new RemoteViews(getPackageName(), R.layout.notification_breathing_expanded);
@@ -2097,7 +2089,6 @@ public class CardioForegroundService extends Service {
             expanded.setViewVisibility(R.id.breath_hr_row, View.GONE);
         }
         expanded.setTextViewText(R.id.breath_remaining, remFormatted + (isEn ? " left" : " kvar"));
-        expanded.setProgressBar(R.id.breath_wave_bar, 1000, waveProgress, false);
 
         String footerLeft = (isEn ? "Time " : "Tid ") + elapsedFormatted;
         if (bs != null && bs.phase != null && bs.rhythmText != null && !bs.rhythmText.isEmpty()
