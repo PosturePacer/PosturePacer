@@ -1,0 +1,61 @@
+{
+  "apk": [
+    {
+      "version": "2.0.40",
+      "versionCode": 41,
+      "date": "2026-12-17",
+      "notes": [
+        "Tap the update notice on the home screen to view what's new in each release.",
+        "Removed the separate startup update popup so updates are handled cleanly from the home screen."
+      ]
+    },
+    {
+      "version": "2.0.39",
+      "versionCode": 40,
+      "date": "2026-12-17",
+      "notes": [
+        "Removed AudioFocus requests so background breathing audio mixes cleanly with music and podcasts."
+      ]
+    },
+    {
+      "version": "2.0.38",
+      "versionCode": 39,
+      "date": "2026-12-16",
+      "notes": [
+        "Tuned breathing notification update rate to a reliable ~3 fps (330 ms)."
+      ]
+    },
+    {
+      "version": "2.0.35",
+      "versionCode": 36,
+      "date": "2026-12-16",
+      "notes": [
+        "Removed choppy wave bar from the expanded breathing notification for a cleaner, smoother display."
+      ]
+    },
+    {
+      "version": "2.0.32",
+      "versionCode": 33,
+      "date": "2026-12-16",
+      "notes": [
+        "Fixed background breathing audio and added an animated breathing pace notification."
+      ]
+    }
+  ],
+  "web": [
+    {
+      "date": "2026-12-17",
+      "title": "Changelog & patch notes",
+      "notes": [
+        "Expanded changelog with an expandable list of previous APK patches plus an overview of non-APK (web/UI) updates."
+      ]
+    },
+    {
+      "date": "2026-12-16",
+      "title": "RPE info modal",
+      "notes": [
+        "Added a clickable RPE scale info modal on the perceived effort card, CHOP & ADaPT settings, and progression guide."
+      ]
+    }
+  ]
+}

@@ -1157,10 +1157,130 @@
     );
   }
 
-  // ---------- ANDROID-UPPDATERINGSBANNER PÅ STARTSIDAN ----------
+  // ---------- ANDROID-UPPDATERINGSBANNER & ÄNDRINGSLOGG ----------
   const ANDROID_VERSION_URL = 'android-version.json';
+  const CHANGELOG_URL = 'changelog.json';
   const ANDROID_APK_URL = 'https://posturepacer.vercel.app/downloads/posturepacer.apk';
   const DISMISSED_VCODE_KEY = 'pots_android_dismissed_vcode';
+
+  let cachedChangelogPromise = null;
+  function loadChangelog() {
+    if (!cachedChangelogPromise) {
+      cachedChangelogPromise = fetch(`${CHANGELOG_URL}?t=${Date.now()}`, { cache: 'no-store' })
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null);
+    }
+    return cachedChangelogPromise;
+  }
+
+  function ChangelogAccordion({ excludeVersion = null }) {
+    const [data, setData] = useState(null);
+    const [openKeys, setOpenKeys] = useState({});
+    const lang = tr('sv', 'en');
+
+    useEffect(() => {
+      let alive = true;
+      loadChangelog().then(json => {
+        if (alive && json) setData(json);
+      });
+      return () => { alive = false; };
+    }, []);
+
+    if (!data) return null;
+
+    const apkList = Array.isArray(data.apk)
+      ? data.apk.filter(item => item && (!excludeVersion || String(item.version) !== String(excludeVersion)))
+      : [];
+    const webList = Array.isArray(data.web) ? data.web.filter(Boolean) : [];
+
+    if (apkList.length === 0 && webList.length === 0) return null;
+
+    const toggleKey = (key, e) => {
+      if (e) e.stopPropagation();
+      setOpenKeys(prev => ({ ...prev, [key]: !prev[key] }));
+    };
+
+    return (
+      <div className="space-y-3 pt-1" onClick={e => e.stopPropagation()}>
+        {apkList.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
+              {excludeVersion
+                ? tr('Tidigare APK-patchar', 'Previous APK patches')
+                : tr('APK-patchar', 'APK patches')}
+            </div>
+            <div className="space-y-1">
+              {apkList.map((entry, idx) => {
+                const key = `apk-${entry.version || idx}`;
+                const isOpen = !!openKeys[key];
+                const items = (entry.notes || entry.en || entry.sv || []).filter(Boolean);
+                return (
+                  <div key={key} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={(e) => toggleKey(key, e)}
+                      aria-expanded={isOpen}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[11px] font-semibold pt-ink">v{entry.version}</span>
+                        {entry.date && <span className="text-[10px] pt-ink-3">{entry.date}</span>}
+                      </div>
+                      <span className="text-[10px] pt-ink-3 shrink-0">{isOpen ? '▴' : '▾'}</span>
+                    </button>
+                    {isOpen && items.length > 0 && (
+                      <ul className="px-3 pb-2.5 pt-0.5 space-y-1 text-[11px] pt-ink-2 leading-snug list-disc pl-7 border-t border-white/5">
+                        {items.map((line, i) => <li key={i}>{line}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {webList.length > 0 && (
+          <div className="space-y-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
+              {tr('Icke-APK-ändringar (webb & UI)', 'Non-APK changes (web & UI)')}
+            </div>
+            <div className="space-y-1">
+              {webList.map((entry, idx) => {
+                const key = `web-${idx}`;
+                const isOpen = !!openKeys[key];
+                const title = entry.title
+                  ? (typeof entry.title === 'string' ? entry.title : (entry.title.en || entry.title.sv))
+                  : tr('Webbuppdatering', 'Web update');
+                const items = (entry.notes || entry.en || entry.sv || []).filter(Boolean);
+                return (
+                  <div key={key} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={(e) => toggleKey(key, e)}
+                      aria-expanded={isOpen}
+                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-[11px] font-semibold pt-ink truncate">{title}</span>
+                        {entry.date && <span className="text-[10px] pt-ink-3 shrink-0">{entry.date}</span>}
+                      </div>
+                      <span className="text-[10px] pt-ink-3 shrink-0">{isOpen ? '▴' : '▾'}</span>
+                    </button>
+                    {isOpen && items.length > 0 && (
+                      <ul className="px-3 pb-2.5 pt-0.5 space-y-1 text-[11px] pt-ink-2 leading-snug list-disc pl-7 border-t border-white/5">
+                        {items.map((line, i) => <li key={i}>{line}</li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   function AppUpdateBanner() {
     const [updateInfo, setUpdateInfo] = useState(null);
@@ -1222,7 +1342,6 @@
     } else if (typeof updateInfo.notes === 'string' && updateInfo.notes.trim()) {
       noteItems = [updateInfo.notes.trim()];
     }
-    const hasNotes = noteItems.length > 0;
 
     const triggerUpdate = (e) => {
       if (e) e.stopPropagation();
@@ -1243,18 +1362,16 @@
       setUpdateInfo(null);
     };
 
-    const toggleNotes = () => {
-      if (hasNotes) setShowNotes(v => !v);
-    };
+    const toggleNotes = () => setShowNotes(v => !v);
 
     return (
       <section
-        className={`nordic-card mb-3.5 px-4 py-3 rounded-[20px] shrink-0${hasNotes ? ' cursor-pointer' : ''}`}
-        onClick={hasNotes ? toggleNotes : undefined}
-        role={hasNotes ? 'button' : undefined}
-        tabIndex={hasNotes ? 0 : undefined}
-        aria-expanded={hasNotes ? showNotes : undefined}
-        onKeyDown={hasNotes ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleNotes(); } } : undefined}
+        className="nordic-card mb-3.5 px-4 py-3 rounded-[20px] shrink-0 cursor-pointer"
+        onClick={toggleNotes}
+        role="button"
+        tabIndex={0}
+        aria-expanded={showNotes}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleNotes(); } }}
       >
         <div className="flex items-center justify-between gap-2.5">
           <div className="min-w-0 flex-1">
@@ -1265,12 +1382,10 @@
               </span>
             </div>
             <div className="text-[11px] pt-ink-2 mt-0.5 pl-4 truncate">
-              {hasNotes
-                ? tr(
-                    showNotes ? 'Dölj nyheter ▴' : 'Tryck för att se nyheter ▾',
-                    showNotes ? 'Hide what’s new ▴' : 'Tap to see what’s new ▾'
-                  )
-                : tr('Redo att installera · din data behålls', 'Ready to install · your data is kept')}
+              {tr(
+                showNotes ? 'Dölj nyheter & ändringslogg ▴' : 'Tryck för att se nyheter & ändringslogg ▾',
+                showNotes ? 'Hide patch notes & changelog ▴' : 'Tap to view patch notes & changelog ▾'
+              )}
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
@@ -1289,19 +1404,24 @@
             >✕</button>
           </div>
         </div>
-        {hasNotes && showNotes && (
-          <div className="mt-2.5 pt-2.5 border-t border-white/10 pl-4 space-y-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
-              {tr(`Nyheter i v${updateInfo.version}`, `What’s new in v${updateInfo.version}`)}
-            </div>
-            <ul className="space-y-1 text-[12px] pt-ink-2 leading-snug list-disc pl-4">
-              {noteItems.map((item, idx) => (
-                <li key={idx}>{item}</li>
-              ))}
-            </ul>
-            <div className="text-[11px] pt-ink-3 pt-0.5">
+        {showNotes && (
+          <div className="mt-2.5 pt-2.5 border-t border-white/10 pl-4 space-y-2.5" onClick={e => e.stopPropagation()}>
+            {noteItems.length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
+                  {tr(`Nyheter i v${updateInfo.version}`, `What’s new in v${updateInfo.version}`)}
+                </div>
+                <ul className="space-y-1 text-[12px] pt-ink-2 leading-snug list-disc pl-4">
+                  {noteItems.map((item, idx) => (
+                    <li key={idx}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="text-[11px] pt-ink-3">
               {tr('Din data behålls vid uppdatering.', 'Your data is kept when updating.')}
             </div>
+            <ChangelogAccordion excludeVersion={noteItems.length > 0 ? updateInfo.version : null} />
           </div>
         )}
       </section>
@@ -1311,6 +1431,7 @@
   // ---------- ANDROID-APP (APK) KORT FÖR ONBOARDING & INSTÄLLNINGAR ----------
   function AndroidAppCard({ variant = 'settings', onContinueWeb }) {
     const [showGuide, setShowGuide] = useState(false);
+    const [showChangelog, setShowChangelog] = useState(false);
     const isAndroidApp = typeof window !== 'undefined' && !!(window.AndroidStorage || window.AndroidCardio);
     const isOnboarding = variant === 'onboarding';
 
@@ -1350,6 +1471,18 @@
               'Note that the Android app and your web browser store data separately. If you ever want to move data between them, use the backup export/import above.'
             )}
           </p>
+          <div className="pt-1 border-t border-white/10">
+            <button
+              type="button"
+              onClick={() => setShowChangelog(v => !v)}
+              aria-expanded={showChangelog}
+              className="w-full py-1.5 flex items-center justify-between text-[11px] font-semibold pt-ink-2 hover:pt-ink transition-colors"
+            >
+              <span>{tr('Ändringslogg (APK & webb)', 'Changelog (APK & web)')}</span>
+              <span>{showChangelog ? '▴' : '▾'}</span>
+            </button>
+            {showChangelog && <ChangelogAccordion />}
+          </div>
         </section>
       );
     }
@@ -1456,6 +1589,20 @@
               {tr('Endast för Android · helt gratis', 'Android only · free')}
             </span>
           </div>
+          {!isOnboarding && (
+            <div className="pt-1 border-t border-white/10">
+              <button
+                type="button"
+                onClick={() => setShowChangelog(v => !v)}
+                aria-expanded={showChangelog}
+                className="w-full py-1.5 flex items-center justify-between text-[11px] font-semibold pt-ink-2 hover:pt-ink transition-colors"
+              >
+                <span>{tr('Ändringslogg (APK & webb)', 'Changelog (APK & web)')}</span>
+                <span>{showChangelog ? '▴' : '▾'}</span>
+              </button>
+              {showChangelog && <ChangelogAccordion />}
+            </div>
+          )}
         </section>
 
         {showGuide && (
