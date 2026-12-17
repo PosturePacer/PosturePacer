@@ -1164,6 +1164,7 @@
 
   function AppUpdateBanner() {
     const [updateInfo, setUpdateInfo] = useState(null);
+    const [showNotes, setShowNotes] = useState(false);
     const lastCheckRef = useRef(0);
 
     const checkUpdate = useCallback(() => {
@@ -1194,7 +1195,8 @@
           }
           const version = json.versionName ? String(json.versionName) : String(remoteCode);
           const apkUrl = json.apkUrl || ANDROID_APK_URL;
-          setUpdateInfo({ code: remoteCode, version, apkUrl });
+          const notes = json.notes || null;
+          setUpdateInfo({ code: remoteCode, version, apkUrl, notes });
         })
         .catch(() => {});
     }, []);
@@ -1210,51 +1212,98 @@
 
     if (!updateInfo) return null;
 
-    const triggerUpdate = () => {
+    const lang = tr('sv', 'en');
+    let noteItems = [];
+    if (Array.isArray(updateInfo.notes)) {
+      noteItems = updateInfo.notes.filter(Boolean);
+    } else if (updateInfo.notes && typeof updateInfo.notes === 'object') {
+      const localized = updateInfo.notes[lang] || updateInfo.notes.sv || updateInfo.notes.en;
+      if (Array.isArray(localized)) noteItems = localized.filter(Boolean);
+    } else if (typeof updateInfo.notes === 'string' && updateInfo.notes.trim()) {
+      noteItems = [updateInfo.notes.trim()];
+    }
+    const hasNotes = noteItems.length > 0;
+
+    const triggerUpdate = (e) => {
+      if (e) e.stopPropagation();
       try {
         if (window.AndroidStorage && typeof window.AndroidStorage.startAppUpdate === 'function') {
           window.AndroidStorage.startAppUpdate();
           return;
         }
-      } catch (e) {}
-      try { localStorage.setItem(DISMISSED_VCODE_KEY, String(updateInfo.code)); } catch (e) {}
+      } catch (err) {}
+      try { localStorage.setItem(DISMISSED_VCODE_KEY, String(updateInfo.code)); } catch (err) {}
       setUpdateInfo(null);
       window.open(ANDROID_APK_URL, '_blank', 'noopener,noreferrer');
     };
 
-    const dismiss = () => {
-      try { localStorage.setItem(DISMISSED_VCODE_KEY, String(updateInfo.code)); } catch (e) {}
+    const dismiss = (e) => {
+      if (e) e.stopPropagation();
+      try { localStorage.setItem(DISMISSED_VCODE_KEY, String(updateInfo.code)); } catch (err) {}
       setUpdateInfo(null);
     };
 
+    const toggleNotes = () => {
+      if (hasNotes) setShowNotes(v => !v);
+    };
+
     return (
-      <section className="nordic-card mb-3.5 px-4 py-3 rounded-[20px] flex items-center justify-between gap-2.5 shrink-0">
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full pt-dot-fjord shrink-0" />
-            <span className="font-semibold text-[13px] pt-ink truncate">
-              {tr(`Ny app-uppdatering (v${updateInfo.version})`, `New app update (v${updateInfo.version})`)}
-            </span>
+      <section
+        className={`nordic-card mb-3.5 px-4 py-3 rounded-[20px] shrink-0${hasNotes ? ' cursor-pointer' : ''}`}
+        onClick={hasNotes ? toggleNotes : undefined}
+        role={hasNotes ? 'button' : undefined}
+        tabIndex={hasNotes ? 0 : undefined}
+        aria-expanded={hasNotes ? showNotes : undefined}
+        onKeyDown={hasNotes ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleNotes(); } } : undefined}
+      >
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full pt-dot-fjord shrink-0" />
+              <span className="font-semibold text-[13px] pt-ink truncate">
+                {tr(`Ny app-uppdatering (v${updateInfo.version})`, `New app update (v${updateInfo.version})`)}
+              </span>
+            </div>
+            <div className="text-[11px] pt-ink-2 mt-0.5 pl-4 truncate">
+              {hasNotes
+                ? tr(
+                    showNotes ? 'Dölj nyheter ▴' : 'Tryck för att se nyheter ▾',
+                    showNotes ? 'Hide what’s new ▴' : 'Tap to see what’s new ▾'
+                  )
+                : tr('Redo att installera · din data behålls', 'Ready to install · your data is kept')}
+            </div>
           </div>
-          <div className="text-[11px] pt-ink-2 mt-0.5 pl-4 truncate">
-            {tr('Redo att installera · din data behålls', 'Ready to install · your data is kept')}
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={triggerUpdate}
+              className="pt-btn-fjord px-3 py-1.5 rounded-full text-[11px] font-bold active:scale-95 transition-all"
+            >
+              {tr('Uppdatera', 'Update')}
+            </button>
+            <button
+              type="button"
+              aria-label={tr('Dölj uppdatering', 'Dismiss update')}
+              onClick={dismiss}
+              className="w-7 h-7 rounded-full hover:bg-white/10 pt-ink-3 text-xs flex items-center justify-center transition-colors"
+            >✕</button>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={triggerUpdate}
-            className="pt-btn-fjord px-3 py-1.5 rounded-full text-[11px] font-bold active:scale-95 transition-all"
-          >
-            {tr('Uppdatera', 'Update')}
-          </button>
-          <button
-            type="button"
-            aria-label={tr('Dölj uppdatering', 'Dismiss update')}
-            onClick={dismiss}
-            className="w-7 h-7 rounded-full hover:bg-white/10 pt-ink-3 text-xs flex items-center justify-center transition-colors"
-          >✕</button>
-        </div>
+        {hasNotes && showNotes && (
+          <div className="mt-2.5 pt-2.5 border-t border-white/10 pl-4 space-y-1.5">
+            <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
+              {tr(`Nyheter i v${updateInfo.version}`, `What’s new in v${updateInfo.version}`)}
+            </div>
+            <ul className="space-y-1 text-[12px] pt-ink-2 leading-snug list-disc pl-4">
+              {noteItems.map((item, idx) => (
+                <li key={idx}>{item}</li>
+              ))}
+            </ul>
+            <div className="text-[11px] pt-ink-3 pt-0.5">
+              {tr('Din data behålls vid uppdatering.', 'Your data is kept when updating.')}
+            </div>
+          </div>
+        )}
       </section>
     );
   }

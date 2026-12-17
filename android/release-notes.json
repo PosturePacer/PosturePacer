@@ -1,0 +1,10 @@
+{
+  "sv": [
+    "Tryck på uppdateringsnotisen på hemskärmen för att se vad som är nytt i varje version.",
+    "Tog bort den separata uppdateringsrutan vid appstart så att uppdateringar hanteras smidigt från hemskärmen."
+  ],
+  "en": [
+    "Tap the update notice on the home screen to view what's new in each release.",
+    "Removed the separate startup update popup so updates are handled cleanly from the home screen."
+  ]
+}

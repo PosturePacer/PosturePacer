@@ -249,7 +249,6 @@ public class MainActivity extends Activity {
         });
 
         webView.loadUrl(LIVE_URL);
-        checkForAppUpdate();
     }
 
     @Override

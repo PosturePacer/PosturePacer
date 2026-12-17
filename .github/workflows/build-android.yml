@@ -78,7 +78,24 @@ jobs:
           V_CODE=$(grep -oP 'versionCode\s+\K\d+' android/app/build.gradle | head -n1)
           V_NAME=$(grep -oP 'versionName\s+"\K[^"]+' android/app/build.gradle | head -n1)
           APK_SHA256=$(sha256sum downloads/posturepacer.apk | awk '{print $1}')
-          printf '{\n  "versionCode": %s,\n  "versionName": "%s",\n  "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",\n  "apkSha256": "%s"\n}\n' "$V_CODE" "$V_NAME" "$APK_SHA256" > android-version.json
+          node -e '
+            const fs = require("fs");
+            const data = {
+              versionCode: Number(process.argv[1]),
+              versionName: process.argv[2],
+              apkUrl: "https://posturepacer.vercel.app/downloads/posturepacer.apk",
+              apkSha256: process.argv[3]
+            };
+            if (fs.existsSync("android/release-notes.json")) {
+              try {
+                const notes = JSON.parse(fs.readFileSync("android/release-notes.json", "utf8"));
+                if (notes && (Array.isArray(notes.sv) || Array.isArray(notes.en))) {
+                  data.notes = notes;
+                }
+              } catch (e) {}
+            }
+            fs.writeFileSync("android-version.json", JSON.stringify(data, null, 2) + "\n");
+          ' "$V_CODE" "$V_NAME" "$APK_SHA256"
           git config user.name "PosturePacer"
           git config user.email "368590785+PosturePacer@users.noreply.github.com"
           git add downloads/posturepacer.apk android-version.json
