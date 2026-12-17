@@ -14,7 +14,6 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Typeface;
 import android.media.AudioAttributes;
-import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioTrack;
@@ -158,7 +157,6 @@ public class CardioForegroundService extends Service {
         if (svc == null) return;
         if (!inBackground) {
             svc.stopBreathingAudio();
-            svc.abandonBreathingAudioFocus();
             if (svc.running && "breathing".equals(svc.mode)) {
                 svc.requestImmediateStatusRefresh();
             }
@@ -245,8 +243,6 @@ public class CardioForegroundService extends Service {
     private JSONArray segments = new JSONArray();
 
     private PowerManager powerManager;
-    private AudioManager audioManager;
-    private AudioFocusRequest breathFocusRequest;
 
     private int lastSegIdx = -1;
     private int lastBrakeSegIdx = -1;
@@ -309,7 +305,6 @@ public class CardioForegroundService extends Service {
         activeInstance = this;
         handler = new Handler(Looper.getMainLooper());
         powerManager = (PowerManager) getSystemService(Context.POWER_SERVICE);
-        audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         createChannels();
         acquireWakeLock();
         try {
@@ -441,44 +436,6 @@ public class CardioForegroundService extends Service {
         }
     }
 
-    private void ensureBreathingAudioFocus() {
-        try {
-            if (audioManager == null) {
-                audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
-            }
-            if (audioManager == null) return;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (breathFocusRequest == null) {
-                    AudioAttributes attrs = new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                            .build();
-                    breathFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                            .setAudioAttributes(attrs)
-                            .setAcceptsDelayedFocusGain(false)
-                            .setWillPauseWhenDucked(false)
-                            .build();
-                }
-                audioManager.requestAudioFocus(breathFocusRequest);
-            } else {
-                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
-            }
-        } catch (Exception ignored) {}
-    }
-
-    private void abandonBreathingAudioFocus() {
-        try {
-            if (audioManager == null) return;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                if (breathFocusRequest != null) {
-                    audioManager.abandonAudioFocusRequest(breathFocusRequest);
-                }
-            } else {
-                audioManager.abandonAudioFocus(null);
-            }
-        } catch (Exception ignored) {}
-    }
-
     public static void stopActiveService(Context ctx) {
         CardioForegroundService svc = activeInstance;
         if (svc != null) {
@@ -586,7 +543,6 @@ public class CardioForegroundService extends Service {
             String prevBreathPhase = "breathing".equals(this.mode) ? this.lastBreathPhase : null;
             if (!nextMode.equals(this.mode)) {
                 stopBreathingAudio();
-                abandonBreathingAudioFocus();
                 this.lastSegIdx = -1;
                 this.lastBrakeSegIdx = -1;
                 this.lastBeepKey = "";
@@ -1166,7 +1122,6 @@ public class CardioForegroundService extends Service {
         if (notes == null || notes.length == 0 || volScale <= 0.005) return;
         final int cueGen;
         if (isBreathCue) {
-            ensureBreathingAudioFocus();
             cueGen = ++activeBreathCueGen;
             AudioTrack prev = activeBreathCueTrack;
             activeBreathCueTrack = null;
@@ -1327,7 +1282,6 @@ public class CardioForegroundService extends Service {
         } else {
             return;
         }
-        ensureBreathingAudioFocus();
         final float vol;
         if (masterVolume <= 1.0) {
             vol = (float) Math.max(0.02, masterVolume * 0.68);
@@ -2223,7 +2177,6 @@ public class CardioForegroundService extends Service {
     private void stopForegroundAndSelf(int startId) {
         running = false;
         stopBreathingAudio();
-        abandonBreathingAudioFocus();
         if (handler != null) handler.removeCallbacks(tickRunnable);
         releaseWakeLock();
         try {
@@ -2240,7 +2193,6 @@ public class CardioForegroundService extends Service {
     public void onDestroy() {
         running = false;
         stopBreathingAudio();
-        abandonBreathingAudioFocus();
         if (activeInstance == this) {
             activeInstance = null;
         }
