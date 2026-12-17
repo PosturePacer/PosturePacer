@@ -48,6 +48,7 @@
       "title": "Strength side-switch rest & HR alert mute",
       "notes": [
         "Default side-switch rest in strength workouts now matches set rest (30s) while keeping stretch and groin prep unchanged.",
+        "Side-switch rest (left/right) can now be adjusted directly inside Passinställningar during a workout.",
         "Added a per-session mute toggle for the strength HR cap warning sound (resets to unmuted on the next workout)."
       ]
     },

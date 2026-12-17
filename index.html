@@ -2650,7 +2650,7 @@
             } else {
               setActiveExercises(null);
             }
-            setActiveRest(pass?.rest ? { setRest: chopRest.setRest, exRest: chopRest.exRest } : null);
+            setActiveRest(pass?.rest ? { setRest: chopRest.setRest, exRest: chopRest.exRest, sideRest: chopRest.sideRest } : null);
             const day = window.ChopEngine.currentDay(chop.state);
             sessionRef.current = { id: window.ChopStretch.newSessionId(), dayIdx: day?.index, stretch: !!pass?.chopStrength || (pass?.id === 'pass2' && day?.strength && window.ChopEngine.status(chop.state) === 'today' && !window.ChopEngine.isPartDone(chop.state, day.index, 'strength')), saved: false };
             
@@ -4617,6 +4617,21 @@
                     onRoundsChange={handleUpdateRounds}
                     onUpdateSetting={updateSetting}
                     onUpdateRest={(key, val) => {
+                      if (key === 'sideRest') {
+                        setActiveExercises(prev => {
+                          const base = prev || exercises;
+                          const next = { ...base };
+                          Object.keys(next).forEach(id => {
+                            if (next[id] && next[id].exitRest !== undefined) next[id] = { ...next[id], exitRest: val };
+                          });
+                          return next;
+                        });
+                        if (activeRest) setActiveRest(prev => ({ ...prev, sideRest: val }));
+                        if (POTS.getPassByName(activePassName)?.chopStrength) {
+                          updateSetting('chopRest', { ...settings.chopRest, sideRest: val });
+                        }
+                        return;
+                      }
                       if (activeRest) {
                         setActiveRest(prev => ({ ...prev, [key]: val }));
                         if (POTS.getPassByName(activePassName)?.chopStrength) {
@@ -5199,6 +5214,18 @@
                       step={5}
                       onChange={v => onUpdateRest('exRest', v)}
                     />
+                    {passIds.some(id => exercises[id]?.exitRest !== undefined) && (
+                      <StepperRow
+                        label={tr("Sidbyte (vänster/höger)", "Side switch (left/right)")}
+                        hint="5–120 s"
+                        value={settings?.sideRest ?? exercises[passIds.find(id => exercises[id]?.exitRest !== undefined)]?.exitRest ?? settings?.setRest ?? 30}
+                        unit="s"
+                        min={5}
+                        max={120}
+                        step={5}
+                        onChange={v => onUpdateRest('sideRest', v)}
+                      />
+                    )}
                   </div>
                 )}
                 {onUpdateSetting && (
