@@ -1,6 +1,16 @@
 {
-  "versionCode": 40,
-  "versionName": "2.0.39",
+  "versionCode": 41,
+  "versionName": "2.0.40",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "94d38190fb04b3c92098bc77d1a75dba73cbaa697d273ac799781590663f1417"
+  "apkSha256": "ede56a8d67d1906742a04cf1f167e37e6e62c8f078d3fcd63afaba4995c75a83",
+  "notes": {
+    "sv": [
+      "Tryck på uppdateringsnotisen på hemskärmen för att se vad som är nytt i varje version.",
+      "Tog bort den separata uppdateringsrutan vid appstart så att uppdateringar hanteras smidigt från hemskärmen."
+    ],
+    "en": [
+      "Tap the update notice on the home screen to view what's new in each release.",
+      "Removed the separate startup update popup so updates are handled cleanly from the home screen."
+    ]
+  }
 }
