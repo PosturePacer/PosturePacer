@@ -952,6 +952,7 @@ public class CardioForegroundService extends Service {
             double brakeAt = seg.optDouble("brakeAt", -1.0);
             if (brakeAt >= 0 && inSeg >= brakeAt && lastBrakeSegIdx != segIdx) {
                 lastBrakeSegIdx = segIdx;
+                notifDirty = true;
                 if (MainActivity.isInBackground && !soundsMuted && brakeVolume > 0.005) {
                     playWorkoutCue("brake");
                 }
@@ -1669,7 +1670,7 @@ public class CardioForegroundService extends Service {
     private void playWorkoutCue(String cue) {
         if ("brake".equals(cue)) {
             if (brakeVolume <= 0.005) return;
-            playSineNotes(new double[][]{{350.0, 150.0, 0.0, 1.25, 100.0}}, brakeVolume, "PotsWorkoutBrake");
+            playSineNotes(new double[][]{{350.0, 220.0, 0.0, 2.5, 80.0}}, brakeVolume, "PotsWorkoutBrake");
             return;
         }
         if (masterVolume <= 0.005) return;
@@ -2089,7 +2090,24 @@ public class CardioForegroundService extends Service {
                 segDur = seg.optDouble("seconds", 0);
                 segRem = Math.max(0, segStart + segDur - elapsed);
                 zoneBadge = seg.optString("badge", isEn ? "WORKOUT" : "TRÄNING");
-                if ("ARBETE".equals(zoneBadge) || "WORK".equals(zoneBadge)) {
+                double brakeAt = seg.optDouble("brakeAt", -1.0);
+                double inSeg = Math.max(0, elapsed - segStart);
+                if (brakeAt >= 0) {
+                    if (inSeg >= brakeAt) {
+                        zoneBadge = isEn ? "LOWER" : "BROMSA";
+                        badgeColorRes = R.color.notif_zone_above;
+                        phase = phase + (isEn ? " · LOWER" : " · BROMSA");
+                        segStart = segStart + brakeAt;
+                        segDur = Math.max(0.1, segDur - brakeAt);
+                        segRem = Math.max(0, segStart + segDur - elapsed);
+                    } else {
+                        String pushLabel = seg.optString("pushText", "");
+                        zoneBadge = !pushLabel.isEmpty() ? pushLabel : (isEn ? "PUSH" : "PRESSA");
+                        badgeColorRes = R.color.notif_zone_in;
+                        segDur = Math.max(0.1, brakeAt);
+                        segRem = Math.max(0, segStart + segDur - elapsed);
+                    }
+                } else if ("ARBETE".equals(zoneBadge) || "WORK".equals(zoneBadge)) {
                     badgeColorRes = R.color.notif_zone_in;
                 } else {
                     badgeColorRes = R.color.notif_zone_neutral;

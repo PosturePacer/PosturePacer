@@ -1749,6 +1749,7 @@
               speak: pendingSpeak,
               alert: pendingAlert,
               brakeAt,
+              pushText: (ph === PHASES.WORK && item.pushText) ? item.pushText : '',
               countdown: ph === PHASES.SET_REST || ph === PHASES.EX_REST,
               workId: ph === PHASES.WORK ? curId : null
             });
@@ -4917,6 +4918,7 @@
                 speak: s.speak,
                 alert: !!s.alert && vibrateAlerts,
                 brakeAt: s.brakeAt,
+                pushText: s.pushText || '',
                 countdown: !!s.countdown,
                 low: null,
                 high: null

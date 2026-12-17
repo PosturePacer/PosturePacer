@@ -1,6 +1,14 @@
 {
   "apk": [
     {
+      "version": "2.0.41",
+      "versionCode": 42,
+      "date": "2026-12-17",
+      "notes": [
+        "Strength workout background notification now splits reps visually into push and eccentric/brake phases (with separate countdown and progress) and plays a clearer brake audio cue."
+      ]
+    },
+    {
       "version": "2.0.40",
       "versionCode": 41,
       "date": "2026-12-17",
