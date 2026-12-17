@@ -1,16 +1,14 @@
 {
-  "versionCode": 41,
-  "versionName": "2.0.40",
+  "versionCode": 42,
+  "versionName": "2.0.41",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "ede56a8d67d1906742a04cf1f167e37e6e62c8f078d3fcd63afaba4995c75a83",
+  "apkSha256": "5ea2da9c73a09239d8e226e9960d1f34ebc3044c447567e1b7d46e1973e72d5e",
   "notes": {
     "sv": [
-      "Tryck på uppdateringsnotisen på hemskärmen för att se vad som är nytt i varje version.",
-      "Tog bort den separata uppdateringsrutan vid appstart så att uppdateringar hanteras smidigt från hemskärmen."
+      "Styrketräningens bakgrundsnotis visar nu tydligt både press- och bromsfas (BROMSA i orange med egen nedräkning/förlopp) och spelar en tydligare bromston när bromsfasen börjar."
     ],
     "en": [
-      "Tap the update notice on the home screen to view what's new in each release.",
-      "Removed the separate startup update popup so updates are handled cleanly from the home screen."
+      "Strength workout background notification now splits reps visually into push and eccentric/brake phases (with separate countdown and progress) and plays a clearer brake audio cue."
     ]
   }
 }
