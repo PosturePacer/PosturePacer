@@ -235,7 +235,7 @@
         var idV = baseId + '_v';
         var idH = baseId + '_h';
         ids.push(idV, idH);
-        exercisesMap[idV] = Object.assign({ id: idV, name: ex.name + ' – vänster', skipKey: baseId, exitRest: 10 }, baseObj);
+        exercisesMap[idV] = Object.assign({ id: idV, name: ex.name + ' – vänster', skipKey: baseId, exitRest: pass.setRest }, baseObj);
         exercisesMap[idH] = Object.assign({ id: idH, name: ex.name + ' – höger', skipKey: baseId }, baseObj);
       } else {
         var suffix = ex.side === 'left' ? ' – vänster' : (ex.side === 'right' ? ' – höger' : '');

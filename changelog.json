@@ -45,6 +45,14 @@
   "web": [
     {
       "date": "2026-12-17",
+      "title": "Strength side-switch rest & HR alert mute",
+      "notes": [
+        "Default side-switch rest in strength workouts now matches set rest (30s) while keeping stretch and groin prep unchanged.",
+        "Added a per-session mute toggle for the strength HR cap warning sound (resets to unmuted on the next workout)."
+      ]
+    },
+    {
+      "date": "2026-12-17",
       "title": "Changelog & patch notes",
       "notes": [
         "Expanded changelog with an expandable list of previous APK patches plus an overview of non-APK (web/UI) updates."

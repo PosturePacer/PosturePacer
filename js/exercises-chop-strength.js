@@ -9,7 +9,7 @@
 (function (root) {
   'use strict';
 
-  var SIDE_SWITCH_REST = 15;
+  var SIDE_SWITCH_REST = 30;
 
   var EQ = {
     band: { name: 'Långt gummiband', color: 'blue' },

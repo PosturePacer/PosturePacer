@@ -68,7 +68,7 @@ Lycka till!`;
     assert.ok(spec.ids[0].endsWith('_v'));
     assert.ok(spec.ids[1].endsWith('_h'));
     assert.strictEqual(spec.exercisesMap[spec.ids[0]].name, 'Benlyft – vänster');
-    assert.strictEqual(spec.exercisesMap[spec.ids[0]].exitRest, 10);
+    assert.strictEqual(spec.exercisesMap[spec.ids[0]].exitRest, 30);
     assert.strictEqual(spec.exercisesMap[spec.ids[0]].fixedDose, true);
     assert.strictEqual(spec.exercisesMap[spec.ids[0]].brakeTime, 3);
     assert.strictEqual(spec.exercisesMap[spec.ids[0]].pushText, 'LYFT');

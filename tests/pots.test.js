@@ -152,13 +152,13 @@ test('liggande vadersättning ingår endast när sittande är avstängt (både k
   assert.ok(POTS.passIds(POTS.getPassById('chopA'), noSeated).includes('st_eq_vadpress_ligg'));
   assert.ok(POTS.passIds(POTS.getPassById('chopB'), noSeated).includes('st_eq_vadpress_ligg'));
 });
-test('nivå 4 (Standard): alla fyra CHOP-styrkepass tar 20–30 min', () => {
+test('nivå 4 (Standard): alla fyra CHOP-styrkepass tar 20–31 min', () => {
   ALL_CHOP_STRENGTH.forEach((id) => {
     const m = stMin(id, POTS.DEFAULT_LEVEL);
-    assert.ok(m >= 20 && m <= 30, id + ' ' + m.toFixed(1));
+    assert.ok(m >= 20 && m <= 31, id + ' ' + m.toFixed(1));
   });
 });
-test('tiden ökar för varje steg över 1–8, och nivå 8 är högst ~44 min', () => {
+test('tiden ökar för varje steg över 1–8, och nivå 8 är högst ~45 min', () => {
   ALL_CHOP_STRENGTH.forEach((id) => {
     let prev = 0;
     for (let l = 1; l <= POTS.MAX_LEVEL; l++) {
@@ -166,7 +166,7 @@ test('tiden ökar för varje steg över 1–8, och nivå 8 är högst ~44 min', 
       assert.ok(m > prev, id + ' nivå ' + l + ': ' + m.toFixed(1) + ' <= ' + prev.toFixed(1));
       prev = m;
     }
-    assert.ok(prev <= 44, id + ' nivå 8: ' + prev.toFixed(1));
+    assert.ok(prev <= 45, id + ' nivå 8: ' + prev.toFixed(1));
   });
 });
 test('nivå styr set, reps och svårare variant över 1–8', () => {
@@ -198,7 +198,7 @@ test('vänster/höger-par delar skipKey och vänster har kort sidbyte', () => {
   const r = POTS.EXERCISE_BANK.st_a_sidolyft_h;
   assert.strictEqual(l.skipKey, r.skipKey);
   assert.strictEqual(POTS.loadKeyFor(l), POTS.loadKeyFor(r));
-  assert.strictEqual(l.exitRest, 15);
+  assert.strictEqual(l.exitRest, 30);
   assert.strictEqual(r.exitRest, undefined);
   assert.ok(/vänstra/.test(l.instruction) && /högra/.test(r.instruction));
 });

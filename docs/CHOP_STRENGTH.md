@@ -69,13 +69,13 @@ Appen erbjuder två fullständiga CHOP-styrkespår som speglar varandras muskelg
 | 6 | Sittande rodd | Långt Theraband | 3 × 8 |
 | 7 | Sittande vadpress med band | Långt Theraband | 3 × 10 (2 s press, 3 s broms) |
 
-**Vänster/höger:** alla övningar där sidorna kan skilja sig (benpress, hamstringcurl, sidolyft, raka benlyft, musslan) körs ett ben i taget, vänster först och sedan höger med 15 s sidbyte, så att svagare sida inte kompenseras av den starka. Enbensövningarna har 2 set per sida (4 set totalt) för att hålla passen under 30 min. Övriga övningar använder båda sidor samtidigt (symmetriska).
+**Vänster/höger:** alla övningar där sidorna kan skilja sig (benpress, hamstringcurl, sidolyft, raka benlyft, musslan) körs ett ben i taget, vänster först och sedan höger med 30 s sidbyte, så att svagare sida inte kompenseras av den starka. Enbensövningarna har 2 set per sida (4 set totalt) för att hålla passen under 30 min. Övriga övningar använder båda sidor samtidigt (symmetriska).
 
 ## Tempo, vila och tid
 - Lyft/pressa 3 s, bromsa 3 s (visas som PRESSA/LYFT → BROMSA med ljud, som i övriga pass). Brygga: håll 10 s.
 - Vadpress (både A och B), Dead bug och Situps har 2 s aktiv fas och 3 s långsam bromsfas; alla tider kan även justeras per övning via `⏱`-knappen i Inställningar → Startsida.
 - Dead bug, Situps och Ryggextension körs **utan vila mellan reps** (`repPause: 0`) – kontrollerade bålrörelser där en paus i bottenläget inte behövs. Motorn spelar då bara en startton per rep.
-- Standardvila **30 s mellan set, 45 s mellan övningar, 15 s vid sidbyte** (vänster → höger). Alla tre kan ändras i Inställningar → *CHOP* → *CHOP Styrka A/B*
+- Standardvila **30 s mellan set, 45 s mellan övningar, 30 s vid sidbyte** (vänster → höger). Alla tre kan ändras i Inställningar → *CHOP* → *CHOP Styrka A/B*
   och gäller bara dessa pass.
 - Tid = 5 s förberedelse + arbete + vilor. `POTS.estimateSeconds` räknar samma sak som träningsmotorn; startsidan visar `~N MIN`.
   Testerna kräver 20–30 min på Standard (nivå 4) och att tiden aldrig minskar med högre nivå. Estimat på nivå 4: 29,4 (A) och 29,7 (B) min, nivå 8 (Max) ca 43–44 min.
