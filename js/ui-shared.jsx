@@ -1175,8 +1175,8 @@
 
   function ChangelogAccordion({ excludeVersion = null }) {
     const [data, setData] = useState(null);
+    const [activeTab, setActiveTab] = useState('apk');
     const [openKeys, setOpenKeys] = useState({});
-    const lang = tr('sv', 'en');
 
     useEffect(() => {
       let alive = true;
@@ -1195,87 +1195,108 @@
 
     if (apkList.length === 0 && webList.length === 0) return null;
 
+    const tab = activeTab === 'web' && webList.length > 0
+      ? 'web'
+      : (apkList.length > 0 ? 'apk' : 'web');
+
     const toggleKey = (key, e) => {
       if (e) e.stopPropagation();
       setOpenKeys(prev => ({ ...prev, [key]: !prev[key] }));
     };
 
     return (
-      <div className="space-y-3 pt-1" onClick={e => e.stopPropagation()}>
-        {apkList.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
-              {excludeVersion
-                ? tr('Tidigare APK-patchar', 'Previous APK patches')
-                : tr('APK-patchar', 'APK patches')}
-            </div>
-            <div className="space-y-1">
-              {apkList.map((entry, idx) => {
-                const key = `apk-${entry.version || idx}`;
-                const isOpen = !!openKeys[key];
-                const items = (entry.notes || entry.en || entry.sv || []).filter(Boolean);
-                return (
-                  <div key={key} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={(e) => toggleKey(key, e)}
-                      aria-expanded={isOpen}
-                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[11px] font-semibold pt-ink">v{entry.version}</span>
-                        {entry.date && <span className="text-[10px] pt-ink-3">{entry.date}</span>}
-                      </div>
-                      <span className="text-[10px] pt-ink-3 shrink-0">{isOpen ? '▴' : '▾'}</span>
-                    </button>
-                    {isOpen && items.length > 0 && (
-                      <ul className="px-3 pb-2.5 pt-0.5 space-y-1 text-[11px] pt-ink-2 leading-snug list-disc pl-7 border-t border-white/5">
-                        {items.map((line, i) => <li key={i}>{line}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+      <div className="space-y-2.5 pt-1" onClick={e => e.stopPropagation()}>
+        <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-white/5 border border-white/10">
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setActiveTab('apk'); }}
+            className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all ${
+              tab === 'apk' ? 'pt-btn-fjord shadow-sm' : 'pt-ink-3 hover:pt-ink'
+            }`}
+          >
+            {tr('APK-patchar', 'APK patches')}
+          </button>
+          <button
+            type="button"
+            onClick={(e) => { e.stopPropagation(); setActiveTab('web'); }}
+            className={`py-1.5 px-2 rounded-lg text-[11px] font-semibold transition-all ${
+              tab === 'web' ? 'pt-btn-fjord shadow-sm' : 'pt-ink-3 hover:pt-ink'
+            }`}
+          >
+            {tr('Webbändringar', 'Web updates')}
+          </button>
+        </div>
+
+        {tab === 'apk' && (
+          <div className="space-y-1">
+            {apkList.length === 0 ? (
+              <div className="text-[11px] pt-ink-3 px-1 py-1">
+                {tr('Inga tidigare APK-patchar.', 'No previous APK patches.')}
+              </div>
+            ) : apkList.map((entry, idx) => {
+              const key = `apk-${entry.version || idx}`;
+              const isOpen = !!openKeys[key];
+              const items = (entry.notes || entry.en || entry.sv || []).filter(Boolean);
+              return (
+                <div key={key} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={(e) => toggleKey(key, e)}
+                    aria-expanded={isOpen}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[11px] font-semibold pt-ink">v{entry.version}</span>
+                      {entry.date && <span className="text-[10px] pt-ink-3">{entry.date}</span>}
+                    </div>
+                    <span className="text-[10px] pt-ink-3 shrink-0">{isOpen ? '▴' : '▾'}</span>
+                  </button>
+                  {isOpen && items.length > 0 && (
+                    <ul className="px-3 pb-2.5 pt-0.5 space-y-1 text-[11px] pt-ink-2 leading-snug list-disc pl-7 border-t border-white/5">
+                      {items.map((line, i) => <li key={i}>{line}</li>)}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
 
-        {webList.length > 0 && (
-          <div className="space-y-1.5">
-            <div className="text-[10px] font-semibold uppercase tracking-wider pt-ink-3">
-              {tr('Icke-APK-ändringar (webb & UI)', 'Non-APK changes (web & UI)')}
-            </div>
-            <div className="space-y-1">
-              {webList.map((entry, idx) => {
-                const key = `web-${idx}`;
-                const isOpen = !!openKeys[key];
-                const title = entry.title
-                  ? (typeof entry.title === 'string' ? entry.title : (entry.title.en || entry.title.sv))
-                  : tr('Webbuppdatering', 'Web update');
-                const items = (entry.notes || entry.en || entry.sv || []).filter(Boolean);
-                return (
-                  <div key={key} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={(e) => toggleKey(key, e)}
-                      aria-expanded={isOpen}
-                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-[11px] font-semibold pt-ink truncate">{title}</span>
-                        {entry.date && <span className="text-[10px] pt-ink-3 shrink-0">{entry.date}</span>}
-                      </div>
-                      <span className="text-[10px] pt-ink-3 shrink-0">{isOpen ? '▴' : '▾'}</span>
-                    </button>
-                    {isOpen && items.length > 0 && (
-                      <ul className="px-3 pb-2.5 pt-0.5 space-y-1 text-[11px] pt-ink-2 leading-snug list-disc pl-7 border-t border-white/5">
-                        {items.map((line, i) => <li key={i}>{line}</li>)}
-                      </ul>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+        {tab === 'web' && (
+          <div className="space-y-1">
+            {webList.length === 0 ? (
+              <div className="text-[11px] pt-ink-3 px-1 py-1">
+                {tr('Inga webbändringar loggade än.', 'No web updates logged yet.')}
+              </div>
+            ) : webList.map((entry, idx) => {
+              const key = `web-${idx}`;
+              const isOpen = !!openKeys[key];
+              const title = entry.title
+                ? (typeof entry.title === 'string' ? entry.title : (entry.title.en || entry.title.sv))
+                : tr('Webbuppdatering', 'Web update');
+              const items = (entry.notes || entry.en || entry.sv || []).filter(Boolean);
+              return (
+                <div key={key} className="rounded-xl bg-white/5 border border-white/10 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={(e) => toggleKey(key, e)}
+                    aria-expanded={isOpen}
+                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-[11px] font-semibold pt-ink truncate">{title}</span>
+                      {entry.date && <span className="text-[10px] pt-ink-3 shrink-0">{entry.date}</span>}
+                    </div>
+                    <span className="text-[10px] pt-ink-3 shrink-0">{isOpen ? '▴' : '▾'}</span>
+                  </button>
+                  {isOpen && items.length > 0 && (
+                    <ul className="px-3 pb-2.5 pt-0.5 space-y-1 text-[11px] pt-ink-2 leading-snug list-disc pl-7 border-t border-white/5">
+                      {items.map((line, i) => <li key={i}>{line}</li>)}
+                    </ul>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
