@@ -1481,10 +1481,10 @@
       return <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden text-left w-full mx-auto">
         {cardioSettingsModal}
         <FlowHeader onBack={close} backLabel={tr('Avbryt', 'Cancel')} center={`${totalMin} min`} right={<div className="flex justify-end"><GearButton onClick={() => setShowSettings(true)} label={tr('Cykelinställningar', 'Cardio settings')} /></div>} />
-        <div className="flex-1 overflow-y-auto scrollbar-hide space-y-4 pb-5">
-          <FlowHero icon="pulse" tone={isAdapt ? 'emerald' : 'blue'} kicker={sessionKicker} title={tr('Före passet', 'Before workout')} subtitle={heroSubtitle} />
+        <div className="flex-1 overflow-y-auto scrollbar-hide space-y-2.5 pb-3">
+          <FlowHero compact icon="pulse" tone={isAdapt ? 'emerald' : 'blue'} kicker={sessionKicker} title={tr('Före passet', 'Before workout')} subtitle={heroSubtitle} />
           {isAdapt && (
-            <div className="flex flex-wrap gap-1.5 px-0.5 -mt-1">
+            <div className="flex flex-wrap justify-center gap-1.5 px-0.5">
               <span className="inline-flex items-center gap-1.5 text-[10.5px] px-3 py-1 rounded-full pt-tint-sage font-semibold">
                 <span className="w-1.5 h-1.5 rounded-full pt-dot-sage" />
                 <span>
@@ -1506,9 +1506,9 @@
               </span>
             </div>
           )}
-          <ChoiceGroup label={tr('Aktivitet', 'Activity')} value={timer.activity} onChange={v => selectActivity({ activity: v })}
+          <ChoiceGroup compact label={tr('Aktivitet', 'Activity')} value={timer.activity} onChange={v => selectActivity({ activity: v })}
             options={Object.entries(window.ChopStretch.activities).map(([id, label]) => ({ value: id, label: I18N ? I18N.txActivity(id, label) : label }))} />
-          {cycling && <ChoiceGroup label={tr('Cykelställning', 'Bike position')} value={timer.position} onChange={v => selectActivity({ position: v })}
+          {cycling && <ChoiceGroup compact label={tr('Cykelställning', 'Bike position')} value={timer.position} onChange={v => selectActivity({ position: v })}
             options={[
               { value: 'reclined', label: tr('Tillbakalutad', 'Recumbent'), hint: tr('Liggande / med stöd', 'Reclined / supported') },
               { value: 'upright', label: tr('Upprätt', 'Upright'), hint: tr('Sittande på cykeln', 'Seated upright') }
@@ -1521,9 +1521,7 @@
             <p className="text-[11px] pt-text-fjord px-1 leading-relaxed">
               {tr('Upprätt ställning höjer ofta vilopulsen jämfört med liggande. Börja med lägre motstånd, styr gärna efter RPE/samtalstest och byt tillbaka till tillbakalutad vid yrsel.', 'Sitting upright often raises resting heart rate compared to lying down. Start with lower resistance, pace by RPE/talk test, and switch back to recumbent if dizzy.')}
             </p>
-          ) : (
-            <p className="text-[11px] text-white/40 px-1 leading-relaxed">{tr('Välj vad du faktiskt använder; detta ändrar inte programschemat.', 'Pick what you actually use; this does not change the program schedule.')}</p>
-          )}
+          ) : null}
           {isUprightPrep && (
             <p className="text-[11px] text-white/55 px-1 leading-relaxed">
               {tr(
@@ -1546,9 +1544,9 @@
           {(() => {
             const warmup = resolvePreCardioWarmup(preCardioWarmup, customPasses);
             return (
-              <section className="glass-card rounded-[22px] p-4 space-y-2.5">
-                <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${HERO_TONES.violet}`}><Icon name="bolt" className="w-4 h-4" /></div>
+              <section className="glass-card rounded-[18px] p-3 space-y-2">
+                <div className="flex items-center gap-2.5">
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${HERO_TONES.violet}`}><Icon name="bolt" className="w-4 h-4" /></div>
                   <div className="min-w-0">
                     <div className="text-[13px] font-bold text-white/90">{tr('Uppvärmning / förberedelse', 'Warm-up / preparation')}</div>
                     <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">{tr('Valfri · före', 'Optional · before')} {cycling ? tr('cykling', 'cycling') : tr('konditionspass', 'cardio')}</div>

@@ -769,7 +769,14 @@
     );
   }
 
-  function FlowHero({ icon, tone = 'blue', kicker, title, subtitle, light = false }) {
+  function FlowHero({ icon, tone = 'blue', kicker, title, subtitle, light = false, compact = false }) {
+    if (compact) return (
+      <div className="flex flex-col items-center text-center">
+        {kicker && <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-0.5">{kicker}</div>}
+        <h1 className="text-lg font-bold uppercase tracking-widest text-white/95">{title}</h1>
+        {subtitle && <p className="text-white/40 text-[11px] leading-snug max-w-xs mt-0.5">{subtitle}</p>}
+      </div>
+    );
     return (
       <div className="flex flex-col items-center text-center pt-2 sm:pt-4">
         <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center mb-4 sm:mb-5 ${HERO_TONES[tone]}`}>
@@ -794,16 +801,16 @@
     );
   }
 
-  function ChoiceGroup({ label, value, options, onChange }) {
+  function ChoiceGroup({ label, value, options, onChange, compact = false }) {
     return (
       <div>
-        <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-2 px-1">{label}</div>
+        <div className={`text-[10px] font-bold uppercase tracking-widest text-white/40 ${compact ? 'mb-1' : 'mb-2'} px-1`}>{label}</div>
         <div role="radiogroup" aria-label={label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length === 4 ? 2 : options.length}, minmax(0, 1fr))` }}>
           {options.map(o => {
             const on = o.value === value;
             return (
               <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-                className={`rounded-[16px] border px-2 py-3 text-center transition-all active:scale-[0.98] ${on ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/50 hover:bg-white/10'}`}>
+                className={`rounded-[16px] border px-2 ${compact ? 'py-2' : 'py-3'} text-center transition-all active:scale-[0.98] ${on ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/50 hover:bg-white/10'}`}>
                 <div className={`text-[12px] sm:text-[13px] font-bold ${on ? 'pt-ink' : ''}`}>{o.label}</div>
                 {o.hint && <div className={`text-[10px] mt-0.5 leading-snug ${on ? 'pt-text-fjord opacity-85' : 'text-white/30'}`}>{o.hint}</div>}
               </button>
