@@ -526,6 +526,16 @@
       hardInstruction: 'Hold a steady bridge (or work one foot at a time). Press high onto your toes (2 sec), pause briefly at the top, and lower slowly (3 sec).',
       details: 'Calf muscle (soleus) — effective supine lower-leg strength work with no equipment.\n• Keep your hips steady in a low bridge while your heels lift and lower.\n• Press smoothly through the balls of your feet and control the lowering phase.'
     },
+    gp_slide_v: {
+      name: 'Side Slide – Left',
+      instruction: 'Stand with support as needed. Slide your left foot out to the side with a straight leg and toes forward, soft standing knee. Pull back with light pressure into the floor.',
+      details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
+    },
+    gp_slide_h: {
+      name: 'Side Slide – Right',
+      instruction: 'Stand with support as needed. Slide your right foot out to the side with a straight leg and toes forward, soft standing knee. Pull back with light pressure into the floor.',
+      details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
+    },
     gp_20: {
       name: 'Ankle Squeeze 20% – Warm-up',
       instruction: 'Lie with straight knees and a block between your ankles. Squeeze gently (~20% of max). Breathe normally.',
@@ -558,6 +568,9 @@
   };
 
   var GROIN_LABEL_EN = {
+    slideReps: 'Slides per side',
+    slideSeconds: 'Seconds per slide',
+    slideRest: 'Rest between slides',
     p20Reps: '20% – reps',
     p20Seconds: '20% – seconds',
     p20Rest: '20% – rest (s)',

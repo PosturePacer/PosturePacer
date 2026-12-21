@@ -53,6 +53,12 @@ test('performed-work accumulation records work, not duplicate visits', () => {
 });
 test('groin defaults include bilateral slides, warmup, and complete final relaxation', () => {
   const r = G.routine(undefined, all);
+  ['gp_slide_v', 'gp_slide_h'].forEach(id => {
+    const work = r.stages.filter(s => s.exerciseId === id && s.kind === 'work');
+    assert.strictEqual(work.length, 20); // 10 gånger ut + in.
+    assert.strictEqual(work.reduce((n, s) => n + s.seconds, 0), 40);
+    assert.strictEqual(r.stages.filter(s => s.exerciseId === id && s.kind === 'rest').length, 9);
+  });
   assert.strictEqual(r.stages.find(s => s.exerciseId === 'gp_20' && s.kind === 'work').seconds, 45);
   ['gp_40', 'gp_60'].forEach(id => {
     const stages = r.stages.filter(s => s.exerciseId === id && s.kind !== 'prepare');
@@ -67,52 +73,60 @@ test('groin defaults include bilateral slides, warmup, and complete final relaxa
   assert.ok(!P.EXERCISE_BANK.lj_block_max);
   assert.strictEqual(P.getPassByName('Pass LJ').id, 'passLJ');
 });
-test('configurable groin doses are snapshotted without level scaling', () => {
-  const config = { p20Seconds: 30, p40Reps: 3, p40Seconds: 10, p40Rest: 12, p80Reps: 5 };
+test('configurable groin doses and sides are snapshotted without level scaling', () => {
+  const config = { sides: 'right', slideReps: 2, slideSeconds: 6, slideRest: 2, p20Seconds: 30, p40Reps: 3, p40Seconds: 10, p40Rest: 12, p80Reps: 5 };
   const r = G.routine(config, all);
+  assert.ok(!r.stages.some(s => s.exerciseId === 'gp_slide_v'));
+  const slides = r.stages.filter(s => s.exerciseId === 'gp_slide_h' && s.kind === 'work');
+  assert.strictEqual(slides.length, 4);
+  assert.ok(slides.every(s => s.seconds === 3));
   assert.strictEqual(r.stages.find(s => s.exerciseId === 'gp_20' && s.kind === 'work').seconds, 30);
   assert.strictEqual(r.stages.filter(s => s.exerciseId === 'gp_40' && s.kind !== 'prepare').reduce((n, s) => n + s.seconds, 0), 66);
   assert.strictEqual(r.stages.filter(s => s.exerciseId === 'gp_80' && s.kind === 'work').length, 5);
-  config.p20Seconds = 100;
-  assert.strictEqual(r.stages.find(s => s.exerciseId === 'gp_20' && s.kind === 'work').seconds, 30);
+  config.slideSeconds = 100;
+  assert.ok(slides.every(s => s.seconds === 3));
   assert.strictEqual(P.resolveExercise(G.exercises().gp_40, 5).baseDuration, 15);
 });
-test('lying filter excludes all groin stages visibly when disabled', () => {
-  const r = G.routine(undefined, { liggande: false, stående: true });
-  assert.strictEqual(r.excluded.length, 4);
-  assert.strictEqual(r.stages.length, 0);
+test('standing filter excludes slides visibly but preserves lying preparation', () => {
+  const r = G.routine(undefined, { liggande: true, stående: false });
+  assert.strictEqual(r.excluded.length, 2);
+  assert.ok(!r.stages.some(s => s.posture === 'stående'));
+  assert.ok(r.stages.some(s => s.exerciseId === 'gp_80'));
 });
 test('invalid input is rejected rather than silently changing the dose', () => {
-  [{ p20Reps: 1.5 }, { p20Seconds: 0 }, { p40Seconds: NaN }, { p60Rest: -1 }, { p80Reps: Infinity }, { p20Seconds: '45' }].forEach(c => assert.throws(() => G.validate(c)));
-  assert.strictEqual(G.validate({ p40Rest: 0 }).p40Rest, 0);
+  [{ slideReps: 1.5 }, { slideSeconds: 0 }, { p40Seconds: NaN }, { p60Rest: -1 }, { p80Reps: Infinity }, { p20Seconds: '45' }, { sides: 'invalid' }].forEach(c => assert.throws(() => G.validate(c)));
+  assert.strictEqual(G.validate({ slideRest: 0 }).slideRest, 0);
 });
-test('player groups groin stages and rests into exercises without changing the dose', () => {
+test('player groups slide phases and rests into exercises without changing the dose', () => {
   const routine = G.routine(undefined, all);
   const snapshot = JSON.stringify(routine);
   const steps = routine.stages.map((s, i) => S.playerStep(routine, i));
-  assert.strictEqual(steps[0].name, 'Ankelpress 20 % – uppvärmning');
-  assert.strictEqual(steps[0].exerciseCount, 4);
+  assert.strictEqual(steps[0].name, 'Sidoglidning – vänster');
+  assert.strictEqual(steps[0].exerciseCount, 6);
   assert.strictEqual(steps[0].label, 'GÖR DIG REDO');
-  assert.strictEqual(steps[1].phase, 'work');
+  assert.strictEqual(steps[1].label, 'GLID UT');
+  assert.strictEqual(steps[2].label, 'DRA IN');
+  assert.strictEqual(steps[3].label, 'VILA');
+  assert.strictEqual(steps[3].repetition, 'Rep 1 / 10');
   const next = steps[0].end;
   assert.ok(steps.slice(0, next).every(s => s.start === 0 && s.name === steps[0].name));
-  assert.strictEqual(steps[next].name, 'Ankelpress 40 %');
+  assert.strictEqual(steps[next].name, 'Sidoglidning – höger');
   assert.strictEqual(steps[next].exerciseIndex, 1);
   assert.strictEqual(steps[steps.length - 1].phase, 'rest');
   assert.strictEqual(steps[steps.length - 1].end, routine.stages.length);
   assert.strictEqual(JSON.stringify(routine), snapshot);
-  // 4*10s prepare + 45s (20%) + 60s (40%) + 60s (60%) + 80s (80%) = 285s
-  assert.strictEqual(S.seconds(routine), 285);
+  // 2*(10+40+9) slides = 118s + 285s presses = 403s
+  assert.strictEqual(S.seconds(routine), 403);
 });
 test('player moves whole exercises backward and forward from any phase', () => {
   const routine = G.routine(undefined, all);
   const first = S.playerStep(routine, 0);
-  const previousStart = S.playerMove(routine, 1, -1);
-  const nextStart = S.playerMove(routine, 1, 1);
+  const previousStart = S.playerMove(routine, 2, -1);
+  const nextStart = S.playerMove(routine, 2, 1);
   assert.strictEqual(first.exerciseIndex, 0);
   assert.strictEqual(previousStart, null);
   assert.strictEqual(nextStart, first.end);
-  const laterIndex = S.playerStep(routine, first.end).start + 1;
+  const laterIndex = S.playerStep(routine, first.end).start + 2;
   assert.strictEqual(S.playerMove(routine, laterIndex, -1), first.start);
   assert.strictEqual(S.playerMove(routine, routine.stages.length - 1, 1), null);
 });
@@ -183,12 +197,13 @@ test('new cycling stretches use one transition per change and keep the final cal
     assert.deepStrictEqual(plain(routine.stages.slice(-1).map(s => [s.name, s.seconds])), [['Avsluta lugnt', 30]]);
   });
 });
-test('groin stages use work and rest cues, with silence during preparation', () => {
-  const routine = G.routine({ p40Reps: 2, p40Rest: 15 }, all);
-  // gp_20: prepare (0), work (1); gp_40: prepare (2), work (3), rest (4), work (5), rest (6)
-  const cues = routine.stages.slice(0, 7).map((_, i) => S.playerCue(routine, i, false));
-  assert.deepStrictEqual(plain(cues), [null, 'work', null, 'work', 'rest', 'work', 'rest']);
+test('slide directions use distinct work and brake cues, with silence during preparation', () => {
+  const routine = G.routine({ slideReps: 2, slideRest: 0.5 }, all);
+  const cues = routine.stages.slice(0, 6).map((_, i) => S.playerCue(routine, i, false));
+  assert.deepStrictEqual(plain(cues), [null, 'work', 'brake', 'rest', 'work', 'brake']);
   assert.strictEqual(S.playerCue(routine, routine.stages.length, false), null);
+  const noRest = G.routine({ slideReps: 2, slideRest: 0 }, all);
+  assert.deepStrictEqual(plain(noRest.stages.slice(1, 5).map((_, i) => S.playerCue(noRest, i + 1, false))), ['work', 'brake', 'work', 'brake']);
 });
 test('saved stretch stages use soft cooldown cues for holds, releases and completion', () => {
   const routine = plain(S.build({ label: 'rodd', activity: 'rowing' }, all));

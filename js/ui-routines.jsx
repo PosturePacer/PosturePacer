@@ -550,7 +550,33 @@
     const [message, setMessage] = useState('');
     return <section className="glass-card p-5 sm:p-6 rounded-[22px] sm:rounded-[24px] space-y-3.5">
       <h2 className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/55">{tr('Ljumske-förberedelse', 'Groin preparation')}</h2>
-      <p className="text-[11px] text-white/50 leading-relaxed">{tr('Konfigurerbar förberedelse med fast dos (skalas inte av träningsnivån). Med raka knän och block mellan anklarna.', 'Configurable preparation with a fixed dose (not scaled by training level). Straight knees with a block between the ankles.')}</p>
+      <p className="text-[11px] text-white/50 leading-relaxed">{tr('Konfigurerbar förberedelse med fast dos (skalas inte av träningsnivån). Sidoglidning samt ankelpress med raka knän och block mellan anklarna.', 'Configurable preparation with a fixed dose (not scaled by training level). Side slides plus straight-knee ankle presses with a block between the ankles.')}</p>
+      <div className="space-y-1.5">
+        <div className="text-[11px] text-white/65">{tr('Glidben', 'Sliding leg')}</div>
+        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={tr('Glidben', 'Sliding leg')}>
+          {[
+            { value: 'both', label: tr('Båda', 'Both') },
+            { value: 'left', label: tr('Vänster', 'Left') },
+            { value: 'right', label: tr('Höger', 'Right') }
+          ].map(opt => {
+            const active = draft.sides === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setDraft({ ...draft, sides: opt.value })}
+                className={`py-2 rounded-[12px] text-xs font-semibold border transition-all active:scale-[0.98] ${
+                  active
+                    ? 'pt-tint-fjord'
+                    : 'bg-white/[0.04] border-white/10 text-white/65 hover:bg-white/[0.08]'
+                }`}
+              >{opt.label}</button>
+            );
+          })}
+        </div>
+      </div>
       <div className="grid grid-cols-2 gap-3">{Object.entries(window.GroinPrep.labels).map(([key, label]) => <label className="text-[11px] text-white/65" key={key}>{I18N ? I18N.txGroinLabel(key, label) : label}<input className="glass-input w-full text-white text-xs font-semibold tabular-nums rounded-[12px] px-3 py-2 mt-1 outline-none focus:border-sky-400/50 transition-colors" type="number" step={key.endsWith('Reps') ? '1' : 'any'} value={draft[key]} onChange={e => setDraft({ ...draft, [key]: e.target.value })} /></label>)}</div>
       <button className="glass-primary w-full py-3 rounded-[14px] text-white text-[11px] font-black uppercase tracking-widest active:scale-[0.98] transition-all" onClick={() => {
         try {

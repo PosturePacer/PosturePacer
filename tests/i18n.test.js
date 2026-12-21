@@ -70,7 +70,7 @@ test('txExercise translates CHOP Strength A/B, CHOP Original A/B and GroinPrep w
     assert.strictEqual(orig.instruction, origInst);
   }
 
-  for (const id of ['gp_20', 'gp_40', 'gp_60', 'gp_80']) {
+  for (const id of ['gp_slide_v', 'gp_slide_h', 'gp_20', 'gp_40', 'gp_60', 'gp_80']) {
     const orig = POTS.EXERCISE_BANK[id];
     const tx = I18N.txExercise(orig);
     assert.notStrictEqual(tx.name, orig.name, `Expected English name for ${id}`);

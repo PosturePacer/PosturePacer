@@ -1021,6 +1021,8 @@
     "br_rodd"
   ],
   "lj": [
+    "gp_slide_v",
+    "gp_slide_h",
     "gp_20",
     "gp_40",
     "gp_60",
@@ -1077,6 +1079,8 @@
     "br_drag",
     "br_pilbage",
     "br_rodd",
+    "gp_slide_v",
+    "gp_slide_h",
     "gp_20",
     "gp_40",
     "gp_60",
