@@ -1021,11 +1021,10 @@
     "br_rodd"
   ],
   "lj": [
-    "gp_slide_v",
-    "gp_slide_h",
-    "gp_warmup",
-    "gp_ankles",
-    "gp_knees"
+    "gp_20",
+    "gp_40",
+    "gp_60",
+    "gp_80"
   ],
   "all": [
     "vadpress",
@@ -1078,10 +1077,9 @@
     "br_drag",
     "br_pilbage",
     "br_rodd",
-    "gp_slide_v",
-    "gp_slide_h",
-    "gp_warmup",
-    "gp_ankles",
-    "gp_knees"
+    "gp_20",
+    "gp_40",
+    "gp_60",
+    "gp_80"
   ]
 }

@@ -526,29 +526,24 @@
       hardInstruction: 'Hold a steady bridge (or work one foot at a time). Press high onto your toes (2 sec), pause briefly at the top, and lower slowly (3 sec).',
       details: 'Calf muscle (soleus) — effective supine lower-leg strength work with no equipment.\n• Keep your hips steady in a low bridge while your heels lift and lower.\n• Press smoothly through the balls of your feet and control the lowering phase.'
     },
-    gp_slide_v: {
-      name: 'Side Slide – Left',
-      instruction: 'Stand with support as needed. Slide your left foot out to the side with a straight leg and toes forward, soft standing knee. Pull back with light pressure into the floor.',
+    gp_20: {
+      name: 'Ankle Squeeze 20% – Warm-up',
+      instruction: 'Lie with straight knees and a block between your ankles. Squeeze gently (~20% of max). Breathe normally.',
       details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
     },
-    gp_slide_h: {
-      name: 'Side Slide – Right',
-      instruction: 'Stand with support as needed. Slide your right foot out to the side with a straight leg and toes forward, soft standing knee. Pull back with light pressure into the floor.',
+    gp_40: {
+      name: 'Ankle Squeeze 40%',
+      instruction: 'Lie with straight knees and a block between your ankles. Squeeze at ~40% of max. Relax completely during rest.',
       details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
     },
-    gp_warmup: {
-      name: 'Gentle Ankle Squeeze – Warm-up',
-      instruction: 'Lie with knees slightly bent and a soft block between your ankles. Squeeze gently (~20% effort). Breathe normally.',
+    gp_60: {
+      name: 'Ankle Squeeze 60%',
+      instruction: 'Lie with straight knees and a block between your ankles. Squeeze at ~60% of max. Relax completely during rest.',
       details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
     },
-    gp_ankles: {
-      name: 'Block Squeeze Between Ankles',
-      instruction: 'Lie with knees slightly bent and a soft block between your ankles. Squeeze at 40–60% effort, not max. Relax completely during rest.',
-      details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
-    },
-    gp_knees: {
-      name: 'Block Squeeze Between Knees',
-      instruction: 'Lie with knees bent, feet on the floor, and a soft block between your knees. Squeeze at 40–60% effort, not max. Relax completely during rest.',
+    gp_80: {
+      name: 'Ankle Squeeze 80%',
+      instruction: 'Lie with straight knees and a block between your ankles. Squeeze at ~80% of max for 5 seconds (3–5 reps). Relax completely during rest.',
       details: 'Stop if you feel pain or dizziness. Adjust the dose in Settings or with your physiotherapist.'
     }
   };
@@ -563,16 +558,18 @@
   };
 
   var GROIN_LABEL_EN = {
-    slideReps: 'Slides per side',
-    slideSeconds: 'Seconds per slide',
-    slideRest: 'Rest between slides',
-    warmupSeconds: 'Warm-up, seconds',
-    ankleReps: 'Ankle squeeze, reps',
-    ankleSeconds: 'Ankle squeeze, seconds',
-    ankleRest: 'Ankle squeeze, rest',
-    kneeReps: 'Knee squeeze, reps',
-    kneeSeconds: 'Knee squeeze, seconds',
-    kneeRest: 'Knee squeeze, rest'
+    p20Reps: '20% – reps',
+    p20Seconds: '20% – seconds',
+    p20Rest: '20% – rest (s)',
+    p40Reps: '40% – reps',
+    p40Seconds: '40% – seconds',
+    p40Rest: '40% – rest (s)',
+    p60Reps: '60% – reps',
+    p60Seconds: '60% – seconds',
+    p60Rest: '60% – rest (s)',
+    p80Reps: '80% – reps (3–5)',
+    p80Seconds: '80% – seconds',
+    p80Rest: '80% – rest (s)'
   };
 
   function txEquipment(name) {
