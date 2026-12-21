@@ -1469,7 +1469,7 @@
       </QuickSettingsModal>
     );
     if (!timer.ready) {
-      if (timer.prepStatus === 'running' && timer.prepRoutine && Array.isArray(timer.prepRoutine.stages)) return <RoutinePlayer sessionId={timer.id} routine={timer.prepRoutine} audio={audio} exercises={exercises} notificationsEnabled={workoutNotificationsEnabled} onDone={finishPrep} onClose={() => finishPrep('skipped')} closeLabel={tr('Hoppa över förberedelsen', 'Skip preparation')} />;
+      if (timer.prepStatus === 'running' && timer.prepRoutine && Array.isArray(timer.prepRoutine.stages)) return <RoutinePlayer sessionId={timer.id} routine={timer.prepRoutine} audio={audio} exercises={exercises} notificationsEnabled={workoutNotificationsEnabled} onDone={finishPrep} onClose={() => setTimer(t => ({ ...t, prepStatus: 'not-offered', prepRoutine: null }))} closeLabel={tr('Tillbaka', 'Back')} />;
       const cycling = timer.activity === 'cycling';
       const modeText = modeInfo(day.cardio.mode).text;
       const stage = CHOP.modeStage ? CHOP.modeStage(day.cardio.mode) : 'recumbent';
@@ -1548,10 +1548,11 @@
                 <div className="flex items-center gap-2.5">
                   <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${HERO_TONES.violet}`}><Icon name="bolt" className="w-4 h-4" /></div>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-bold text-white/90">{tr('Uppvärmning / förberedelse', 'Warm-up / preparation')}</div>
-                    <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">{tr('Valfri · före', 'Optional · before')} {cycling ? tr('cykling', 'cycling') : tr('konditionspass', 'cardio')}</div>
+                    <div className="text-[13px] font-bold text-white/90">{tr('Extra förberedelse', 'Extra preparation')}</div>
+                    <div className="text-[10px] font-bold uppercase tracking-widest text-white/40">{tr('Valfri · utöver passets uppvärmning', 'Optional · beyond session warm-up')}</div>
                   </div>
                 </div>
+                <p className="text-[11px] text-white/55 leading-snug">{tr(`Utöver den inbyggda uppvärmningen i ${cycling ? 'cykelpasset' : 'konditionspasset'} – t.ex. egna rehab- eller aktiveringsövningar.`, `In addition to the built-in warm-up in the ${cycling ? 'cycling' : 'cardio'} session — e.g. personal rehab or activation exercises.`)}</p>
                 <PreCardioWarmupSelect
                   value={preCardioWarmup}
                   onChange={onPreCardioWarmup}

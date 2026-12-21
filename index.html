@@ -1397,7 +1397,7 @@
     <script type="text/babel" src="js/ui-hr.jsx?v=13"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=39"></script>
     <script type="text/babel" src="js/ui-adapt.jsx?v=35"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=53"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=54"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
     <script type="text/babel" src="js/ui-breathing.jsx?v=59"></script>
 
@@ -4203,8 +4203,8 @@
 
                             <section className="nordic-card p-4 sm:p-5 rounded-[22px] space-y-4">
                               <div className="space-y-2.5">
-                                <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Uppvärmning före kondition', 'Pre-cardio warm-up')}</div>
-                                <p className="text-[11.5px] pt-ink-3 leading-relaxed">{tr('Valfri, personlig uppvärmning före cykling och konditionspass, t.ex. övningar från din fysioterapeut. Av som standard.', 'Optional personal warm-up before cycling and cardio, e.g. exercises from your physiotherapist. Off by default.')}</p>
+                                <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Extra förberedelse före kondition', 'Extra preparation before cardio')}</div>
+                                <p className="text-[11.5px] pt-ink-3 leading-relaxed">{tr('Valfri, personlig förberedelse utöver passets inbyggda uppvärmning, t.ex. rehab- eller aktiveringsövningar från din fysioterapeut. Av som standard.', 'Optional personal preparation in addition to the session\'s built-in warm-up, e.g. rehab or activation exercises from your physiotherapist. Off by default.')}</p>
                                 <PreCardioWarmupSelect
                                   value={settings.preCardioWarmup || 'none'}
                                   onChange={value => persistSetting('preCardioWarmup', value)}
