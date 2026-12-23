@@ -2621,7 +2621,8 @@
               return;
             }
             const skipped = settings.chopSkipped || {};
-            const effectivePostures = (settings.activeProgram === 'adapt' && adapt.state.started && adapt.state.autoMatchStrengthPostures && pass?.countsAsChopStrength && window.AdaptEngine)
+            const isProgramStrength = !!(pass?.chopStrength || pass?.standingStrength);
+            const effectivePostures = (settings.activeProgram === 'adapt' && adapt.state.started && adapt.state.autoMatchStrengthPostures && pass?.chopStrength && window.AdaptEngine)
               ? window.AdaptEngine.effectiveStrengthPostures(adapt.state, settings.allowedPostures)
               : settings.allowedPostures;
             let ids = (pass?.chopStrength)
@@ -2630,7 +2631,8 @@
             if (!ids || ids.length === 0) return;
             const filteredIds = ids.filter(id => {
               const ex = exercises[id];
-              if (pass?.chopStrength && ex?.skipKey && skipped[ex.skipKey]) return false;
+              if (isProgramStrength && ex?.skipKey && skipped[ex.skipKey]) return false;
+              if (pass?.standingStrength) return true;
               if (!ex || !ex.posture) return true; 
               return effectivePostures[ex.posture] === true;
             });
@@ -2660,7 +2662,7 @@
             }
             setActiveRest(pass?.rest ? { setRest: chopRest.setRest, exRest: chopRest.exRest, sideRest: chopRest.sideRest } : null);
             const day = window.ChopEngine.currentDay(chop.state);
-            sessionRef.current = { id: window.ChopStretch.newSessionId(), dayIdx: day?.index, stretch: !!pass?.chopStrength || (pass?.id === 'pass2' && day?.strength && window.ChopEngine.status(chop.state) === 'today' && !window.ChopEngine.isPartDone(chop.state, day.index, 'strength')), saved: false };
+            sessionRef.current = { id: window.ChopStretch.newSessionId(), dayIdx: day?.index, stretch: isProgramStrength || (pass?.id === 'pass2' && day?.strength && window.ChopEngine.status(chop.state) === 'today' && !window.ChopEngine.isPartDone(chop.state, day.index, 'strength')), saved: false };
             
             setActivePassIds(filteredIds);
             setActivePassName(name);
@@ -3382,8 +3384,9 @@
             ? window.AdaptEngine.effectiveStrengthPostures(adapt.state, settings.allowedPostures)
             : settings.allowedPostures;
           const passMinutes = (p) => {
-            const pPostures = p?.countsAsChopStrength ? effectiveStrengthPosturesForEst : settings.allowedPostures;
+            const pPostures = p?.chopStrength ? effectiveStrengthPosturesForEst : settings.allowedPostures;
             const ids = POTS.passIds(p, { ...settings, allowedPostures: pPostures }).filter(id => {
+              if (p?.standingStrength) return true;
               const ex = exercises[id];
               return !ex || !ex.posture || pPostures[ex.posture] === true;
             });
