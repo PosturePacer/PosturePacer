@@ -21,6 +21,13 @@ A free, non-commercial, GPLv3 open-source **workout timer, posture-paced trainin
 - **No accounts, no analytics, no ads, no third-party CDNs:** React, Babel, and Tailwind are self-hosted in `js/vendor/`.
 - **Optional Bluetooth HR & BYOK Gemini:** Bluetooth heart-rate straps are read locally on your device. Optional AI workout import/illustration uses your own Google Gemini API key with explicit in-app privacy confirmation.
 
+## Auditing the Code (Including with AI)
+
+Anyone is welcome to inspect the source code to verify privacy, security, or how the CHOP/ADaPT logic works. Note that standard chat AIs usually cannot browse individual sub-pages on GitHub from a repo URL alone. To run a full code-level review with an AI assistant:
+
+- Click **Code → Download ZIP** on GitHub and upload the ZIP to your AI assistant (or use an AI's built-in GitHub repository import), or
+- Clone the repository locally and inspect it with a coding assistant or editor.
+
 ## Running Locally
 
 Because the app uses self-hosted Babel Standalone for `.jsx` files, serve the root directory over HTTP:
