@@ -1304,7 +1304,7 @@
       const minutes = Math.round(elapsed / 60);
       let hrInfo = null;
       if (finalSummary) {
-        const entry = hrSavedRef.current || HR.log.save(undefined, { program: isOpen ? 'open' : isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, finalSummary);
+        const entry = hrSavedRef.current || HR.log.save(undefined, { program: isOpen ? ((openSession.day && openSession.day.program) || 'open') : isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, finalSummary);
         hrSavedRef.current = entry;
         hrInfo = { avgHr: finalSummary.avg, maxHr: finalSummary.max, hrLogId: entry.id };
       }
@@ -2029,7 +2029,7 @@
   }
 
 
-  function OnboardingView({ chop, adapt = null, activeProgram = 'chop', onSelectProgram, strengthMode = 'protocol', onStrengthMode, onLyingOnly, onComplete }) {
+  function OnboardingView({ chop, adapt = null, base = null, activeProgram = 'chop', onSelectProgram, strengthMode = 'protocol', onStrengthMode, onLyingOnly, onComplete }) {
     const { actions } = chop;
     const A = typeof window !== 'undefined' ? window.AdaptEngine : null;
     const hasNativeNotif = typeof window !== 'undefined' && !!window.AndroidCardio;
@@ -2044,7 +2044,7 @@
     const stepList = showApkStep ? [0, 1, 2, 3, 4] : [1, 2, 3, 4];
 
     const [step, setStep] = useState(showApkStep ? 0 : 1);
-    const [selectedProgram, setSelectedProgram] = useState(activeProgram === 'adapt' ? 'adapt' : 'chop');
+    const [selectedProgram, setSelectedProgram] = useState(activeProgram === 'adapt' ? 'adapt' : activeProgram === 'base' ? 'base' : 'chop');
     const [mode, setMode] = useState('zones'); // 'zones' | 'rpe'
     const [selectedStrength, setSelectedStrength] = useState(strengthMode || 'protocol');
     const [chopLyingOnly, setChopLyingOnly] = useState(false);
@@ -2171,6 +2171,15 @@
           progressionMode: 'manual',
           ...(adaptDuration != null ? { durationMin: adaptDuration } : {})
         });
+      }
+      setStep(3);
+    };
+
+    const saveBaseAndNext = () => {
+      if (onSelectProgram) onSelectProgram('base');
+      if (base && base.actions) {
+        base.actions.setConfig({ useRpe: mode === 'rpe' });
+        base.actions.start(1);
       }
       setStep(3);
     };
@@ -2333,48 +2342,63 @@
                 <h1 className="text-xl sm:text-2xl font-bold text-white mb-1">{tr('Välj program & puls', 'Choose program & heart rate')}</h1>
                 <p className="text-xs sm:text-[13px] text-white/65 leading-relaxed">
                   {tr(
-                    'Båda är valfria konditionsmallar som sparar sitt eget läge — byt fritt när som helst under Inställningar → Program. Allmän styrka, långsam andning och egna pass fungerar alltid oberoende.',
-                    'Both are optional cardio templates that save their own progress — switch freely anytime under Settings → Program. General strength, slow breathing, and custom workouts are always available independently.'
+                    'Tre valfria konditionsmallar som sparar sitt eget läge — byt fritt när som helst under Inställningar → Program. Allmän styrka, långsam andning och egna pass fungerar alltid oberoende.',
+                    'Three optional cardio templates that save their own progress — switch freely anytime under Settings → Program. General strength, slow breathing, and custom workouts are always available independently.'
                   )}
                 </p>
               </div>
 
-              {/* PROGRAMVAL: CHOP VS ADAPT */}
+              {/* PROGRAMVAL: CHOP VS ADAPT VS BASE */}
               {A && adapt && (
                 <div className="mb-3 space-y-2">
-                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[16px] bg-white/[0.04] border border-white/10" role="radiogroup" aria-label={tr('Välj program', 'Choose program')}>
+                  <div className="grid grid-cols-3 gap-1 p-1 rounded-[16px] bg-white/[0.04] border border-white/10" role="radiogroup" aria-label={tr('Välj program', 'Choose program')}>
                     <button
                       type="button"
                       role="radio"
                       aria-checked={selectedProgram === 'chop'}
                       onClick={() => setSelectedProgram('chop')}
-                      className={`py-2 px-2.5 rounded-[12px] text-left transition-all ${selectedProgram === 'chop' ? 'pt-pill-fjord shadow-sm' : 'text-white/60 hover:text-white/90'}`}
+                      className={`py-2 px-2 rounded-[12px] text-left transition-all ${selectedProgram === 'chop' ? 'pt-pill-fjord shadow-sm' : 'text-white/60 hover:text-white/90'}`}
                     >
-                      <div className="text-[11px] font-bold">{tr('8-månadersschema', '8-Month Schedule')}</div>
-                      <div className="text-[9.5px] opacity-80 leading-tight">{tr('Fast schema · snabbare takt', 'Fixed schedule · brisker pace')}</div>
+                      <div className="text-[11px] font-bold truncate">{tr('8-mån', '8-Mo')}</div>
+                      <div className="text-[9px] opacity-80 leading-tight">{tr('Fast schema', 'Fixed plan')}</div>
                     </button>
                     <button
                       type="button"
                       role="radio"
                       aria-checked={selectedProgram === 'adapt'}
                       onClick={() => setSelectedProgram('adapt')}
-                      className={`py-2 px-2.5 rounded-[12px] text-left transition-all ${selectedProgram === 'adapt' ? 'pt-pill-sage shadow-sm' : 'text-white/60 hover:text-white/90'}`}
+                      className={`py-2 px-2 rounded-[12px] text-left transition-all ${selectedProgram === 'adapt' ? 'pt-pill-sage shadow-sm' : 'text-white/60 hover:text-white/90'}`}
                     >
-                      <div className="text-[11px] font-bold">{tr('Stegplan · Kroppsställning', 'Posture-Step Plan')}</div>
-                      <div className="text-[9.5px] opacity-80 leading-tight">{tr('Mjukare · i egen takt', 'Gentler · self-paced')}</div>
+                      <div className="text-[11px] font-bold truncate">{tr('Stegplan', 'Steps')}</div>
+                      <div className="text-[9px] opacity-80 leading-tight">{tr('Egen takt', 'Self-paced')}</div>
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={selectedProgram === 'base'}
+                      onClick={() => setSelectedProgram('base')}
+                      className={`py-2 px-2 rounded-[12px] text-left transition-all ${selectedProgram === 'base' ? 'pt-pill-sand shadow-sm' : 'text-white/60 hover:text-white/90'}`}
+                    >
+                      <div className="text-[11px] font-bold truncate">{tr('Basbyggare', 'Base')}</div>
+                      <div className="text-[9px] opacity-80 leading-tight">{tr('8 v · allmän', '8 wk · gen')}</div>
                     </button>
                   </div>
                   <div className="rounded-[14px] bg-white/[0.035] border border-white/10 px-3.5 py-3 space-y-2 text-xs leading-relaxed">
                     <p className="text-white/70">
                       <strong className="text-white/90">{tr('8-månadersschema', '8-Month Schedule')}</strong>{' '}
                       {tr(
-                        '(valfri mall inspirerad av CHOP/Dallas) följer ett färdigt 8-månadersschema med tydligare och något snabbare upptrappning.',
-                        '(optional CHOP/Dallas-inspired template) follows a structured 8-month calendar with a clearer, brisker ramp-up.'
+                        '(CHOP/Dallas-mall) följer en fast kalender.',
+                        '(CHOP/Dallas template) follows a fixed calendar.'
                       )}{' '}
                       <strong className="text-white/90">{tr('Stegplan', 'Posture-Step Plan')}</strong>{' '}
                       {tr(
-                        '(valfri mall inspirerad av Utah ADaPT) saknar fast kalender och låter dig justera kroppsställning, tid och intensitet helt i egen takt.',
-                        '(optional Utah ADaPT-inspired template) has no fixed calendar and lets you adjust posture, duration, and intensity at your own pace.'
+                        '(Utah ADaPT-mall) låter dig styra kroppsställning och tid i egen takt.',
+                        '(Utah ADaPT template) lets you adjust posture and duration at your own pace.'
+                      )}{' '}
+                      <strong className="text-white/90">{tr('Basbyggare', 'Base Builder')}</strong>{' '}
+                      {tr(
+                        'är en allmän 8-veckorsplan (30 → 150 min/v) i måttligt tempo plus 2× styrka/v.',
+                        'is a general 8-week plan (30 → 150 min/wk) at a moderate pace plus 2× strength/wk.'
                       )}
                     </p>
                     <p className="text-amber-200/90">
@@ -2385,7 +2409,7 @@
                       )}
                     </p>
                   </div>
-                  {ProtocolReferencesCard && <ProtocolReferencesCard compact highlight={selectedProgram} />}
+                  {ProtocolReferencesCard && selectedProgram !== 'base' && <ProtocolReferencesCard compact highlight={selectedProgram} />}
                 </div>
               )}
 
@@ -2396,7 +2420,7 @@
                   onClick={() => setMode('zones')}
                   className={`py-2 px-2 rounded-[12px] text-[11px] font-bold transition-all ${mode === 'zones' ? 'pt-pill-fjord' : 'text-white/55 hover:text-white/85'}`}
                 >
-                  {selectedProgram === 'adapt' ? tr('Vilopuls + 15–20', 'Resting HR + 15–20') : tr('Beräkna pulszoner', 'Calculate HR zones')}
+                  {selectedProgram === 'adapt' ? tr('Vilopuls + 15–20', 'Resting HR + 15–20') : selectedProgram === 'base' ? tr('Pulszon (Zone 2)', 'HR Zone (Zone 2)') : tr('Beräkna pulszoner', 'Calculate HR zones')}
                 </button>
                 <button
                   type="button"
@@ -2486,6 +2510,20 @@
                     )}
                   </div>
                 </div>
+              ) : selectedProgram === 'base' ? (
+                <div className="glass-card rounded-[20px] p-4 space-y-2 mb-4">
+                  <div className="text-xs font-bold text-white">
+                    {mode === 'rpe'
+                      ? tr('Basbyggare med RPE (3–5/10)', 'Base Builder with RPE (3–5/10)')
+                      : tr('Basbyggare med pulszon (Zone 2)', 'Base Builder with HR Zone (Zone 2)')}
+                  </div>
+                  <p className="text-xs text-white/65 leading-relaxed">
+                    {tr(
+                      'Startar på vecka 1 (3×10 min kondition + 2× styrka). Du kan ändra startvecka, favoritaktivitet och exakta bpm-gränser när som helst under Inställningar → Program.',
+                      'Starts at week 1 (3×10 min cardio + 2× strength). You can change starting week, default activity, and exact bpm bounds anytime under Settings → Program.'
+                    )}
+                  </p>
+                </div>
               ) : mode === 'zones' ? (
                 <div className="glass-card rounded-[20px] p-4 space-y-3 mb-4">
                   <div className="grid grid-cols-2 gap-2.5">
@@ -2550,6 +2588,14 @@
                     className="pt-btn-sage w-full py-4 rounded-[18px] font-black uppercase text-[11px] tracking-widest active:scale-[0.98] transition-all"
                   >
                     {tr('Starta med ADaPT & fortsätt', 'Start with ADaPT & continue')}
+                  </button>
+                ) : selectedProgram === 'base' ? (
+                  <button
+                    type="button"
+                    onClick={saveBaseAndNext}
+                    className="pt-btn-sand w-full py-4 rounded-[18px] font-black uppercase text-[11px] tracking-widest active:scale-[0.98] transition-all"
+                  >
+                    {tr('Starta Basbyggare & fortsätt', 'Start Base Builder & continue')}
                   </button>
                 ) : mode === 'zones' ? (
                   <button

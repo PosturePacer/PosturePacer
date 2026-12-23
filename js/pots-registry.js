@@ -559,17 +559,18 @@
     var name = (entry && entry.name) || (hrLog && hrLog.label) || '';
     var pass = name ? POTS.getPassByName(name) : null;
     var isOpenCardio = !!((entry && entry.program === 'open') || (name && (name.indexOf('Fri kondition:') === 0 || name.indexOf('Open Cardio:') === 0)) || (hrLog && hrLog.program === 'open'));
+    var isBaseCardio = !!((entry && entry.program === 'base') || (name && (name.indexOf('Basbyggare:') === 0 || name.indexOf('Base Builder:') === 0)) || (hrLog && hrLog.program === 'base'));
     var isChopCardio = !!(
       (entry && (entry.activity && entry.activity !== 'strength')) ||
       (name && (name.indexOf('CHOP:') === 0 || name.indexOf('ADaPT:') === 0)) ||
       (!entry && hrLog && hrLog.kind !== 'strength' && hrLog.activity !== 'strength')
     );
-    if (isChopCardio || isOpenCardio) {
-      var isAdapt = !isOpenCardio && !!((entry && entry.program === 'adapt') || (name && name.indexOf('ADaPT:') === 0) || (hrLog && hrLog.program === 'adapt'));
+    if (isChopCardio || isOpenCardio || isBaseCardio) {
+      var isAdapt = !isOpenCardio && !isBaseCardio && !!((entry && entry.program === 'adapt') || (name && name.indexOf('ADaPT:') === 0) || (hrLog && hrLog.program === 'adapt'));
       var act = (entry && entry.activity) || (hrLog && hrLog.activity) || (name.indexOf('Rodd') >= 0 ? 'rowing' : name.indexOf('Crosstrainer') >= 0 ? 'cross' : name.indexOf('Gång') >= 0 ? 'walking' : 'cycling');
       var actWord = act === 'rowing' ? 'Rodd' : act === 'cross' ? 'Crosstrainer' : act === 'walking' ? 'Gång' : 'Cykling';
-      var actLabel = isOpenCardio ? ('Fri ' + actWord) : ((isAdapt ? 'ADaPT ' : 'CHOP ') + actWord);
-      var prefix = isOpenCardio ? 'open_' : (isAdapt ? 'adapt_' : 'chop_');
+      var actLabel = isBaseCardio ? ('Bas ' + actWord) : (isOpenCardio ? ('Fri ' + actWord) : ((isAdapt ? 'ADaPT ' : 'CHOP ') + actWord));
+      var prefix = isBaseCardio ? 'base_' : (isOpenCardio ? 'open_' : (isAdapt ? 'adapt_' : 'chop_'));
       return { category: 'cardio', categoryLabel: CATEGORY_LABELS.cardio, passType: prefix + act, passTypeLabel: actLabel };
     }
     if (pass && pass.cardio) {

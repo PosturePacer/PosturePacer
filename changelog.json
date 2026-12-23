@@ -53,6 +53,14 @@
   "web": [
     {
       "date": "2026-12-23",
+      "title": "8-Week Base Builder program",
+      "notes": [
+        "Added a general-purpose 8-week Base Builder (Basbyggare) program ramping from 30 to 150 min/week of moderate cardio plus 2 strength sessions/week.",
+        "Integrated Base Builder into the program switcher, onboarding, home screen, settings, workout/HR history, and backup export/import."
+      ]
+    },
+    {
+      "date": "2026-12-23",
       "title": "Open Cardio standalone timer",
       "notes": [
         "Added a standalone Open Cardio / Fri kondition card under Other & custom workouts with configurable activity, duration (5–90 min), optional warm-up/cool-down, and RPE or HR zone targets.",

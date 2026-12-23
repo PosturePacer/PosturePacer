@@ -294,6 +294,18 @@
         >
           {tr('Stegplan', 'Steps')}
         </button>
+        <button
+          type="button"
+          aria-pressed={activeProgram === 'base'}
+          onClick={() => onSwitch('base')}
+          className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-[0.08em] transition-all ${
+            activeProgram === 'base'
+              ? 'pt-pill-sand shadow-sm'
+              : 'text-[#A6A198] hover:text-[#F4F1EA]'
+          }`}
+        >
+          {tr('Bas', 'Base')}
+        </button>
       </div>
     );
   }
@@ -2429,7 +2441,7 @@
   }
 
   // ---------- PROGRAMVÄXLARKORT (INSTÄLLNINGAR -> PROGRAM) ----------
-  function ProgramSwitcherCard({ activeProgram, onSwitch, chopState, adaptState, onOpenChopProgram, onOpenAdaptProgram }) {
+  function ProgramSwitcherCard({ activeProgram, onSwitch, chopState, adaptState, baseState, onOpenChopProgram, onOpenAdaptProgram, onOpenBaseProgram }) {
     const chopDay = chopState && chopState.started && window.ChopEngine ? window.ChopEngine.currentDay(chopState) : null;
     const chopSub = chopDay
       ? tr(`Sparad: Månad ${chopDay.month}, vecka ${chopDay.week}`, `Saved: Month ${chopDay.month}, week ${chopDay.week}`)
@@ -2438,6 +2450,10 @@
     const adaptSub = adaptInfo
       ? tr(`Sparad: ${stageShort(adaptInfo)} · nivå ${adaptState.step + 1}/${adaptInfo.maxStep + 1}`, `Saved: ${stageShort(adaptInfo)} · lvl ${adaptState.step + 1}/${adaptInfo.maxStep + 1}`)
       : tr('Ej startad ännu', 'Not started yet');
+    const baseDay = baseState && baseState.started && window.BaseEngine ? window.BaseEngine.currentDay(baseState) : null;
+    const baseSub = baseDay
+      ? tr(`Sparad: Vecka ${baseDay.week}/8`, `Saved: Week ${baseDay.week}/8`)
+      : (baseState && baseState.completedAt ? tr('Genomförd (8/8 veckor)', 'Completed (8/8 weeks)') : tr('Ej startad ännu', 'Not started yet'));
 
     const opts = [
       {
@@ -2457,6 +2473,15 @@
         sub: adaptSub,
         onOpen: adaptState && adaptState.started ? onOpenAdaptProgram : null,
         openLabel: tr('Öppna steg ›', 'Open stages ›')
+      },
+      {
+        id: 'base',
+        title: tr('Basbyggare (8 veckor · allmän)', 'Base Builder (8 Weeks · general)'),
+        badge: tr('Allmän', 'General'),
+        desc: tr('Allmän 8-veckors konditionsplan (3×10 min → 150 min/v) i Zone 2 / RPE 3–5 + 2× styrka/v. Valfri konditionsform.', 'General 8-week aerobic ramp (3×10 min → 150 min/wk) at Zone 2 / RPE 3–5 + 2× strength/wk. Any cardio activity.'),
+        sub: baseSub,
+        onOpen: baseState && baseState.started ? onOpenBaseProgram : null,
+        openLabel: tr('Öppna schema ›', 'Open schedule ›')
       }
     ];
 

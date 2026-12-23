@@ -18,6 +18,7 @@ test('export -> import till tom lagring ger identisk data', () => {
   const s = mem({
     pots_v109: '{"a":1}',
     adapt_v1: '{"version":1,"started":true,"stage":3,"restingHrByStage":{"3":84}}',
+    base_v1: '{"started":true,"idx":5,"useRpe":true}',
     hr_log_v1: '[1,2]',
     hr_last_device_v1: '{"id":"h10","name":"Polar H10"}',
     pots_theme_v1: 'daylight',
@@ -29,6 +30,7 @@ test('export -> import till tom lagring ger identisk data', () => {
   assert.ok(r.ok);
   assert.strictEqual(t.m.pots_v109, '{"a":1}');
   assert.strictEqual(t.m.adapt_v1, '{"version":1,"started":true,"stage":3,"restingHrByStage":{"3":84}}');
+  assert.strictEqual(t.m.base_v1, '{"started":true,"idx":5,"useRpe":true}');
   assert.strictEqual(t.m.hr_log_v1, '[1,2]');
   assert.strictEqual(t.m.hr_last_device_v1, '{"id":"h10","name":"Polar H10"}');
   assert.strictEqual(t.m.pots_theme_v1, 'daylight');
