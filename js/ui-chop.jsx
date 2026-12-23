@@ -2351,74 +2351,83 @@
               {/* PROGRAMVAL: CHOP VS ADAPT VS BASE */}
               {A && adapt && (
                 <div className="mb-3 space-y-2">
-                  <div className="grid grid-cols-3 gap-1 p-1 rounded-[16px] bg-white/[0.04] border border-white/10" role="radiogroup" aria-label={tr('Välj program', 'Choose program')}>
+                  <div className="space-y-2" role="radiogroup" aria-label={tr('Välj program', 'Choose program')}>
                     <button
                       type="button"
                       role="radio"
                       aria-checked={selectedProgram === 'chop'}
                       onClick={() => setSelectedProgram('chop')}
-                      className={`py-2 px-2 rounded-[12px] text-left transition-all ${selectedProgram === 'chop' ? 'pt-pill-fjord shadow-sm' : 'text-white/60 hover:text-white/90'}`}
+                      className={`w-full text-left rounded-[14px] border px-3.5 py-2.5 transition-all ${selectedProgram === 'chop' ? 'bg-sky-500/15 border-sky-400/55 shadow-sm' : 'bg-white/[0.035] border-white/10 hover:border-white/20 hover:bg-white/[0.05]'}`}
                     >
-                      <div className="text-[11px] font-bold truncate">{tr('8-mån', '8-Mo')}</div>
-                      <div className="text-[9px] opacity-80 leading-tight">{tr('Fast schema', 'Fixed plan')}</div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span aria-hidden="true" className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
+                          <span className="text-xs font-bold text-white truncate">{tr('8-månadersschema', '8-Month Schedule')}</span>
+                          <span className="text-[10px] text-white/50 shrink-0">(CHOP/Dallas)</span>
+                        </div>
+                        <span aria-hidden="true" className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${selectedProgram === 'chop' ? 'border-sky-400 bg-sky-400' : 'border-white/25'}`}>
+                          {selectedProgram === 'chop' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                        </span>
+                      </div>
+                      <p className={`text-[11px] leading-relaxed pl-4 ${selectedProgram === 'chop' ? 'text-white/85' : 'text-white/60'}`}>
+                        {tr(
+                          'Fast positionsbaserad kalender: börjar liggande/sittande och trappar stegvis upp till stående kondition + 2× styrka/v.',
+                          'Fixed posture-based calendar: starts reclined/seated and gradually progresses to upright cardio + 2× strength/wk.'
+                        )}
+                      </p>
                     </button>
+
                     <button
                       type="button"
                       role="radio"
                       aria-checked={selectedProgram === 'adapt'}
                       onClick={() => setSelectedProgram('adapt')}
-                      className={`py-2 px-2 rounded-[12px] text-left transition-all ${selectedProgram === 'adapt' ? 'pt-pill-sage shadow-sm' : 'text-white/60 hover:text-white/90'}`}
+                      className={`w-full text-left rounded-[14px] border px-3.5 py-2.5 transition-all ${selectedProgram === 'adapt' ? 'bg-emerald-500/15 border-emerald-400/55 shadow-sm' : 'bg-white/[0.035] border-white/10 hover:border-white/20 hover:bg-white/[0.05]'}`}
                     >
-                      <div className="text-[11px] font-bold truncate">{tr('Stegplan', 'Steps')}</div>
-                      <div className="text-[9px] opacity-80 leading-tight">{tr('Egen takt', 'Self-paced')}</div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span aria-hidden="true" className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
+                          <span className="text-xs font-bold text-white truncate">{tr('Stegplan', 'Posture-Step Plan')}</span>
+                          <span className="text-[10px] text-white/50 shrink-0">(Utah ADaPT)</span>
+                        </div>
+                        <span aria-hidden="true" className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${selectedProgram === 'adapt' ? 'border-emerald-400 bg-emerald-400' : 'border-white/25'}`}>
+                          {selectedProgram === 'adapt' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                        </span>
+                      </div>
+                      <p className={`text-[11px] leading-relaxed pl-4 ${selectedProgram === 'adapt' ? 'text-white/85' : 'text-white/60'}`}>
+                        {tr(
+                          'Egen takt i 5 kroppsställningar (liggande → stående): öka ställning och tid först när du är redo, med vilopulstakt + styrka.',
+                          'Self-paced 5-stage posture ladder (supine → upright): advance posture and duration only when ready, with resting-HR pacing + strength.'
+                        )}
+                      </p>
                     </button>
+
                     <button
                       type="button"
                       role="radio"
                       aria-checked={selectedProgram === 'base'}
                       onClick={() => setSelectedProgram('base')}
-                      className={`py-2 px-2 rounded-[12px] text-left transition-all ${selectedProgram === 'base' ? 'pt-pill-sand shadow-sm' : 'text-white/60 hover:text-white/90'}`}
+                      className={`w-full text-left rounded-[14px] border px-3.5 py-2.5 transition-all ${selectedProgram === 'base' ? 'bg-amber-400/15 border-amber-300/55 shadow-sm' : 'bg-white/[0.035] border-white/10 hover:border-white/20 hover:bg-white/[0.05]'}`}
                     >
-                      <div className="text-[11px] font-bold truncate">{tr('Basbyggare', 'Base')}</div>
-                      <div className="text-[9px] opacity-80 leading-tight">{tr('8 v · allmän', '8 wk · gen')}</div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span aria-hidden="true" className="w-2 h-2 rounded-full bg-amber-300 shrink-0" />
+                          <span className="text-xs font-bold text-white truncate">{tr('Basbyggare', 'Base Builder')}</span>
+                          <span className="text-[10px] text-white/50 shrink-0">({tr('8 v · allmän', '8 wk · general')})</span>
+                        </div>
+                        <span aria-hidden="true" className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${selectedProgram === 'base' ? 'border-amber-300 bg-amber-300' : 'border-white/25'}`}>
+                          {selectedProgram === 'base' && <span className="w-1.5 h-1.5 rounded-full bg-slate-950" />}
+                        </span>
+                      </div>
+                      <p className={`text-[11px] leading-relaxed pl-4 ${selectedProgram === 'base' ? 'text-white/85' : 'text-white/60'}`}>
+                        {tr(
+                          'Allmän plan utan ställningskrav: bygger måttlig kondition 30 → 150 min/v i valfri aktivitet + 2× styrka/v.',
+                          'General non-postural plan: ramps moderate cardio 30 → 150 min/wk across any activity + 2× strength/wk.'
+                        )}
+                      </p>
                     </button>
                   </div>
-                  <div className="rounded-[14px] bg-white/[0.035] border border-white/10 px-3.5 py-3 space-y-2.5 text-xs leading-relaxed">
-                    <ul className="space-y-1.5">
-                      <li className={`flex items-start gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${selectedProgram === 'chop' ? 'bg-white/[0.06] text-white/90' : 'text-white/65'}`}>
-                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0 mt-1.5" />
-                        <span>
-                          <strong className="text-white/95">{tr('8-månadersschema', '8-Month Schedule')}</strong>{' '}
-                          <span className="text-white/45">(CHOP/Dallas)</span> —{' '}
-                          {tr(
-                            'Fast positionsbaserad kalender: börjar liggande/sittande och trappar stegvis upp till stående kondition + 2× styrka/v.',
-                            'Fixed posture-based calendar: starts reclined/seated and gradually progresses to upright cardio + 2× strength/wk.'
-                          )}
-                        </span>
-                      </li>
-                      <li className={`flex items-start gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${selectedProgram === 'adapt' ? 'bg-white/[0.06] text-white/90' : 'text-white/65'}`}>
-                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 mt-1.5" />
-                        <span>
-                          <strong className="text-white/95">{tr('Stegplan', 'Posture-Step Plan')}</strong>{' '}
-                          <span className="text-white/45">(Utah ADaPT)</span> —{' '}
-                          {tr(
-                            'Egen takt i 5 kroppsställningar (liggande → stående): öka ställning och tid först när du är redo, med vilopulstakt + styrka.',
-                            'Self-paced 5-stage posture ladder (supine → upright): advance posture and duration only when ready, with resting-HR pacing + strength.'
-                          )}
-                        </span>
-                      </li>
-                      <li className={`flex items-start gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${selectedProgram === 'base' ? 'bg-white/[0.06] text-white/90' : 'text-white/65'}`}>
-                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0 mt-1.5" />
-                        <span>
-                          <strong className="text-white/95">{tr('Basbyggare', 'Base Builder')}</strong>{' '}
-                          <span className="text-white/45">({tr('8 v · allmän', '8 wk · general')})</span> —{' '}
-                          {tr(
-                            'Allmän plan utan ställningskrav: bygger måttlig kondition 30 → 150 min/v i valfri aktivitet + 2× styrka/v.',
-                            'General non-postural plan: ramps moderate cardio 30 → 150 min/wk across any activity + 2× strength/wk.'
-                          )}
-                        </span>
-                      </li>
-                    </ul>
+                  <div className="rounded-[14px] bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-xs leading-relaxed">
                     <p className="text-amber-200/90">
                       <strong>{tr('Stäm av starten med vården:', 'Confirm your start with a clinician:')}</strong>{' '}
                       {tr(
