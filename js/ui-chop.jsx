@@ -2383,24 +2383,42 @@
                       <div className="text-[9px] opacity-80 leading-tight">{tr('8 v · allmän', '8 wk · gen')}</div>
                     </button>
                   </div>
-                  <div className="rounded-[14px] bg-white/[0.035] border border-white/10 px-3.5 py-3 space-y-2 text-xs leading-relaxed">
-                    <p className="text-white/70">
-                      <strong className="text-white/90">{tr('8-månadersschema', '8-Month Schedule')}</strong>{' '}
-                      {tr(
-                        '(CHOP/Dallas-mall) följer en fast kalender.',
-                        '(CHOP/Dallas template) follows a fixed calendar.'
-                      )}{' '}
-                      <strong className="text-white/90">{tr('Stegplan', 'Posture-Step Plan')}</strong>{' '}
-                      {tr(
-                        '(Utah ADaPT-mall) låter dig styra kroppsställning och tid i egen takt.',
-                        '(Utah ADaPT template) lets you adjust posture and duration at your own pace.'
-                      )}{' '}
-                      <strong className="text-white/90">{tr('Basbyggare', 'Base Builder')}</strong>{' '}
-                      {tr(
-                        'är en allmän 8-veckorsplan (30 → 150 min/v) i måttligt tempo plus 2× styrka/v.',
-                        'is a general 8-week plan (30 → 150 min/wk) at a moderate pace plus 2× strength/wk.'
-                      )}
-                    </p>
+                  <div className="rounded-[14px] bg-white/[0.035] border border-white/10 px-3.5 py-3 space-y-2.5 text-xs leading-relaxed">
+                    <ul className="space-y-1.5">
+                      <li className={`flex items-start gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${selectedProgram === 'chop' ? 'bg-white/[0.06] text-white/90' : 'text-white/65'}`}>
+                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-sky-400 shrink-0 mt-1.5" />
+                        <span>
+                          <strong className="text-white/95">{tr('8-månadersschema', '8-Month Schedule')}</strong>{' '}
+                          <span className="text-white/45">(CHOP/Dallas)</span> —{' '}
+                          {tr(
+                            'Fast positionsbaserad kalender: börjar liggande/sittande och trappar stegvis upp till stående kondition + 2× styrka/v.',
+                            'Fixed posture-based calendar: starts reclined/seated and gradually progresses to upright cardio + 2× strength/wk.'
+                          )}
+                        </span>
+                      </li>
+                      <li className={`flex items-start gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${selectedProgram === 'adapt' ? 'bg-white/[0.06] text-white/90' : 'text-white/65'}`}>
+                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0 mt-1.5" />
+                        <span>
+                          <strong className="text-white/95">{tr('Stegplan', 'Posture-Step Plan')}</strong>{' '}
+                          <span className="text-white/45">(Utah ADaPT)</span> —{' '}
+                          {tr(
+                            'Egen takt i 5 kroppsställningar (liggande → stående): öka ställning och tid först när du är redo, med vilopulstakt + styrka.',
+                            'Self-paced 5-stage posture ladder (supine → upright): advance posture and duration only when ready, with resting-HR pacing + strength.'
+                          )}
+                        </span>
+                      </li>
+                      <li className={`flex items-start gap-2 rounded-[10px] px-2 py-1.5 transition-colors ${selectedProgram === 'base' ? 'bg-white/[0.06] text-white/90' : 'text-white/65'}`}>
+                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-300 shrink-0 mt-1.5" />
+                        <span>
+                          <strong className="text-white/95">{tr('Basbyggare', 'Base Builder')}</strong>{' '}
+                          <span className="text-white/45">({tr('8 v · allmän', '8 wk · general')})</span> —{' '}
+                          {tr(
+                            'Allmän plan utan ställningskrav: bygger måttlig kondition 30 → 150 min/v i valfri aktivitet + 2× styrka/v.',
+                            'General non-postural plan: ramps moderate cardio 30 → 150 min/wk across any activity + 2× strength/wk.'
+                          )}
+                        </span>
+                      </li>
+                    </ul>
                     <p className="text-amber-200/90">
                       <strong>{tr('Stäm av starten med vården:', 'Confirm your start with a clinician:')}</strong>{' '}
                       {tr(
