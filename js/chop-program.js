@@ -331,6 +331,116 @@
     afterNote: 'Tips efter passet: Stannar pulsen högt efter nedvarvningen? Ligg ner några minuter med lugn andning (t.ex. under Andning & HRV).'
   };
 
+  // Bygger ett fristående "Fri kondition / Open Cardio"-pass utan koppling till CHOP/ADaPT-scheman.
+  function buildOpenCardioSession(cfg) {
+    cfg = cfg || {};
+    var VALID_ACTIVITIES = { cycling: 1, rowing: 1, cross: 1, walking: 1 };
+    var activity = VALID_ACTIVITIES[cfg.activity] ? cfg.activity : 'cycling';
+    var position = cfg.position === 'upright' ? 'upright' : 'reclined';
+
+    function clampInt(val, min, max, fallback) {
+      var n = Math.round(Number(val));
+      if (!Number.isFinite(n)) return fallback;
+      return Math.min(max, Math.max(min, n));
+    }
+
+    var durationMin = clampInt(cfg.durationMin, 5, 90, 20);
+    var warmupMin = cfg.warmupMin === 0 ? 0 : clampInt(cfg.warmupMin, 0, 15, 3);
+    var cooldownMin = cfg.cooldownMin === 0 ? 0 : clampInt(cfg.cooldownMin, 0, 15, 3);
+    var useRpe = cfg.useRpe !== false;
+    var rpe = clampInt(cfg.rpe, 1, 8, 3);
+    var hrLow = clampInt(cfg.hrLow, 70, 195, 110);
+    var hrHigh = clampInt(cfg.hrHigh, Math.max(hrLow + 5, 80), 205, 135);
+
+    var segments = [];
+    if (warmupMin > 0) {
+      segments.push({
+        zone: 'warmup',
+        minutes: warmupMin,
+        seconds: warmupMin * 60,
+        rpe: [1, 2],
+        instructionSv: 'Börja lugnt och mjukt (RPE 1–2/10) så kroppen hinner komma igång.',
+        instructionEn: 'Start gently (RPE 1–2/10) to let your body ease into movement.'
+      });
+    }
+    segments.push({
+      zone: 'base',
+      minutes: durationMin,
+      seconds: durationMin * 60,
+      rpe: [rpe, rpe],
+      instructionSv: useRpe
+        ? ('Håll ett jämnt, bekvämt tempo runt RPE ' + rpe + '/10. Justera fritt efter dagsform.')
+        : ('Håll ett jämnt tempo inom ' + hrLow + '–' + hrHigh + ' bpm (RPE ' + rpe + '/10). Justera fritt efter dagsform.'),
+      instructionEn: useRpe
+        ? ('Hold a steady, comfortable pace around RPE ' + rpe + '/10. Adjust freely to how you feel.')
+        : ('Hold a steady pace within ' + hrLow + '–' + hrHigh + ' bpm (RPE ' + rpe + '/10). Adjust freely to how you feel.')
+    });
+    if (cooldownMin > 0) {
+      segments.push({
+        zone: 'cooldown',
+        minutes: cooldownMin,
+        seconds: cooldownMin * 60,
+        rpe: [1, 1],
+        instructionSv: 'Sakta ner gradvis och låt pulsen sjunka lugnt (RPE 1/10).',
+        instructionEn: 'Slow down gradually and let your heart rate come down calmly (RPE 1/10).'
+      });
+    }
+
+    var totalSec = segments.reduce(function (sum, s) { return sum + s.seconds; }, 0);
+    var totalMin = Math.round(totalSec / 60);
+    var zones = {
+      bpLow: hrLow,
+      bpHigh: hrHigh,
+      mssLow: hrHigh + 5,
+      mssHigh: hrHigh + 15,
+      rpLow: hrHigh + 16,
+      rpHigh: hrHigh + 25,
+      recMax: hrLow
+    };
+
+    return {
+      isOpen: true,
+      day: {
+        index: 'open-cardio',
+        program: 'open',
+        month: null,
+        week: null,
+        rest: false,
+        strength: false,
+        kind: 'base',
+        parts: ['cardio'],
+        cardio: {
+          code: 'OPEN-' + durationMin + 'M',
+          mode: (activity === 'cycling' && position === 'reclined') ? '1' : (activity === 'cycling' ? '2' : '3'),
+          kind: 'base',
+          segments: segments,
+          totalSec: totalSec,
+          totalMin: totalMin
+        }
+      },
+      zones: zones,
+      betaBlocker: useRpe,
+      workMinutes: durationMin,
+      warmupMin: warmupMin,
+      cooldownMin: cooldownMin,
+      target: {
+        useRpe: useRpe,
+        rpe: rpe,
+        low: hrLow,
+        high: hrHigh,
+        pacingMode: false,
+        hasRestingHr: !useRpe,
+        explicitRpe: useRpe
+      },
+      defaultActivity: activity,
+      defaultPosition: position,
+      kickerSv: 'Fri kondition · ' + durationMin + ' min',
+      kickerEn: 'Open Cardio · ' + durationMin + ' min',
+      subtitleSv: (useRpe ? ('RPE ' + rpe + '/10') : (hrLow + '–' + hrHigh + ' bpm')) + ' · fristående pass',
+      subtitleEn: (useRpe ? ('RPE ' + rpe + '/10') : (hrLow + '–' + hrHigh + ' bpm')) + ' · standalone session'
+    };
+  }
+
   var api = {
     INTERVAL_REST_FACTOR: INTERVAL_REST_FACTOR,
     MONTHS: MONTHS,
@@ -351,6 +461,7 @@
     zoneTarget: zoneTarget,
     rpeText: rpeText,
     estimateZonesByAge: estimateZonesByAge,
+    buildOpenCardioSession: buildOpenCardioSession,
     weeksInMonth: weeksInMonth,
     weekStartIndex: weekStartIndex,
     describeDay: describeDay

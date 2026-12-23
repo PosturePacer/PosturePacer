@@ -859,31 +859,34 @@
   }
 
 
-  function ChopCardioView({ chop, adaptSession = null, adaptActions = null, audio, choice, groinConfig, preCardioWarmup = 'none', personalWarmupId = null, onPreCardioWarmup, stretchAfterCardio = true, customPasses = [], removedPassIds = [], onStartPrepPass, autoReady = false, postures, exercises, cardioTiming, onCardioTiming, onChoice, onClose, onComplete, notificationsEnabled = true, workoutNotificationsEnabled = true, onToggleNotificationsSetting }) {
+  function ChopCardioView({ chop, adaptSession = null, openSession = null, adaptActions = null, audio, choice, groinConfig, preCardioWarmup = 'none', personalWarmupId = null, onPreCardioWarmup, stretchAfterCardio = true, customPasses = [], removedPassIds = [], onStartPrepPass, autoReady = false, postures, exercises, cardioTiming, onCardioTiming, onChoice, onClose, onComplete, notificationsEnabled = true, workoutNotificationsEnabled = true, onToggleNotificationsSetting }) {
     const { state, actions } = chop;
-    const isAdapt = !!adaptSession;
-    const day = isAdapt ? adaptSession.day : E.currentDay(state);
-    const sessionKicker = isAdapt ? tr(adaptSession.kickerSv, adaptSession.kickerEn) : posLabel(day);
-    const warmupMin = isAdapt
-      ? adaptSession.warmupMin
+    const customSession = openSession || adaptSession;
+    const isCustom = !!customSession;
+    const isOpen = !!openSession;
+    const isAdapt = !!adaptSession && !openSession;
+    const day = isCustom ? customSession.day : E.currentDay(state);
+    const sessionKicker = isCustom ? tr(customSession.kickerSv, customSession.kickerEn) : posLabel(day);
+    const warmupMin = isCustom
+      ? customSession.warmupMin
       : (cardioTiming && cardioTiming.warmupMin != null
         ? Math.min(CARDIO_TIMING_BOUNDS.warmupMin.max, Math.max(CARDIO_TIMING_BOUNDS.warmupMin.min, Math.round(cardioTiming.warmupMin)))
         : CARDIO_TIMING_BOUNDS.warmupMin.def);
-    const cooldownMin = isAdapt
-      ? adaptSession.cooldownMin
+    const cooldownMin = isCustom
+      ? customSession.cooldownMin
       : (cardioTiming && cardioTiming.cooldownMin != null
         ? Math.min(CARDIO_TIMING_BOUNDS.cooldownMin.max, Math.max(CARDIO_TIMING_BOUNDS.cooldownMin.min, Math.round(cardioTiming.cooldownMin)))
         : CARDIO_TIMING_BOUNDS.cooldownMin.def);
     const segs = useMemo(() => {
-      if (isAdapt) return day.cardio.segments;
+      if (isCustom) return day.cardio.segments;
       return day.cardio.segments.map(s => {
         if (s.zone === 'warmup' && cardioTiming && cardioTiming.warmupMin != null) return { ...s, minutes: warmupMin, seconds: warmupMin * 60 };
         if (s.zone === 'cooldown' && cardioTiming && cardioTiming.cooldownMin != null) return { ...s, minutes: cooldownMin, seconds: cooldownMin * 60 };
         return s;
       });
-    }, [isAdapt, day.cardio.segments, cardioTiming, warmupMin, cooldownMin]);
-    const zones = isAdapt ? adaptSession.zones : state.zones;
-    const beta = isAdapt ? !!adaptSession.betaBlocker : state.betaBlocker;
+    }, [isCustom, day.cardio.segments, cardioTiming, warmupMin, cooldownMin]);
+    const zones = isCustom ? customSession.zones : state.zones;
+    const beta = isCustom ? !!customSession.betaBlocker : state.betaBlocker;
     const [showSettings, setShowSettings] = useState(false);
     const [showRpeInfo, setShowRpeInfo] = useState(false);
     const [adaptSymptom, setAdaptSymptom] = useState(null);
@@ -896,8 +899,16 @@
     const total = useMemo(() => segs.reduce((sum, s) => sum + s.seconds, 0), [segs]);
     const totalMin = Math.round(total / 60);
 
-    const defaultActivity = isAdapt ? (adaptSession.stageInfo.defaultActivity || 'cycling') : (choice?.activity || 'cycling');
-    const defaultPosition = isAdapt ? (adaptSession.stageInfo.defaultPosition || 'reclined') : (choice?.position || 'reclined');
+    const defaultActivity = isOpen
+      ? (openSession.defaultActivity || choice?.activity || 'cycling')
+      : isAdapt
+        ? (adaptSession.stageInfo.defaultActivity || 'cycling')
+        : (choice?.activity || 'cycling');
+    const defaultPosition = isOpen
+      ? (openSession.defaultPosition || choice?.position || 'reclined')
+      : isAdapt
+        ? (adaptSession.stageInfo.defaultPosition || 'reclined')
+        : (choice?.position || 'reclined');
 
     // Återuppta pågående pass efter omladdning (t.ex. om telefonen låste sig).
     const [timer, setTimer] = useState(() => {
@@ -918,13 +929,13 @@
       return { idx: day.index, code: day.cardio.code, offset: 0, resumedAt: null, running: false, id: window.ChopStretch.newSessionId(), activity: defaultActivity, position: defaultPosition, ready: !!autoReady, prepStatus: autoReady ? 'done' : 'not-offered' };
     });
     useEffect(() => {
-      if (!isAdapt) return;
+      if (!isCustom) return;
       setTimer(t => {
         const nextOffset = Math.min(total, t.offset);
         if (t.code === day.cardio.code && nextOffset === t.offset) return t;
         return { ...t, code: day.cardio.code, offset: nextOffset };
       });
-    }, [isAdapt, day.cardio.code, total]);
+    }, [isCustom, day.cardio.code, total]);
     const [, setTick] = useState(0);
     const [error, setError] = useState('');
     const completeRef = useRef(false);
@@ -1293,7 +1304,7 @@
       const minutes = Math.round(elapsed / 60);
       let hrInfo = null;
       if (finalSummary) {
-        const entry = hrSavedRef.current || HR.log.save(undefined, { program: isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, finalSummary);
+        const entry = hrSavedRef.current || HR.log.save(undefined, { program: isOpen ? 'open' : isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, finalSummary);
         hrSavedRef.current = entry;
         hrInfo = { avgHr: finalSummary.avg, maxHr: finalSummary.max, hrLogId: entry.id };
       }
@@ -1342,8 +1353,26 @@
       </div>
     );
     const cardioSettingsModal = (
-      <QuickSettingsModal open={showSettings} title={isAdapt ? tr('ADaPT · Passinställningar', 'ADaPT · Session settings') : tr('Cykelinställningar', 'Cardio settings')} onClose={() => setShowSettings(false)} onReset={resetCardioQuickSettings}>
-        {isAdapt && adaptActions ? (
+      <QuickSettingsModal
+        open={showSettings}
+        title={isOpen ? tr('Fri kondition · Inställningar', 'Open Cardio · Settings') : isAdapt ? tr('ADaPT · Passinställningar', 'ADaPT · Session settings') : tr('Cykelinställningar', 'Cardio settings')}
+        onClose={() => setShowSettings(false)}
+        onReset={isOpen ? undefined : resetCardioQuickSettings}
+      >
+        {isOpen ? (
+          <div className="space-y-2 text-[11.5px] text-white/65 leading-relaxed">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Passöversikt', 'Session summary')}</div>
+            <p>
+              {tr(
+                `Fristående pass: ${openSession.workMinutes} min` + (warmupMin > 0 ? ` · ${warmupMin} min uppvärmning` : '') + (cooldownMin > 0 ? ` · ${cooldownMin} min nedvarvning` : '') + (openSession.target.useRpe ? ` · RPE ${openSession.target.rpe}/10.` : ` · ${openSession.target.low}–${openSession.target.high} bpm.`),
+                `Standalone session: ${openSession.workMinutes} min` + (warmupMin > 0 ? ` · ${warmupMin} min warm-up` : '') + (cooldownMin > 0 ? ` · ${cooldownMin} min cool-down` : '') + (openSession.target.useRpe ? ` · RPE ${openSession.target.rpe}/10.` : ` · ${openSession.target.low}–${openSession.target.high} bpm.`)
+              )}
+            </p>
+            <p className="text-[10.5px] text-white/45">
+              {tr('Avsluta passet för att ändra tid eller pulszon. Påverkar inte CHOP eller ADaPT.', 'Exit to adjust duration or HR zone. Does not affect CHOP or ADaPT.')}
+            </p>
+          </div>
+        ) : isAdapt && adaptActions ? (
           <div className="space-y-3">
             <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Tider i detta pass', 'Session durations')}</div>
             <StepperRow
@@ -1473,36 +1502,42 @@
       const cycling = timer.activity === 'cycling';
       const modeText = modeInfo(day.cardio.mode).text;
       const stage = CHOP.modeStage ? CHOP.modeStage(day.cardio.mode) : 'recumbent';
-      const isTransitionPhase = !isAdapt && (stage === 'transition' || stage === 'upright' || day.month === 4 || day.month === 5);
+      const isTransitionPhase = !isCustom && (stage === 'transition' || stage === 'upright' || day.month === 4 || day.month === 5);
       const isUprightPrep = (isAdapt && adaptSession.stageInfo.id >= 3) || (!isAdapt && (stage === 'upright' || (cycling && timer.position === 'upright') || timer.activity === 'walking' || timer.activity === 'cross'));
-      const heroSubtitle = isAdapt
-        ? tr(adaptSession.subtitleSv, adaptSession.subtitleEn)
+      const heroSubtitle = isCustom
+        ? tr(customSession.subtitleSv, customSession.subtitleEn)
         : (modeText ? `${tr('Rekommendation', 'Recommended')}: ${modeText}` : null);
       return <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden text-left w-full mx-auto">
         {cardioSettingsModal}
         <FlowHeader onBack={close} backLabel={tr('Avbryt', 'Cancel')} center={`${totalMin} min`} right={<div className="flex justify-end"><GearButton onClick={() => setShowSettings(true)} label={tr('Cykelinställningar', 'Cardio settings')} /></div>} />
         <div className="flex-1 overflow-y-auto scrollbar-hide space-y-2.5 pb-3">
           <FlowHero compact icon="pulse" tone={isAdapt ? 'emerald' : 'blue'} kicker={sessionKicker} title={tr('Före passet', 'Before workout')} subtitle={heroSubtitle} />
-          {isAdapt && (
+          {isCustom && (
             <div className="flex flex-wrap justify-center gap-1.5 px-0.5">
-              <span className="inline-flex items-center gap-1.5 text-[10.5px] px-3 py-1 rounded-full pt-tint-sage font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full pt-dot-sage" />
+              <span className={`inline-flex items-center gap-1.5 text-[10.5px] px-3 py-1 rounded-full font-semibold ${isOpen ? 'pt-tint-fjord' : 'pt-tint-sage'}`}>
+                <span className={`w-1.5 h-1.5 rounded-full ${isOpen ? 'pt-dot-fjord' : 'pt-dot-sage'}`} />
                 <span>
-                  {beta
-                    ? (adaptSession.target.pacingMode
-                        ? tr(`Max RPE ${adaptSession.target.rpe}/10`, `Max RPE ${adaptSession.target.rpe}/10`)
-                        : tr(`Målzon: RPE ${adaptSession.target.rpe}/10`, `Target: RPE ${adaptSession.target.rpe}/10`))
-                    : adaptSession.target.pacingMode
-                      ? tr(`Pulstak: ≤${adaptSession.target.high} bpm (max RPE ${adaptSession.target.rpe})`, `HR cap: ≤${adaptSession.target.high} bpm (max RPE ${adaptSession.target.rpe})`)
-                      : tr(`Målzon: ${adaptSession.target.low}–${adaptSession.target.high} bpm (RPE ${adaptSession.target.rpe})`, `Target: ${adaptSession.target.low}–${adaptSession.target.high} bpm (RPE ${adaptSession.target.rpe})`)}
+                  {isOpen
+                    ? (openSession.target.useRpe
+                        ? tr(`Riktmärke: RPE ${openSession.target.rpe}/10`, `Target: RPE ${openSession.target.rpe}/10`)
+                        : tr(`Pulszon: ${openSession.target.low}–${openSession.target.high} bpm`, `HR zone: ${openSession.target.low}–${openSession.target.high} bpm`))
+                    : beta
+                      ? (adaptSession.target.pacingMode
+                          ? tr(`Max RPE ${adaptSession.target.rpe}/10`, `Max RPE ${adaptSession.target.rpe}/10`)
+                          : tr(`Målzon: RPE ${adaptSession.target.rpe}/10`, `Target: RPE ${adaptSession.target.rpe}/10`))
+                      : adaptSession.target.pacingMode
+                        ? tr(`Pulstak: ≤${adaptSession.target.high} bpm (max RPE ${adaptSession.target.rpe})`, `HR cap: ≤${adaptSession.target.high} bpm (max RPE ${adaptSession.target.rpe})`)
+                        : tr(`Målzon: ${adaptSession.target.low}–${adaptSession.target.high} bpm (RPE ${adaptSession.target.rpe})`, `Target: ${adaptSession.target.low}–${adaptSession.target.high} bpm (RPE ${adaptSession.target.rpe})`)}
                 </span>
               </span>
               <span className="inline-flex items-center gap-1 text-[10.5px] px-2.5 py-1 rounded-full bg-white/[0.05] text-white/65 font-mono tabular-nums">
-                {adaptSession.sessionMode === 'interval'
-                  ? tr('Intervaller', 'Intervals')
-                  : adaptSession.splitBlocks > 1
-                    ? tr(`${adaptSession.workMinutes}′ (${adaptSession.splitBlocks} block)`, `${adaptSession.workMinutes}′ (${adaptSession.splitBlocks} blocks)`)
-                    : tr(`${adaptSession.workMinutes}′ i sträck`, `${adaptSession.workMinutes}′ steady`)}
+                {isOpen
+                  ? tr(`${openSession.workMinutes}′ pass`, `${openSession.workMinutes}′ session`)
+                  : adaptSession.sessionMode === 'interval'
+                    ? tr('Intervaller', 'Intervals')
+                    : adaptSession.splitBlocks > 1
+                      ? tr(`${adaptSession.workMinutes}′ (${adaptSession.splitBlocks} block)`, `${adaptSession.workMinutes}′ (${adaptSession.splitBlocks} blocks)`)
+                      : tr(`${adaptSession.workMinutes}′ i sträck`, `${adaptSession.workMinutes}′ steady`)}
               </span>
             </div>
           )}
@@ -1530,7 +1565,7 @@
               )}
             </p>
           )}
-          {!isAdapt && day.month === 1 && (hasWarmup || hasCooldown) && (warmupMin >= 8 || cooldownMin >= 8) && (
+          {!isCustom && day.month === 1 && (hasWarmup || hasCooldown) && (warmupMin >= 8 || cooldownMin >= 8) && (
             <button
               type="button"
               onClick={() => setShowSettings(true)}
@@ -1643,7 +1678,7 @@
           <div className="flex-1 flex flex-col items-center text-center gap-4 py-4">
             <FlowHero icon="check" tone="emerald" light title={tr('Bra jobbat!', 'Great job!')} subtitle={stretchAfterCardio ? tr('Passet är klart. Spara passet först, sedan kan du välja en anpassad stretch.', 'Workout complete. Save the session first, then you can pick a tailored stretch.') : tr('Passet är klart. Spara passet när du är redo.', 'Workout complete. Save the session when you are ready.')} />
             <HrSummary summary={finalSummary} cmp={finalCmp} chopZones={zones} />
-            {!isAdapt && day.strength && !E.isPartDone(state, day.index, 'strength') && <div className="text-[10px] font-bold uppercase tracking-widest text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded-full px-3 py-1.5">{tr('Styrketräning återstår också idag', 'Strength training also remains today')}</div>}
+            {!isCustom && day.strength && !E.isPartDone(state, day.index, 'strength') && <div className="text-[10px] font-bold uppercase tracking-widest text-violet-300 bg-violet-500/10 border border-violet-500/20 rounded-full px-3 py-1.5">{tr('Styrketräning återstår också idag', 'Strength training also remains today')}</div>}
             {isAdapt && AdaptSymptomPicker && (
               <div className="w-full max-w-sm glass-card rounded-[18px] p-3.5 text-left space-y-2">
                 <div className="text-[11px] font-bold text-white/85">{tr('Hur kändes symtomen?', 'How did symptoms feel?')}</div>
@@ -2768,8 +2803,205 @@
     );
   }
 
+  function OpenCardioSetupView({ initialConfig = null, onStart, onClose }) {
+    const prefsMaxHr = (() => {
+      try {
+        const p = HR && HR.log && HR.log.getPrefs ? HR.log.getPrefs() : null;
+        return p && Number.isFinite(Number(p.maxHr)) && Number(p.maxHr) >= 120 ? Math.round(Number(p.maxHr)) : null;
+      } catch (e) { return null; }
+    })();
+    const defaultHrLow = prefsMaxHr ? Math.max(70, Math.min(195, Math.round(prefsMaxHr * 0.6))) : 110;
+    const defaultHrHigh = prefsMaxHr ? Math.max(defaultHrLow + 5, Math.min(205, Math.round(prefsMaxHr * 0.7))) : 135;
+
+    const [activity, setActivity] = useState((initialConfig && initialConfig.activity) || 'cycling');
+    const [position, setPosition] = useState((initialConfig && initialConfig.position) === 'upright' ? 'upright' : 'reclined');
+    const [durationMin, setDurationMin] = useState((initialConfig && Number.isFinite(Number(initialConfig.durationMin))) ? Math.min(90, Math.max(5, Math.round(Number(initialConfig.durationMin)))) : 20);
+    const [warmupMin, setWarmupMin] = useState((initialConfig && Number.isFinite(Number(initialConfig.warmupMin))) ? Math.min(15, Math.max(0, Math.round(Number(initialConfig.warmupMin)))) : 3);
+    const [cooldownMin, setCooldownMin] = useState((initialConfig && Number.isFinite(Number(initialConfig.cooldownMin))) ? Math.min(15, Math.max(0, Math.round(Number(initialConfig.cooldownMin)))) : 3);
+    const [useRpe, setUseRpe] = useState(initialConfig && typeof initialConfig.useRpe === 'boolean' ? initialConfig.useRpe : true);
+    const [rpe, setRpe] = useState((initialConfig && Number.isFinite(Number(initialConfig.rpe))) ? Math.min(8, Math.max(1, Math.round(Number(initialConfig.rpe)))) : 3);
+    const [hrLow, setHrLow] = useState((initialConfig && Number.isFinite(Number(initialConfig.hrLow))) ? Math.min(195, Math.max(70, Math.round(Number(initialConfig.hrLow)))) : defaultHrLow);
+    const [hrHigh, setHrHigh] = useState((initialConfig && Number.isFinite(Number(initialConfig.hrHigh))) ? Math.min(205, Math.max(80, Math.round(Number(initialConfig.hrHigh)))) : defaultHrHigh);
+    const [showRpeInfo, setShowRpeInfo] = useState(false);
+
+    const safeHigh = Math.max(hrLow + 5, hrHigh);
+    const totalMin = durationMin + warmupMin + cooldownMin;
+
+    const handleStart = () => {
+      if (!onStart) return;
+      onStart({
+        activity,
+        position,
+        durationMin,
+        warmupMin,
+        cooldownMin,
+        useRpe,
+        rpe,
+        hrLow,
+        hrHigh: safeHigh
+      });
+    };
+
+    const actOptions = [
+      { value: 'cycling', label: tr('Cykling', 'Cycling') },
+      { value: 'rowing', label: tr('Rodd', 'Rowing') },
+      { value: 'cross', label: tr('Crosstrainer', 'Elliptical') },
+      { value: 'walking', label: tr('Gång', 'Walking') }
+    ];
+
+    return (
+      <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden text-left w-full mx-auto">
+        {RpeInfoModal && (
+          <RpeInfoModal open={showRpeInfo} onClose={() => setShowRpeInfo(false)} lo={rpe} hi={rpe} color="emerald" />
+        )}
+        <FlowHeader
+          onBack={onClose}
+          backLabel={tr('Tillbaka', 'Back')}
+          center={tr('Fri kondition', 'Open Cardio')}
+        />
+        <div className="flex-1 overflow-y-auto scrollbar-hide space-y-3 pb-3">
+          <div className="text-center px-2 pt-0.5">
+            <div className="text-[10px] font-bold uppercase tracking-widest pt-eyebrow-cardio">
+              {tr('Fristående pass', 'Standalone session')}
+            </div>
+            <p className="text-[11.5px] pt-ink-2 mt-1 leading-snug">
+              {tr(
+                'Valfri aktivitet, tid och puls/RPE — påverkar inte CHOP eller ADaPT.',
+                'Any activity, duration, and HR/RPE — does not affect CHOP or ADaPT.'
+              )}
+            </p>
+          </div>
+
+          <section className="glass-card rounded-[20px] p-3.5 space-y-2.5">
+            <ChoiceGroup compact label={tr('Aktivitet', 'Activity')} value={activity} onChange={setActivity} options={actOptions} />
+            {activity === 'cycling' && (
+              <ChoiceGroup
+                compact
+                label={tr('Cykelställning', 'Bike position')}
+                value={position}
+                onChange={setPosition}
+                options={[
+                  { value: 'reclined', label: tr('Tillbakalutad', 'Recumbent'), hint: tr('Liggande / med stöd', 'Reclined / supported') },
+                  { value: 'upright', label: tr('Upprätt', 'Upright'), hint: tr('Sittande på cykeln', 'Seated upright') }
+                ]}
+              />
+            )}
+          </section>
+
+          <section className="glass-card rounded-[20px] p-3.5 space-y-3">
+            <div className="space-y-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Snabbval huvuddel', 'Main duration presets')}</div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[10, 15, 20, 30, 45].map(m => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => setDurationMin(m)}
+                    className={`py-2 rounded-[12px] text-[11px] font-bold tabular-nums border transition-all active:scale-95 ${
+                      durationMin === m ? 'pt-pill-fjord' : 'bg-white/[0.04] border-white/10 text-white/65 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {m}m
+                  </button>
+                ))}
+              </div>
+            </div>
+            <StepperRow label={tr('Huvuddel', 'Main duration')} hint="5–90 min" value={durationMin} unit="min" min={5} max={90} step={1} onChange={setDurationMin} />
+            <div className="border-t border-white/[0.07] pt-2.5 space-y-2.5">
+              <StepperRow label={tr('Uppvärmning', 'Warm-up')} hint={tr('0 = ingen', '0 = none')} value={warmupMin} unit="min" min={0} max={15} step={1} onChange={setWarmupMin} />
+              <StepperRow label={tr('Nedvarvning', 'Cool-down')} hint={tr('0 = ingen', '0 = none')} value={cooldownMin} unit="min" min={0} max={15} step={1} onChange={setCooldownMin} />
+            </div>
+          </section>
+
+          <section className="glass-card rounded-[20px] p-3.5 space-y-3">
+            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[14px] bg-white/[0.04] border border-white/10" role="radiogroup" aria-label={tr('Målstyrning', 'Target mode')}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={useRpe}
+                onClick={() => setUseRpe(true)}
+                className={`py-2 rounded-[10px] text-[11px] font-bold transition-all ${useRpe ? 'pt-pill-fjord' : 'text-white/55 hover:text-white/85'}`}
+              >
+                RPE
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!useRpe}
+                onClick={() => setUseRpe(false)}
+                className={`py-2 rounded-[10px] text-[11px] font-bold transition-all ${!useRpe ? 'pt-pill-fjord' : 'text-white/55 hover:text-white/85'}`}
+              >
+                {tr('Pulszon', 'HR Zone')}
+              </button>
+            </div>
+
+            {useRpe ? (
+              <div className="space-y-2">
+                <StepperRow label={tr('Riktmärke (RPE)', 'Target effort (RPE)')} hint={tr('Skala 1–8 (3–4 ≈ samtalstempo)', 'Scale 1–8 (3–4 ≈ conversational)')} value={rpe} unit="/10" min={1} max={8} step={1} onChange={setRpe} />
+                {RpeInfoModal && (
+                  <button
+                    type="button"
+                    onClick={() => setShowRpeInfo(true)}
+                    className="text-[10.5px] font-semibold text-sky-300 hover:text-sky-100 underline underline-offset-2"
+                  >
+                    {tr('Visa RPE-skalan', 'View RPE scale')}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                <StepperRow
+                  label={tr('Undre gräns', 'Lower bound')}
+                  hint="70–195 bpm"
+                  value={hrLow}
+                  unit="bpm"
+                  min={70}
+                  max={195}
+                  step={1}
+                  onChange={v => {
+                    setHrLow(v);
+                    if (hrHigh < v + 5) setHrHigh(Math.min(205, v + 5));
+                  }}
+                />
+                <StepperRow
+                  label={tr('Övre gräns', 'Upper bound')}
+                  hint="80–205 bpm"
+                  value={safeHigh}
+                  unit="bpm"
+                  min={Math.min(205, hrLow + 5)}
+                  max={205}
+                  step={1}
+                  onChange={setHrHigh}
+                />
+                <p className="text-[10.5px] text-white/45 leading-snug">
+                  {prefsMaxHr
+                    ? tr(`Förvalt ~60–70 % av din angivna maxpuls (${prefsMaxHr} bpm). Fungerar med Bluetooth-pulsmätare.`, `Defaulted to ~60–70% of your saved max HR (${prefsMaxHr} bpm). Works with Bluetooth HR monitors.`)
+                    : tr('Fungerar med ansluten Bluetooth-pulsmätare (t.ex. Polar H10). Du kan även ställa in maxpuls under Inställningar → Puls.', 'Works with a connected Bluetooth HR monitor (e.g. Polar H10). You can also set max HR in Settings → Pulse.')}
+                </p>
+              </div>
+            )}
+          </section>
+        </div>
+
+        <div className="pt-2.5 border-t border-white/[0.07] shrink-0 space-y-2">
+          <div className="flex justify-between items-center text-[11.5px] px-1">
+            <span className="pt-ink-2">{tr('Total tid', 'Total time')}</span>
+            <span className="font-mono font-bold pt-ink tabular-nums">~{totalMin} min</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleStart}
+            className={`${BTN_PRIMARY} w-full`}
+          >
+            {tr('Starta pass', 'Start workout')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   window.ChopUI = Object.assign(window.ChopUI || {}, {
     useChop, ChopHomeCard, ChopSetupView, ChopProgramView,
-    ChopCardioView, ChopSettingsSection, OnboardingView
+    ChopCardioView, OpenCardioSetupView, ChopSettingsSection, OnboardingView
   });
 })();

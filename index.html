@@ -1374,7 +1374,7 @@
 
     <!-- Övningar och pass (se AGENTS.md). Ordning: i18n → register → övningar → pass → CHOP → huvudskript. -->
     <script src="js/i18n.js?v=18"></script>
-    <script src="js/pots-registry.js?v=18"></script>
+    <script src="js/pots-registry.js?v=19"></script>
     <script src="js/exercises-legacy.js?v=8"></script>
     <script src="js/exercises-groin.js?v=9"></script>
     <script src="js/exercises-chop-strength.js?v=23"></script>
@@ -1383,7 +1383,7 @@
     <script src="js/cardio-notifications.js?v=13"></script>
 
     <!-- 8-månadersprogrammet & stegbaserat ADaPT (se AGENTS.md). ui-*.jsx måste laddas före huvudskriptet. -->
-    <script src="js/chop-program.js?v=7"></script>
+    <script src="js/chop-program.js?v=8"></script>
     <script src="js/hr-bluetooth.js?v=7"></script>
     <script src="js/hr-analysis.js?v=8"></script>
     <script src="js/hr-log.js?v=10"></script>
@@ -1397,7 +1397,7 @@
     <script type="text/babel" src="js/ui-hr.jsx?v=13"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=40"></script>
     <script type="text/babel" src="js/ui-adapt.jsx?v=36"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=55"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=56"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
     <script type="text/babel" src="js/ui-breathing.jsx?v=60"></script>
 
@@ -1433,7 +1433,7 @@
     <script type="text/babel">
         const { useState, useEffect, useRef, useCallback, useMemo } = React;
         const I18N = window.I18N;
-        const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, HrSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
+        const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, OpenCardioSetupView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, HrSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
 
         const PHASES = {
           NOT_STARTED: 'NOT_STARTED',
@@ -2578,7 +2578,7 @@
 
           // Säkerhetsspärr: om appen öppnas på startsidan (eller lämnar aktivt pass) stängs ev. kvarliggande bakgrundstjänst.
           useEffect(() => {
-            const activeSessionViews = ['workout', 'chop_cardio', 'adapt_cardio', 'recovery', 'breathing'];
+            const activeSessionViews = ['workout', 'chop_cardio', 'adapt_cardio', 'open_cardio', 'recovery', 'breathing'];
             if (activeSessionViews.indexOf(view) === -1) {
               if (typeof window !== 'undefined' && window.AndroidCardio && typeof window.AndroidCardio.stopWorkout === 'function') {
                 try { window.AndroidCardio.stopWorkout(); } catch (e) {}
@@ -2668,6 +2668,7 @@
           const [workoutReturnView, setWorkoutReturnView] = useState(null);
           const [cardioAutoReady, setCardioAutoReady] = useState(false);
           const [adaptCardioOpts, setAdaptCardioOpts] = useState(null);
+          const [openCardioCfg, setOpenCardioCfg] = useState(null);
 
           // Synka vy-navigering med webbläsarens historik så att bakåtgest (t.ex. sidokantsvep på Android/Samsung)
           // tar användaren tillbaka ett steg i appen istället för att minimera den. På startsidan ('home')
@@ -2851,7 +2852,7 @@
             const session = sessionRef.current;
             if (!activePassName || !session || session.saved) return;
             const date = new Date().toISOString();
-            const isCardioReturn = workoutReturnView === 'chop_cardio' || workoutReturnView === 'adapt_cardio';
+            const isCardioReturn = workoutReturnView === 'chop_cardio' || workoutReturnView === 'adapt_cardio' || workoutReturnView === 'open_cardio';
             const entry = {
               id: session.id,
               name: activePassName,
@@ -2925,7 +2926,7 @@
           }, [save]);
 
           const handleClose = useCallback(() => {
-            if (workoutReturnView === 'chop_cardio' || workoutReturnView === 'adapt_cardio') {
+            if (workoutReturnView === 'chop_cardio' || workoutReturnView === 'adapt_cardio' || workoutReturnView === 'open_cardio') {
               const targetCardioView = workoutReturnView;
               setWorkoutReturnView(null);
               setActivePassName(null);
@@ -2970,9 +2971,23 @@
             setView('adapt_cardio');
           };
 
+          const openOpenCardioSetup = () => {
+            unlockAudio();
+            setView('open_cardio_setup');
+          };
+
+          const startOpenCardio = (cfg) => {
+            unlockAudio();
+            savedCardioRef.current = null;
+            setCardioAutoReady(false);
+            persistSetting('openCardio', cfg);
+            setOpenCardioCfg(cfg);
+            setView('open_cardio');
+          };
+
           const startPreCardioPass = (target, returnView = 'chop_cardio') => {
             if (!target || typeof target !== 'string') return;
-            const dest = returnView === 'adapt_cardio' ? 'adapt_cardio' : 'chop_cardio';
+            const dest = (returnView === 'adapt_cardio' || returnView === 'open_cardio') ? returnView : 'chop_cardio';
             if (target.startsWith('custom:')) {
               const id = target.slice(7);
               const cp = (settings.customPasses || []).find(p => p && p.id === id);
@@ -3051,6 +3066,34 @@
               avgHr: hrInfo ? hrInfo.avgHr : null,
               maxHr: hrInfo ? hrInfo.maxHr : null
             });
+            if (firstTimeChoice && recovery) { setActiveRecovery(recovery); setView('stretch_choice'); }
+            else if (showStretch && recovery) { setActiveRecovery(recovery); setView('recovery'); }
+            else { setView('home'); }
+            return true;
+          };
+
+          const completeOpenCardio = (minutes, hrInfo, context) => {
+            if (savedCardioRef.current === context.id) return;
+            const date = new Date().toISOString();
+            const label = window.ChopStretch.activities[context.activity] || context.activity;
+            const firstTimeChoice = settings.stretchAfterCardio == null;
+            const showStretch = settings.stretchAfterCardio === true;
+            const recovery = (showStretch || firstTimeChoice) ? { id: context.id, date, dayIdx: null, routine: window.ChopStretch.build({ ...context, label }, settings.allowedPostures) } : null;
+            const cfgDur = (openCardioCfg && openCardioCfg.durationMin) || (settings.openCardio && settings.openCardio.durationMin) || minutes;
+            const entry = {
+              ...context,
+              name: 'Fri kondition: ' + label,
+              program: 'open',
+              date,
+              minutes,
+              kind: 'base',
+              code: 'OPEN-' + cfgDur + 'M',
+              ...(hrInfo ? { avgHr: hrInfo.avgHr, maxHr: hrInfo.maxHr, hrLogId: hrInfo.hrLogId } : {})
+            };
+            const next = { ...settings, workoutHistory: [entry, ...(settings.workoutHistory || [])].slice(0, POTS.MAX_WORKOUT_HISTORY), pendingStretches: showStretch && recovery ? window.ChopStretch.enqueue(settings.pendingStretches, recovery) : (settings.pendingStretches || []) };
+            if (!save(next, null)) return false;
+            savedCardioRef.current = context.id;
+            setSettings(next);
             if (firstTimeChoice && recovery) { setActiveRecovery(recovery); setView('stretch_choice'); }
             else if (showStretch && recovery) { setActiveRecovery(recovery); setView('recovery'); }
             else { setView('home'); }
@@ -3547,6 +3590,38 @@
                           </button>
                         </div>
 
+                        {(() => {
+                          const lastOpen = (history || []).find(h => h && (h.program === 'open' || (h.name && h.name.indexOf('Fri kondition:') === 0)));
+                          const lastOpenDate = lastOpen && lastOpen.date ? new Date(lastOpen.date).toLocaleDateString(I18N ? I18N.locale() : 'sv-SE') : null;
+                          return (
+                            <button
+                              type="button"
+                              onClick={openOpenCardioSetup}
+                              className="nordic-card w-full mb-2.5 rounded-[20px] px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-white/[0.06] active:scale-[0.99] transition-all"
+                            >
+                              <div className="flex items-center gap-3 min-w-0 flex-1">
+                                <span className="w-2.5 h-2.5 rounded-full pt-dot-fjord shrink-0" />
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-[13px] font-semibold pt-ink truncate">
+                                    {tr('Fri kondition', 'Open Cardio')}
+                                  </div>
+                                  <div className="text-[11px] pt-ink-2 mt-0.5 truncate">
+                                    {lastOpenDate
+                                      ? `${tr('Senast', 'Last')}: ${lastOpenDate}`
+                                      : tr('Valfri tid, aktivitet & puls/RPE · fristående', 'Any duration, activity & HR/RPE · standalone')}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="pt-tint-fjord text-[9.5px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full">
+                                  {tr('FRI', 'OPEN')}
+                                </span>
+                                <span className="pt-ink-3 text-sm leading-none" aria-hidden="true">›</span>
+                              </div>
+                            </button>
+                          );
+                        })()}
+
                         {totalCards === 0 ? (
                           <div className="nordic-card rounded-[20px] px-4 py-3.5 flex items-center justify-between gap-3">
                             <button
@@ -3720,6 +3795,13 @@
                 {view === 'adapt_cardio' && (() => {
                     const adaptSession = window.AdaptEngine.buildCardioSession(adapt.state, adaptCardioOpts || undefined);
                     return <ChopCardioView key={'adapt-' + adaptSession.stageInfo.id + (adaptSession.gentle ? '-g' : '')} chop={chop} adaptSession={adaptSession} adaptActions={adaptSession.gentle ? null : adapt.actions} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'adapt_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setAdaptCardioOpts(null); setView('home'); }} onComplete={completeAdaptCardio} />;
+                })()}
+                {view === 'open_cardio_setup' && (
+                    <OpenCardioSetupView initialConfig={openCardioCfg || settings.openCardio || null} onStart={startOpenCardio} onClose={() => setView('home')} />
+                )}
+                {view === 'open_cardio' && (() => {
+                    const openSession = window.CHOP.buildOpenCardioSession(openCardioCfg || settings.openCardio || {});
+                    return <ChopCardioView key={'open-' + openSession.day.cardio.code + '-' + openSession.day.cardio.totalSec} chop={chop} openSession={openSession} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'open_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeOpenCardio} />;
                 })()}
                 {view === 'stretch_choice' && <PostCardioStretchPrompt onChoose={choosePostCardioStretch} onStartBreathing={() => openBreathing('post_workout')} />}
                 {view === 'recovery' && activeRecovery && <RoutinePlayer key={activeRecovery.id} sessionId={activeRecovery.id} routine={activeRecovery.routine} audio={chopAudio} exercises={exercises} stretching={activeRecovery.kind !== 'groin'} stretchTiming={settings.stretchTiming} onStretchTiming={value => persistSetting('stretchTiming', value)} notificationsEnabled={settings.notifications?.workout !== false} onDone={finishRecovery} onClose={() => { setActiveRecovery(null); setView('home'); }} />}

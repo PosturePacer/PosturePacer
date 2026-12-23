@@ -197,4 +197,31 @@ test('Datumhjälp över månadsskifte', () => {
   assert.strictEqual(E.diffDays('2026-12-30', '2027-01-02'), 3);
 });
 
+test('buildOpenCardioSession skapar fristående pass med standardvärden, noll-uppvärmning, pulszon och klampning', () => {
+  const def = CHOP.buildOpenCardioSession();
+  assert.strictEqual(def.isOpen, true);
+  assert.strictEqual(def.betaBlocker, true);
+  assert.strictEqual(def.day.program, 'open');
+  assert.strictEqual(def.day.index, 'open-cardio');
+  assert.deepStrictEqual(def.day.cardio.segments.map(s => s.zone), ['warmup', 'base', 'cooldown']);
+  assert.strictEqual(def.day.cardio.totalMin, 26);
+  assert.strictEqual(def.day.cardio.totalSec, 26 * 60);
+
+  const noWuCd = CHOP.buildOpenCardioSession({ durationMin: 15, warmupMin: 0, cooldownMin: 0, useRpe: true, rpe: 4 });
+  assert.deepStrictEqual(noWuCd.day.cardio.segments.map(s => s.zone), ['base']);
+  assert.strictEqual(noWuCd.day.cardio.totalMin, 15);
+  assert.deepStrictEqual(noWuCd.day.cardio.segments[0].rpe, [4, 4]);
+
+  const hrMode = CHOP.buildOpenCardioSession({ useRpe: false, hrLow: 140, hrHigh: 120, activity: 'rowing' });
+  assert.strictEqual(hrMode.betaBlocker, false);
+  assert.strictEqual(hrMode.zones.bpLow, 140);
+  assert.ok(hrMode.zones.bpHigh >= hrMode.zones.bpLow + 5);
+  assert.strictEqual(hrMode.defaultActivity, 'rowing');
+
+  const low = CHOP.buildOpenCardioSession({ durationMin: 1 });
+  const high = CHOP.buildOpenCardioSession({ durationMin: 200 });
+  assert.strictEqual(low.workMinutes, 5);
+  assert.strictEqual(high.workMinutes, 90);
+});
+
 console.log(`\n${passed} test(er) gick igenom${process.exitCode ? ', men några misslyckades' : ''}.`);

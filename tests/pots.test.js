@@ -504,5 +504,16 @@ test('träningshistorik: ofullständig pulstäckning (<60%) exkluderas från per
   assert.strictEqual(weeks[0].avgInZonePct, 86);
 });
 
+test('träningshistorik: Fri kondition / Open Cardio klassas som kondition', () => {
+  const workouts = [
+    { id: 'o1', name: 'Fri kondition: Cykling', program: 'open', date: '2026-12-23T10:00:00.000Z', activity: 'cycling', kind: 'base', minutes: 20 }
+  ];
+  const sessions = POTS.buildTrainingHistory(workouts, [], POTS.EXERCISE_BANK, {}, null);
+  assert.strictEqual(sessions.length, 1);
+  assert.strictEqual(sessions[0].category, 'cardio');
+  assert.strictEqual(sessions[0].passType, 'open_cycling');
+  assert.strictEqual(sessions[0].passTypeLabel, 'Fri Cykling');
+});
+
 console.log(`\n${passed} godkända, ${failed} misslyckade`);
 process.exit(failed ? 1 : 0);

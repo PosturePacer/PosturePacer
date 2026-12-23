@@ -53,6 +53,14 @@
   "web": [
     {
       "date": "2026-12-23",
+      "title": "Open Cardio standalone timer",
+      "notes": [
+        "Added a standalone Open Cardio / Fri kondition card under Other & custom workouts with configurable activity, duration (5–90 min), optional warm-up/cool-down, and RPE or HR zone targets.",
+        "Open Cardio sessions log to workout and HR history without affecting CHOP or ADaPT schedule progress."
+      ]
+    },
+    {
+      "date": "2026-12-23",
       "title": "Posture-paced framing & neutral log prompts",
       "notes": [
         "Framed PosturePacer around low-gravity, posture-paced conditioning with CHOP and Utah ADaPT clearly presented as optional templates.",
