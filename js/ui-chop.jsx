@@ -396,8 +396,8 @@
           <div className="mb-3 rounded-[14px] bg-[#7EB7CE]/15 border border-[#7EB7CE]/25 px-3 py-2 flex items-center justify-between gap-2">
             <p className="text-[11px] text-[#DCEFF6] leading-snug">
               {tr(
-                'Sittande styrkeövningar är avstängda — känner du dig redo att prova dem igen?',
-                'Seated strength exercises are turned off — feeling ready to try them again?'
+                'Sittande styrkeövningar är avstängda — vill du slå på dem igen?',
+                'Seated strength exercises are currently off — want to turn them back on?'
               )}
             </p>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -2298,8 +2298,8 @@
                 <h1 className="text-xl sm:text-2xl font-bold text-white mb-1">{tr('Välj program & puls', 'Choose program & heart rate')}</h1>
                 <p className="text-xs sm:text-[13px] text-white/65 leading-relaxed">
                   {tr(
-                    'Båda programmen sparar sitt eget läge — du kan byta fritt när som helst under Inställningar → Program utan att förlora framsteg.',
-                    'Both programs save their own progress — you can switch freely anytime under Settings → Program without losing anything.'
+                    'Båda är valfria konditionsmallar som sparar sitt eget läge — byt fritt när som helst under Inställningar → Program. Allmän styrka, långsam andning och egna pass fungerar alltid oberoende.',
+                    'Both are optional cardio templates that save their own progress — switch freely anytime under Settings → Program. General strength, slow breathing, and custom workouts are always available independently.'
                   )}
                 </p>
               </div>
@@ -2333,13 +2333,13 @@
                     <p className="text-white/70">
                       <strong className="text-white/90">{tr('8-månadersschema', '8-Month Schedule')}</strong>{' '}
                       {tr(
-                        '(inspirerat av CHOP/Dallas) följer ett färdigt 8-månadersschema med tydligare och något snabbare upptrappning.',
-                        '(CHOP/Dallas-inspired) follows a structured 8-month calendar with a clearer, brisker ramp-up.'
+                        '(valfri mall inspirerad av CHOP/Dallas) följer ett färdigt 8-månadersschema med tydligare och något snabbare upptrappning.',
+                        '(optional CHOP/Dallas-inspired template) follows a structured 8-month calendar with a clearer, brisker ramp-up.'
                       )}{' '}
                       <strong className="text-white/90">{tr('Stegplan', 'Posture-Step Plan')}</strong>{' '}
                       {tr(
-                        '(inspirerat av Utah ADaPT) saknar fast kalender och låter dig justera kroppsställning, tid och intensitet helt i egen takt.',
-                        '(Utah ADaPT-inspired) has no fixed calendar and lets you adjust posture, duration, and intensity at your own pace.'
+                        '(valfri mall inspirerad av Utah ADaPT) saknar fast kalender och låter dig justera kroppsställning, tid och intensitet helt i egen takt.',
+                        '(optional Utah ADaPT-inspired template) has no fixed calendar and lets you adjust posture, duration, and intensity at your own pace.'
                       )}
                     </p>
                     <p className="text-amber-200/90">
@@ -2605,8 +2605,8 @@
                     </div>
                     <div className="text-[11px] text-white/55 leading-snug mt-0.5">
                       {tr(
-                        'Byter ut sittande övningar mot liggande vadträning. Appen påminner dig i månad 3–4 när det kan vara dags att prova sittande.',
-                        'Replaces seated moves with supine calf work. The app will remind you in Month 3–4 when you may feel ready to add seated exercises.'
+                        'Ersätter sittande övningar med liggande vadträning. Appen visar en valfri påminnelse i månad 3–4 ifall du vill slå på sittande övningar igen.',
+                        'Replaces seated moves with supine calf work. The app shows an optional reminder in Month 3–4 in case you want to turn seated exercises back on.'
                       )}
                     </div>
                   </div>

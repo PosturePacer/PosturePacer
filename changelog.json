@@ -52,6 +52,14 @@
   ],
   "web": [
     {
+      "date": "2026-12-23",
+      "title": "Posture-paced framing & neutral log prompts",
+      "notes": [
+        "Framed PosturePacer around low-gravity, posture-paced conditioning with CHOP and Utah ADaPT clearly presented as optional templates.",
+        "Updated progression and check-in prompts to neutral, log-based shortcuts without clinical clearance phrasing."
+      ]
+    },
+    {
       "date": "2026-12-17",
       "title": "Strength side-switch rest & HR alert mute",
       "notes": [

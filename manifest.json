@@ -1,7 +1,7 @@
 {
   "name": "PosturePacer",
   "short_name": "PosturePacer",
-  "description": "Gradual posture-based cardio, home strength, and paced breathing timer.",
+  "description": "Low-gravity, posture-paced cardio, home strength, custom workouts, and slow-breathing timer.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

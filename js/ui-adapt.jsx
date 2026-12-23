@@ -340,11 +340,11 @@
                 </p>
               </div>
               <div className="rounded-[10px] bg-slate-950/40 border border-white/[0.06] px-2.5 py-2">
-                <div className="text-[10.5px] font-bold text-amber-200">{tr('Koll inför stående / gång', 'Check before standing / walking')}</div>
+                <div className="text-[10.5px] font-bold text-amber-200">{tr('Jämföra sittande & stående vilopuls', 'Comparing seated & standing resting HR')}</div>
                 <p className="text-[10px] text-white/55 leading-snug mt-0.5">
                   {tr(
-                    'Om din stående vilopuls redan ligger på eller över den övre målzon du klarade i sittande, är det ett tecken på att bygga lite längre i sittande först. Avbryt stående mätning och sitt ner vid yrsel.',
-                    'If your standing resting HR is already at or above the upper target zone you tolerated seated, stay in seated a bit longer first. Stop standing measurement and sit down if dizzy.'
+                    'Om den uppmätta stående vilopulsen redan ligger på eller över din övre pulszon i sittande brukar många välja att ligga kvar i sittande ett tag till eller styra efter RPE. Avbryt stående mätning och sitt ner vid yrsel.',
+                    'If your measured standing resting HR is already at or above your seated upper target zone, many people choose to stay in seated longer or pace by RPE instead. Stop standing measurement and sit down if dizzy.'
                   )}
                 </p>
               </div>
@@ -550,21 +550,21 @@
           </div>
         )}
 
-        {/* Säkerhetskoll vid byte till mer upprätt ställning (t.ex. Steg 4 stående) */}
+        {/* Jämförelse vid byte till mer upprätt ställning (t.ex. Steg 4 stående) */}
         {safety && safety.severity === 'high' && (
           <div className="rounded-[12px] bg-amber-500/15 border border-amber-400/30 px-3 py-2 text-[10.5px] text-amber-100 leading-snug">
-            <strong>{tr('Tips före övergång:', 'Transition note:')}</strong>{' '}
+            <strong>{tr('Loggad jämförelse:', 'Logged comparison:')}</strong>{' '}
             {tr(
-              `Din vilopuls här (${safety.candidateRhr} bpm) ligger redan på/över maxmålet i föregående steg (${safety.prevHigh} bpm). Enligt ADaPT-principen kan det vara klokt att bygga lite längre i ${stageShort(A.getStage(safety.prevStage)).toLowerCase()} först — eller börja med korta pass efter RPE.`,
-              `Your resting HR here (${safety.candidateRhr} bpm) is already at/above your previous stage’s upper target (${safety.prevHigh} bpm). Per ADaPT, it may help to spend a bit more time in ${stageShort(A.getStage(safety.prevStage)).toLowerCase()} first — or start with brief sessions paced by RPE.`
+              `Uppmätt vilopuls här (${safety.candidateRhr} bpm) ligger på eller över övre målzonen i föregående steg (${safety.prevHigh} bpm). Du kan välja att stanna kvar i ${stageShort(A.getStage(safety.prevStage)).toLowerCase()}, köra korta pass efter RPE eller stämma av med läkare/fysioterapeut.`,
+              `Measured resting HR here (${safety.candidateRhr} bpm) is at or above your previous stage’s upper target (${safety.prevHigh} bpm). Options include staying in ${stageShort(A.getStage(safety.prevStage)).toLowerCase()}, using brief RPE-paced sessions, or checking in with a clinician.`
             )}
           </div>
         )}
         {safety && safety.severity === 'borderline' && (
           <div className="rounded-[12px] bg-sky-500/10 border border-sky-400/25 px-3 py-2 text-[10.5px] text-sky-100 leading-snug">
             {tr(
-              `Vilopulsen (${safety.candidateRhr} bpm) ligger nära föregående stegs övre mål (${safety.prevHigh} bpm). Börja gärna extra kort och mjukt.`,
-              `Resting HR (${safety.candidateRhr} bpm) is close to your previous stage’s ceiling (${safety.prevHigh} bpm). Consider starting extra short and easy.`
+              `Uppmätt vilopuls (${safety.candidateRhr} bpm) ligger nära föregående stegs övre mål (${safety.prevHigh} bpm). Du kan alltid börja med kortare tid eller RPE.`,
+              `Measured resting HR (${safety.candidateRhr} bpm) is close to your previous stage’s upper target (${safety.prevHigh} bpm). You can always start with shorter duration or RPE.`
             )}
           </div>
         )}
@@ -1292,13 +1292,13 @@
           );
         })()}
 
-        {/* Symtomstyrd rekommendation (bara när något är aktuellt) */}
+        {/* Loggbaserade genvägar (bara när något är aktuellt) */}
         {readiness.status === 'backoff' && (
           <div className="rounded-[14px] bg-[#E2AE72]/15 border border-[#E2AE72]/25 p-3 space-y-2">
             <p className="text-[11px] text-[#F4F1EA] leading-relaxed">
               {tr(
-                'Du loggade ökade symtom nyligen. Det är data, inte ett misslyckande — stanna kvar, korta passet eller backa ett steg tills kroppen känns lugn igen.',
-                'You logged increased symptoms recently. That is data, not failure — hold here, shorten the session, or step back until symptoms settle.'
+                'Du har loggat ökade symtom nyligen. Här finns genvägar om du vill stanna kvar, korta tiden eller backa ett steg i din plan:',
+                'You logged increased symptoms recently. Here are shortcuts if you want to hold here, shorten the session, or step down in your plan:'
               )}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -1345,8 +1345,8 @@
           <div className="rounded-[14px] bg-[#7EB7CE]/12 border border-[#7EB7CE]/25 p-3 space-y-2">
             <p className="text-[11px] text-[#DCEFF6] leading-snug">
               {tr(
-                `Välkommen tillbaka (${stats.daysSinceLast} dagar sedan senaste passet). Börja gärna mjukt med ett skonsamt pass eller stäm av vilopulsen först.`,
-                `Welcome back (${stats.daysSinceLast} days since your last session). Consider easing back in with a gentle session or re-checking your resting HR first.`
+                `Välkommen tillbaka (${stats.daysSinceLast} dagar sedan senaste loggade passet). Vill du börja med ett kortare pass eller uppdatera din vilopuls?`,
+                `Welcome back (${stats.daysSinceLast} days since your last logged session). Want to start with a shorter session or update your resting HR?`
               )}
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -1408,10 +1408,10 @@
         {!isAuto && readiness.status === 'advance_step' && (
           <div className="rounded-[14px] bg-[#88BC9E]/15 border border-[#88BC9E]/30 p-3 space-y-2">
             <p className="text-[11px] text-[#DCEFE3] leading-relaxed">
-              <strong>{tr('Milstolpe nådd:', 'Milestone logged:')}</strong>{' '}
+              <strong>{tr('Loggad milstolpe:', 'Logged milestone:')}</strong>{' '}
               {tr(
-                `Du har loggat ${stats.qualifyingDays} pass à ${info.goalMin}+ min de senaste 7 dagarna. Du väljer själv om du vill höja tempot.`,
-                `You logged ${stats.qualifyingDays} sessions of ${info.goalMin}+ min in the last 7 days. You can adjust your target whenever you choose.`
+                `Du har loggat ${stats.qualifyingDays} pass på ${info.goalMin}+ min de senaste 7 dagarna. Vill du justera målzonen i din plan?`,
+                `You’ve logged ${stats.qualifyingDays} sessions of ${info.goalMin}+ min in the last 7 days. Want to adjust the target in your plan?`
               )}
             </p>
             <button
@@ -1431,8 +1431,8 @@
             <p className="text-[11px] text-[#DCEFE3] leading-relaxed">
               <strong>{tr('Alla delsteg loggade:', 'All levels logged:')}</strong>{' '}
               {tr(
-                `Du har loggat alla nivåer i ${stageShort(info).toLowerCase()}. Du väljer själv om och när du vill prova ${stageName(readiness.nextStageInfo)}.`,
-                `You’ve logged all levels in ${stageShort(info).toLowerCase()}. You decide if and when to explore ${stageName(readiness.nextStageInfo)}.`
+                `Du har loggat alla delsteg i ${stageShort(info).toLowerCase()}. Du väljer själv om och när du vill byta till ${stageName(readiness.nextStageInfo)} i planen.`,
+                `You’ve logged all levels in ${stageShort(info).toLowerCase()}. You choose if and when to switch to ${stageName(readiness.nextStageInfo)} in your plan.`
               )}
             </p>
             <button
@@ -1479,7 +1479,7 @@
 
         {readiness.status === 'maintenance' && (
           <div className="rounded-[14px] bg-[#88BC9E]/15 px-3 py-2 text-[11px] text-[#DCEFE3] leading-snug">
-            🎉 {tr('Underhållsnivå nådd! Fortsätt med 3–6 pass/vecka i den takt du trivs med.', 'Maintenance reached! Keep up 3–6 sessions/week at your comfortable pace.')}
+            🎉 {tr('Alla delsteg i planen loggade! Fortsätt i den frekvens och takt som passar dig.', 'All plan levels logged! Keep going at whatever frequency and pace suits you.')}
           </div>
         )}
 
@@ -1687,8 +1687,8 @@
         <header className="flex items-center mb-4 shrink-0">
           <button type="button" onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
           <div>
-            <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest">{tr('Starta ADaPT (stegvis)', 'Start ADaPT (step-based)')}</h1>
-            <p className="text-[10px] text-white/40">{tr('Digital anpassning inspirerad av Utah ADaPT · ej exakt kopia', 'Digital adaptation inspired by Utah ADaPT · not an exact copy')}</p>
+            <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest">{tr('Starta Stegplan (kroppsställning)', 'Start Posture-Step Plan')}</h1>
+            <p className="text-[10px] text-white/40">{tr('Valfri stegmall inspirerad av Utah ADaPT · ej exakt kopia', 'Optional step template inspired by Utah ADaPT · not an exact copy')}</p>
           </div>
         </header>
 
@@ -1706,8 +1706,8 @@
 
         <p className="text-[12px] text-white/65 leading-relaxed mb-3">
           {tr(
-            'Första veckan är en lugn inkörningsvecka för att hitta rätt ställning, vilopuls och tid. Är du osäker — börja hellre ett steg lägre. De första 1–2 veckorna kan kännas lite tyngre innan kroppen vänjer sig — tydligare förbättring märks ofta först efter 2–6 veckor.',
-            'Your first week is a calm calibration week to settle on the right posture, resting HR, and duration. When unsure, start one stage lower. The first 1–2 weeks can feel a bit heavier while your body adapts — clearer gains often show up after 2–6 weeks.'
+            'Första veckan är en lugn inställningsvecka för att välja kroppsställning, vilopuls och tid. Är du osäker — börja hellre ett steg lägre och justera fritt i egen takt.',
+            'Your first week is a calm setup week to pick a comfortable posture, resting HR, and duration. When unsure, start one stage lower and adjust freely at your own pace.'
           )}
         </p>
 
@@ -1896,7 +1896,7 @@
         title: tr('1. Bygg tid', '1. Build time'),
         text: timeDone
           ? tr(`Klart — du ligger på ${state.durationMin} min (mål ${info.goalMin} min).`, `Done — you're at ${state.durationMin} min (goal ${info.goalMin} min).`)
-          : tr(`Nu ${state.durationMin} min → mål ${info.goalMin} min i sträck. Appen föreslår +2 till +5 min när 2 pass känts stabila.`, `Now ${state.durationMin} min → goal ${info.goalMin} min continuous. The app suggests +2 to +5 min once 2 sessions felt steady.`)
+          : tr(`Nu ${state.durationMin} min → mål ${info.goalMin} min i sträck. Efter 2 loggade pass utan ökade symtom visas en genväg för +2 till +5 min.`, `Now ${state.durationMin} min → goal ${info.goalMin} min continuous. After 2 logged sessions without increased symptoms, a shortcut appears for +2 to +5 min.`)
       },
       {
         done: stableDone,
@@ -1915,9 +1915,9 @@
 
     return (
       <section className="glass-card rounded-[22px] p-4 mb-4 shrink-0 space-y-2.5">
-        <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Så höjer du — ett steg i taget', 'How to progress — one step at a time')}</div>
+        <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Så fungerar stegen i planen', 'How the plan steps work')}</div>
         <p className="text-[11px] text-white/60 leading-snug">
-          {tr('Tid och intensitet höjs aldrig samtidigt: först tid, sedan intensitet. Appen föreslår — du trycker själv. Inget ändras automatiskt.', 'Time and intensity are never raised together: time first, then intensity. The app suggests — you decide. Nothing changes automatically.')}
+          {tr('Mallprincip: tid först, därefter intensitet (aldrig båda samtidigt). Appen visar bara loggbaserade genvägar — inget ändras automatiskt.', 'Template rule: duration first, then intensity (never both together). The app only shows log-based shortcuts — nothing changes automatically.')}
         </p>
         <div className="space-y-1.5">
           {rows.map((r, i) => (
@@ -2067,8 +2067,8 @@
               {info.id === 1 && (
                 <p className="text-[10.5px] text-white/55 leading-snug">
                   {tr(
-                    'Svårt att få upp pulsen liggande? Klarar du 20 min stabilt räcker det ofta för att prova Halvlutad (Steg 2).',
-                    'Hard to raise HR while lying flat? Once 20 continuous minutes feel steady, it is often enough to try Recumbent (Stage 2).'
+                    'Svårt att nå pulsmålet liggande? Du kan alltid växla till Halvlutad (Steg 2) eller styra efter RPE när 20 min känns bekvämt.',
+                    'Hard to reach the HR target while lying flat? You can always switch to Recumbent (Stage 2) or pace by RPE once 20 minutes feel comfortable.'
                   )}
                 </p>
               )}
@@ -2141,7 +2141,7 @@
               </div>
               {state.sessionMode === 'interval' && target.step < info.maxStep && (
                 <p className="text-[10px] text-amber-200/80 mt-1 leading-snug">
-                  {tr('ADaPT rekommenderar vanligtvis intervaller (1–2 ggr/v) först när du nått +35 bpm / nivå 4 stabilt.', 'ADaPT typically introduces intervals (1–2x/wk) after comfortably reaching +35 bpm / level 4.')}
+                  {tr('I ADaPT-mallen läggs intervaller (1–2 ggr/v) vanligtvis till först efter +35 bpm / nivå 4.', 'In the ADaPT template, intervals (1–2×/wk) are typically added only after +35 bpm / level 4.')}
                 </p>
               )}
             </div>
@@ -2464,12 +2464,12 @@
       <section className="glass-card p-5 sm:p-6 rounded-[22px] sm:rounded-[24px] space-y-3">
         <div>
           <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/55">
-            {tr('Aktivt träningsprogram', 'Active training program')}
+            {tr('Valfri konditionsmall', 'Optional cardio template')}
           </div>
           <p className="text-[11px] text-white/45 leading-snug mt-0.5">
             {tr(
-              'Båda programmen sparar sitt eget läge — byt fritt när som helst utan att förlora framsteg. Stäm alltid av programval med läkare eller fysioterapeut.',
-              'Both programs save their own progress — switch freely anytime without losing anything. Always confirm your program choice with a doctor or physiotherapist.'
+              'Båda mallarna sparar sitt eget läge — byt fritt när som helst. Allmän styrka, långsam andning och egna pass kan alltid användas oberoende. Stäm alltid av programval med läkare eller fysioterapeut.',
+              'Both templates save their own progress — switch freely anytime. General strength, slow breathing, and custom workouts can always be used independently. Always confirm your program choice with a doctor or physiotherapist.'
             )}
           </p>
         </div>
@@ -2530,7 +2530,7 @@
       <section className="glass-card p-5 sm:p-6 rounded-[22px] sm:rounded-[24px] flex flex-col gap-3">
         <div className="flex justify-between items-center gap-2">
           <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/55">
-            {tr('ADaPT · Puls & steg', 'ADaPT · HR & stages')}
+            {tr('Stegplan (ADaPT-mall) · Puls & steg', 'Posture-Step Plan (ADaPT template) · HR & stages')}
           </div>
           {onOpenProgram && (
             <button

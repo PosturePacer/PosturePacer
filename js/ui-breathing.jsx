@@ -4337,7 +4337,7 @@
                 {tr('Kör igen', 'Replay')}
               </button>
               <button type="button" onClick={onStartRfa} className={`${BTN_PRIMARY} flex-[2]`}>
-                {tr('Resonanstest (RFA) →', 'Resonance Test →')}
+                {tr('Resonanstest →', 'Resonance Test →')}
               </button>
             </>
           )}
@@ -5097,7 +5097,7 @@
                 <strong className="text-amber-100">{tr('Klockan jämnar ut pulsen för hårt:', 'Watch over-smoothing detected:')}</strong>{' '}
                 {tr(
                   'Pulssvängningen var under 2,5 slag/min i alla tempon. Många smartklockor filtrerar bort långsamma andningsvågor. Välj det tempo som kändes bäst nedan, eller upprepa testet med ett bröstband (t.ex. Polar H10).',
-                  'Heart-rate oscillation stayed below 2.5 bpm across all paces. Many smartwatches smooth out slow breathing waves. Choose whichever pace felt most comfortable below, or retest with an chest strap (e.g. Polar H10).'
+                  'Heart-rate oscillation stayed below 2.5 bpm across all paces. Many smartwatches smooth out slow breathing waves. Choose whichever pace felt most comfortable below, or retest with a chest strap (e.g. Polar H10).'
                 )}
               </Notice>
             )}

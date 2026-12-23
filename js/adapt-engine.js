@@ -1696,19 +1696,19 @@
 
     var info = getStage(stage);
     var reasonSv = stage === 0
-      ? 'Börja extra mjukt i Förfas (' + durationMin + ' min) så kroppen vänjer sig utan bakslag.'
+      ? 'Utifrån dina val föreslås en lugn start i Förfas (' + durationMin + ' min) som du kan justera fritt när som helst.'
       : sensitive
-        ? 'Eftersom du lätt blir trött eller sämre dagen efter fysisk aktivitet föreslår vi en mjukare start (' + durationMin + ' min i ' + info.shortSv.toLowerCase() + ') så du kan stegra i lugn takt.'
+        ? 'Utifrån dina val föreslås ett kortare startläge (' + durationMin + ' min i ' + info.shortSv.toLowerCase() + ') som du kan justera fritt.'
         : fit === 'new'
-          ? 'Bra ställning för dig — börja kort (' + durationMin + ' min) så du bygger upp tryggt utan skov.'
-          : 'Passar din nuvarande tålighet — börja på ' + durationMin + ' min i ' + info.shortSv.toLowerCase() + ' och bygg vidare mot ' + info.goalMin + ' min.';
+          ? 'Utifrån dina val föreslås en kort starttid (' + durationMin + ' min i ' + info.shortSv.toLowerCase() + ') så du kan känna in tempot i lugn takt.'
+          : 'Utifrån dina val föreslås start på ' + durationMin + ' min i ' + info.shortSv.toLowerCase() + ' (mål ' + info.goalMin + ' min) — justera fritt efter behov.';
     var reasonEn = stage === 0
-      ? 'Start extra gently in Preconditioning (' + durationMin + ' min) so your body adapts without setbacks.'
+      ? 'Based on your selections, a gentle starting preset is Preconditioning (' + durationMin + ' min), which you can adjust freely anytime.'
       : sensitive
-        ? 'Since physical activity easily leaves you fatigued or worse the next day, we suggest a softer start (' + durationMin + ' min in ' + info.shortEn.toLowerCase() + ') so you can build gradually.'
+        ? 'Based on your selections, a shorter starting preset (' + durationMin + ' min in ' + info.shortEn.toLowerCase() + ') is suggested, which you can adjust freely.'
         : fit === 'new'
-          ? 'Good posture for you — start short (' + durationMin + ' min) to build safely without flaring.'
-          : 'Matches your current tolerance — start at ' + durationMin + ' min in ' + info.shortEn.toLowerCase() + ' and build toward ' + info.goalMin + ' min.';
+          ? 'Based on your selections, a short starting duration (' + durationMin + ' min in ' + info.shortEn.toLowerCase() + ') lets you ease into the pace.'
+          : 'Based on your selections, a starting preset of ' + durationMin + ' min in ' + info.shortEn.toLowerCase() + ' (target ' + info.goalMin + ' min) is suggested — adjust freely anytime.';
 
     return {
       stage: stage,

@@ -1775,8 +1775,8 @@
         <p>
           <strong className="text-white/90">{tr('Digital anpassning — inte en exakt kopia.', 'Digital adaptation — not an exact copy.')}</strong>{' '}
           {tr(
-            'PosturePacer är ett oberoende tränings- och timerverktyg inspirerat av CHOP och Utah ADaPT, utan koppling till eller godkännande från Children\'s Hospital of Philadelphia, University of Utah eller Intermountain Health. Appen lägger bland annat till inbyggd vilopulstimer, symtomstyrd förslagslogik, Pacing-läge och styrkepass — visa gärna originalprotokollen nedan för din läkare eller fysioterapeut.',
-            'PosturePacer is an independent workout and timer tool inspired by CHOP and Utah ADaPT, with no affiliation with or endorsement from Children\'s Hospital of Philadelphia, University of Utah, or Intermountain Health. The app adds a built-in resting HR timer, symptom-guided suggestions, Pacing mode, and strength workouts — feel free to share the original protocols below with your doctor or physiotherapist.'
+            'PosturePacer är ett oberoende friskvårds- och timerverktyg för positionsanpassad träning med valfria mallar inspirerade av CHOP och Utah ADaPT, utan koppling till eller godkännande från Children\'s Hospital of Philadelphia, University of Utah eller Intermountain Health. Appen lägger bland annat till inbyggd vilopulstimer, valfria loggbaserade påminnelser, Pacing-läge och styrkepass — visa gärna originalprotokollen nedan för din läkare eller fysioterapeut.',
+            'PosturePacer is an independent low-gravity, posture-paced workout and timer tool offering optional templates inspired by CHOP and Utah ADaPT, with no affiliation with or endorsement from Children\'s Hospital of Philadelphia, University of Utah, or Intermountain Health. The app adds a built-in resting HR timer, optional log-based reminders, Pacing mode, and strength workouts — feel free to share the original protocols below with your doctor or physiotherapist.'
           )}
         </p>
         <div className="space-y-1.5">

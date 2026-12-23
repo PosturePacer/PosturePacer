@@ -1,6 +1,6 @@
 # PosturePacer
 
-A free, non-commercial, GPLv3 open-source **workout timer, posture-paced training log, and slow-breathing relaxation pacer** for web and Android.
+A free, non-commercial, GPLv3 open-source **low-gravity, posture-paced workout timer, training log, and slow-breathing relaxation pacer** for web and Android — built for easing into or pacing exercise across lying, reclined, seated, and upright postures.
 
 - **Web app:** https://posturepacer.vercel.app/
 - **Privacy policy & terms:** [privacy.html](privacy.html)
@@ -12,7 +12,7 @@ A free, non-commercial, GPLv3 open-source **workout timer, posture-paced trainin
 ## Important Notice
 
 - **Wellness & timer tool only — not a medical device.** PosturePacer is not CE-marked, FDA-cleared, or intended to diagnose, treat, cure, mitigate, or prevent any disease or medical condition. It provides no medical advice.
-- **Independent project:** PosturePacer offers optional training schedules inspired by the publicly published CHOP/Modified Dallas schedule and Utah ADaPT posture steps, but has **no affiliation with or endorsement from** Children's Hospital of Philadelphia (CHOP) or University of Utah / Intermountain Health.
+- **Independent project:** PosturePacer includes optional schedule templates inspired by the publicly published CHOP/Modified Dallas schedule and Utah ADaPT posture steps alongside general strength, slow breathing, and custom workouts, and has **no affiliation with or endorsement from** Children's Hospital of Philadelphia (CHOP) or University of Utah / Intermountain Health.
 - **Consult a clinician:** Always check with a physician or physiotherapist before starting any exercise program (especially if you have cardiovascular conditions, orthostatic symptoms, PEM/ME/CFS, or take medications affecting heart rate or blood pressure). Stop immediately and seek medical care if you experience chest pain, fainting/pre-syncope, severe dizziness, or abnormal shortness of breath.
 
 ## Privacy-First Architecture

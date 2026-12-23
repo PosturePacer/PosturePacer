@@ -1391,15 +1391,15 @@
     <script src="js/breathing-dsp.js?v=6"></script>
     <script src="js/breathing-protocols.js?v=12"></script>
     <script src="js/chop-engine.js?v=3"></script>
-    <script src="js/adapt-engine.js?v=20"></script>
+    <script src="js/adapt-engine.js?v=21"></script>
     <script src="js/custom-passes.js?v=13"></script>
-    <script type="text/babel" src="js/ui-shared.jsx?v=34"></script>
+    <script type="text/babel" src="js/ui-shared.jsx?v=35"></script>
     <script type="text/babel" src="js/ui-hr.jsx?v=13"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=40"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=35"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=54"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=36"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=55"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
-    <script type="text/babel" src="js/ui-breathing.jsx?v=59"></script>
+    <script type="text/babel" src="js/ui-breathing.jsx?v=60"></script>
 
     <script>
       // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
@@ -2144,8 +2144,8 @@
                 <section>
                   <h2 className="text-base sm:text-lg font-bold text-white mb-2 sm:mb-3">{tr("Bakgrund", "Background")}</h2>
                   <p>{tr(
-                    "PosturePacer är ett oberoende friskvårds- och timerverktyg som erbjuder två fritt utbytbara träningsupplägg — dels ett 8-månaders kalenderschema (inspirerat av det offentliga CHOP/Modified Dallas-protokollet), dels en mjuk stegplan efter kroppsställning (inspirerad av Utah ADaPT) — samt styrkepass, andningstimer och egna pass.",
-                    "PosturePacer is an independent wellness and timer tool offering two freely switchable workout plans — an 8-month calendar schedule (inspired by the publicly available CHOP/Modified Dallas protocol), and a gentle posture-step plan (inspired by Utah ADaPT) — alongside strength workouts, a paced breathing timer, and custom workouts."
+                    "PosturePacer är ett oberoende friskvårds- och timerverktyg för skonsam, positionsanpassad träning (liggande, halvlutad, sittande och stående) — exempelvis vid lugn återgång till träning eller gradvis uppbyggnad. Appen innehåller allmänna styrkepass, långsam andning och egna pass samt två valfria, fritt utbytbara konditionsmallar inspirerade av det offentliga CHOP/Modified Dallas-schemat och Utah ADaPT.",
+                    "PosturePacer is an independent wellness and timer tool for low-gravity, posture-paced conditioning (supine, recumbent, seated, and upright) — helpful when easing back into exercise or pacing effort gradually. Alongside general strength workouts, slow breathing, and custom workouts, it offers two optional, freely switchable cardio templates inspired by the publicly available CHOP/Modified Dallas schedule and Utah ADaPT."
                   )}</p>
                 </section>
 
@@ -2160,8 +2160,8 @@
                 <section>
                   <h2 className="text-base sm:text-lg font-bold text-white mb-2 sm:mb-3">{tr("Program och träning", "Program & workouts")}</h2>
                   <ul className="list-disc pl-5 sm:pl-6 space-y-2 text-white/70 text-[13px] sm:text-[14px]">
-                    <li><strong>{tr("8-månadersschema (CHOP-inspirerat):", "8-Month Schedule (CHOP-inspired):")}</strong> {tr("Ett dag-för-dag-schema för åtta månader med kondition, styrka och vilodagar, inspirerat av det offentligt publicerade CHOP/Modified Dallas-schemat.", "A day-by-day 8-month schedule of cardio, strength, and rest days inspired by the publicly available CHOP/Modified Dallas schedule.")}</li>
-                    <li><strong>{tr("Stegplan (ADaPT-inspirerad):", "Posture-Step Plan (ADaPT-inspired):")}</strong> {tr("Fem kroppsställningar (förfas, liggande, halvlutad, sittande, stående) inspirerat av Utah ADaPT, med egen vilopulsmätning (+15–20 bpm) per ställning eller RPE samt valfri dagsformloggning. Båda uppläggen sparar sitt läge separat så du kan byta fritt.", "Five body positions (preconditioning, supine, recumbent, seated, standing) inspired by Utah ADaPT, with per-posture resting HR (+15–20 bpm) or RPE targets and optional session notes. Both plans save progress separately so you can switch freely.")}</li>
+                    <li><strong>{tr("8-månadersschema (CHOP-inspirerat):", "8-Month Schedule (CHOP-inspired):")}</strong> {tr("Valfri mall: ett dag-för-dag-schema för åtta månader med kondition, styrka och vilodagar, inspirerat av det offentligt publicerade CHOP/Modified Dallas-schemat.", "Optional template: a day-by-day 8-month schedule of cardio, strength, and rest days inspired by the publicly available CHOP/Modified Dallas schedule.")}</li>
+                    <li><strong>{tr("Stegplan (ADaPT-inspirerad):", "Posture-Step Plan (ADaPT-inspired):")}</strong> {tr("Valfri mall: fem kroppsställningar (förfas, liggande, halvlutad, sittande, stående) inspirerat av Utah ADaPT, med egen vilopulsmätning (+15–20 bpm) per ställning eller RPE samt valfri dagsformloggning. Båda mallarna sparar sitt läge separat så du kan byta fritt.", "Optional template: five body positions (preconditioning, supine, recumbent, seated, standing) inspired by Utah ADaPT, with per-posture resting HR (+15–20 bpm) or RPE targets and optional session notes. Both templates save progress separately so you can switch freely.")}</li>
                     <li><strong>{tr("Kondition:", "Cardio:")}</strong> {tr("Timer för cykling, rodd, crosstrainer eller gång med tydliga segment och riktmärken för puls eller upplevd ansträngning (RPE).", "Guided timer for cycling, rowing, elliptical, or walking with structured segments and heart rate or RPE targets.")}</li>
                     <li><strong>{tr("Styrka och egna pass:", "Strength & custom workouts:")}</strong> {tr("Guidade övningar med tidtagning och vilor. Styrka A/B (kroppsvikt eller band & hantlar) ingår, och du kan skapa egna träningspass manuellt eller via valfri foto/AI-import.", "Guided exercises with pacing and rest timers. Strength A/B (bodyweight or bands & dumbbells) are included, and you can build custom workouts manually or via optional photo/AI import.")}</li>
                     <li><strong>{tr("Förberedelse och återhämtning:", "Warm-up & recovery:")}</strong> {tr("Valfri uppvärmning/förberedelse före konditionspass och valfri stretch efter avslutade pass. En uppskjuten stretchpåminnelse visas bara för det senaste passet och försvinner vid midnatt.", "Optional warm-up/prep before cardio and optional stretching after completed workouts. A deferred stretch reminder is shown only for the latest session and expires at midnight.")}</li>
@@ -2317,8 +2317,8 @@
                 
                 <div className="space-y-3 text-[12px] sm:text-[13px] text-white/75 leading-relaxed mb-5 flex-1 text-left">
                   <p><strong className="text-white">{tr("1. Ej medicinsk produkt & oberoende verktyg", "1. Not a medical device & independent tool")}</strong><br/>{tr(
-                    "PosturePacer är ett friskvårds- och timerverktyg (ej CE-märkt) och ger inga medicinska råd. Appen erbjuder träningsupplägg inspirerade av det offentliga CHOP/Dallas-schemat och Utah ADaPT, men har ingen koppling till eller godkännande från Children's Hospital of Philadelphia (CHOP) eller University of Utah / Intermountain Health.",
-                    "PosturePacer is a wellness and timer tool (not CE-marked or FDA-cleared) and provides no medical advice. It offers workout plans inspired by the publicly available CHOP/Dallas schedule and Utah ADaPT, and is not affiliated with or endorsed by Children's Hospital of Philadelphia (CHOP) or University of Utah / Intermountain Health."
+                    "PosturePacer är ett friskvårds- och timerverktyg (ej CE-märkt) och ger inga medicinska råd. Appen erbjuder valfria mallar för positionsanpassad träning inspirerade av det offentliga CHOP/Dallas-schemat och Utah ADaPT, men har ingen koppling till eller godkännande från Children's Hospital of Philadelphia (CHOP) eller University of Utah / Intermountain Health.",
+                    "PosturePacer is a wellness and timer tool (not CE-marked or FDA-cleared) and provides no medical advice. It offers optional posture-paced conditioning templates inspired by the publicly available CHOP/Dallas schedule and Utah ADaPT, and is not affiliated with or endorsed by Children's Hospital of Philadelphia (CHOP) or University of Utah / Intermountain Health."
                   )}</p>
 
                   <p><strong className="text-white">{tr("2. Rådgör alltid med vården", "2. Always consult a healthcare professional")}</strong><br/>{tr(
