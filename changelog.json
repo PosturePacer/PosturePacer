@@ -56,7 +56,8 @@
       "title": "8-Week Base Builder program",
       "notes": [
         "Added a general-purpose 8-week Base Builder (Basbyggare) program ramping from 30 to 150 min/week of moderate cardio plus 2 strength sessions/week.",
-        "Integrated Base Builder into the program switcher, onboarding, home screen, settings, workout/HR history, and backup export/import."
+        "Integrated Base Builder into the program switcher, onboarding (with standard Zone 2 HR calculation by age), home screen, settings, workout/HR history, and backup export/import.",
+        "Added optional Weeks 5–8 intensity choices (Zone 2 steady, Zone 3 intervals, Zone 3 tempo, or Zone 2→3→2 pyramid) that unlock in the home card and schedule overview."
       ]
     },
     {

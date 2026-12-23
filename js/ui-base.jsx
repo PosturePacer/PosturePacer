@@ -36,6 +36,88 @@
     return { low, high, maxHr };
   }
 
+  const intensityModeLabel = (mode) => {
+    if (mode === 'z3_intervals') return tr('Zon 3-intervaller', 'Zone 3 intervals');
+    if (mode === 'z3_tempo') return tr('Zon 3-tempo', 'Zone 3 tempo');
+    if (mode === 'z3_pyramid') return tr('Zon 2→3→2', 'Zone 2→3→2');
+    return tr('Zon 2 lugnt', 'Zone 2 steady');
+  };
+
+  function BaseIntensityPicker({ state, onChange, compact = false }) {
+    const active = state.intensityMode || 'z2';
+    const z3 = B.zone3Bounds(state);
+    const z3Text = state.useRpe ? 'RPE 6–7/10' : `${z3.low}–${z3.high} bpm`;
+    const opts = [
+      {
+        id: 'z2',
+        short: tr('Zon 2', 'Zone 2'),
+        desc: tr(
+          'Alla pass stannar i stadigt samtalstempo (Zon 2).',
+          'All sessions stay at a steady conversational pace (Zone 2).'
+        )
+      },
+      {
+        id: 'z3_intervals',
+        short: tr('Z3 Intervall', 'Z3 Intervals'),
+        desc: tr(
+          `Onsdag blir intervaller (3–4 min i Zon 3 · ${z3Text} + 2 min Zon 2-vila).`,
+          `Wednesday becomes intervals (3–4 min in Zone 3 · ${z3Text} + 2 min Zone 2 recovery).`
+        )
+      },
+      {
+        id: 'z3_tempo',
+        short: tr('Z3 Tempo', 'Z3 Tempo'),
+        desc: tr(
+          `Onsdag blir ett jämnt tempopass i Zon 3 (${z3Text}); övriga dagar Zon 2.`,
+          `Wednesday becomes a steady Zone 3 tempo block (${z3Text}); other days stay Zone 2.`
+        )
+      },
+      {
+        id: 'z3_pyramid',
+        short: 'Z2→Z3→Z2',
+        desc: tr(
+          `Onsdag växlar mjukt upp till Zon 3 (${z3Text}) i mitten och ner till Zon 2 igen.`,
+          `Wednesday ramps smoothly into Zone 3 (${z3Text}) in the middle and back to Zone 2.`
+        )
+      }
+    ];
+    const current = opts.find(o => o.id === active) || opts[0];
+    return (
+      <div className={compact ? 'rounded-[14px] bg-white/[0.04] border border-white/10 p-3 space-y-2' : 'space-y-2'}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-[#E8C08E]">
+            {tr('Vecka 5–8 · Intensitetsval (onsdag)', 'Weeks 5–8 · Intensity option (Wed)')}
+          </span>
+          {!state.useRpe && active !== 'z2' && (
+            <span className="text-[10px] font-mono text-white/60 tabular-nums shrink-0">
+              Z3: {z3.low}–{z3.high} bpm
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-[12px] bg-white/[0.04] border border-white/10" role="radiogroup">
+          {opts.map(o => {
+            const on = active === o.id;
+            return (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChange(o.id)}
+                className={`py-1.5 px-1.5 rounded-[9px] text-[10.5px] font-bold transition-all truncate ${
+                  on ? 'pt-pill-sand shadow-sm' : 'text-white/60 hover:text-white/90'
+                }`}
+              >
+                {o.short}
+              </button>
+            );
+          })}
+        </div>
+        <p className="text-[11px] text-white/60 leading-snug">{current.desc}</p>
+      </div>
+    );
+  }
+
   function useBase() {
     const [state, setState] = useState(() => {
       const loaded = B.load();
@@ -159,9 +241,15 @@
 
     const cardioDone = day && B.isPartDone(state, day.index, 'cardio');
     const strengthDone = day && B.isPartDone(state, day.index, 'strength');
-    const targetText = state.useRpe
-      ? `RPE ${day ? day.rpe : wk.rpe}/10`
-      : `${state.hrLow}–${state.hrHigh} bpm`;
+    const isZ3Day = !!(day && B.isIntensityDay(day, state));
+    const z3 = B.zone3Bounds(state);
+    const targetText = isZ3Day
+      ? (state.useRpe
+          ? `${intensityModeLabel(state.intensityMode)} · RPE 6–7`
+          : `${intensityModeLabel(state.intensityMode)} · ${z3.low}–${z3.high} bpm`)
+      : (state.useRpe
+          ? `RPE ${day ? day.rpe : wk.rpe}/10`
+          : `${state.hrLow}–${state.hrHigh} bpm`);
 
     return shell(
       <div className="space-y-3">
@@ -189,6 +277,14 @@
             style={{ width: `${Math.max(2, progressPct)}%` }}
           />
         </div>
+
+        {day && day.week >= 5 && (
+          <BaseIntensityPicker
+            compact
+            state={state}
+            onChange={(m) => actions.setConfig({ intensityMode: m })}
+          />
+        )}
 
         {status === 'waiting' && (
           <div className="rounded-[16px] bg-white/[0.04] border border-white/[0.08] p-3 space-y-2">
@@ -240,7 +336,7 @@
               >
                 <div className="min-w-0">
                   <div className="text-[13px] font-bold leading-snug">
-                    {cardioDone ? '✓ ' : '▶ '}{tr('Kondition', 'Cardio')} · {day.cardioMin} min
+                    {cardioDone ? '✓ ' : '▶ '}{tr('Kondition', 'Cardio')} · {day.cardioMin} min{isZ3Day ? ' · ⚡' : ''}
                   </div>
                   <div className={`text-[10.5px] mt-0.5 ${cardioDone ? 'text-[#BFE2CD]' : 'opacity-80'}`}>
                     {targetText} · {state.warmupMin > 0 || state.cooldownMin > 0 ? tr(`+${state.warmupMin}/${state.cooldownMin}m uppv/nedv`, `+${state.warmupMin}/${state.cooldownMin}m wu/cd`) : tr('ingen uppv/nedv', 'no wu/cd')}
@@ -467,48 +563,61 @@
             const weekDays = B.DAYS.slice(startIdx, startIdx + 7);
             const isCurrentWeek = state.started && !state.completedAt && state.idx >= startIdx && state.idx < startIdx + 7;
             return (
-              <section key={wk.week} className={`glass-card rounded-[20px] p-3.5 space-y-2.5 ${isCurrentWeek ? 'border-[#E2AE72]/40' : ''}`}>
-                <div className="flex items-baseline justify-between gap-2">
-                  <div className="text-[12.5px] font-bold pt-ink">
-                    {tr(`Vecka ${wk.week}`, `Week ${wk.week}`)} · {weekTitle(wk)}
+              <React.Fragment key={wk.week}>
+                {wk.week === 5 && (
+                  <div className="glass-card rounded-[20px] p-3.5 border-[#E2AE72]/25">
+                    <BaseIntensityPicker
+                      state={state}
+                      onChange={(m) => actions.setConfig({ intensityMode: m })}
+                    />
                   </div>
-                  <div className="text-[10.5px] font-mono text-[#E8C08E] shrink-0">
-                    {wk.targetMin} min · RPE {wk.rpe}
+                )}
+                <section className={`glass-card rounded-[20px] p-3.5 space-y-2.5 ${isCurrentWeek ? 'border-[#E2AE72]/40' : ''}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="text-[12.5px] font-bold pt-ink">
+                      {tr(`Vecka ${wk.week}`, `Week ${wk.week}`)} · {weekTitle(wk)}
+                    </div>
+                    <div className="text-[10.5px] font-mono text-[#E8C08E] shrink-0">
+                      {wk.targetMin} min · RPE {wk.rpe}
+                    </div>
                   </div>
-                </div>
-                <div className="grid grid-cols-7 gap-1">
-                  {weekDays.map(d => {
-                    const isCur = state.started && !state.completedAt && d.index === state.idx;
-                    const done = !d.rest && B.isDayDone(state, d.index);
-                    const lbl = d.rest
-                      ? '–'
-                      : d.cardioMin && d.strength
-                        ? `${d.cardioMin}+S`
-                        : d.cardioMin
-                          ? `${d.cardioMin}`
-                          : 'S';
-                    return (
-                      <button
-                        key={d.index}
-                        type="button"
-                        onClick={() => handleJump(d)}
-                        className={`rounded-[10px] py-2 px-0.5 flex flex-col items-center justify-center gap-0.5 border text-center transition-all active:scale-95 ${
-                          isCur
-                            ? 'pt-tint-sand font-bold'
-                            : done
-                              ? 'bg-[#88BC9E]/15 border-[#88BC9E]/30 text-[#DCEFE3]'
-                              : d.rest
-                                ? 'bg-white/[0.02] border-white/[0.05] text-white/30'
-                                : 'bg-white/[0.04] border-white/10 text-white/75 hover:bg-white/[0.08]'
-                        }`}
-                      >
-                        <span className="text-[9px] uppercase tracking-wider opacity-75">{dayShortLabel(d.dow)}</span>
-                        <span className="text-[10px] font-mono leading-tight">{done ? '✓' : lbl}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
+                  <div className="grid grid-cols-7 gap-1">
+                    {weekDays.map(d => {
+                      const isCur = state.started && !state.completedAt && d.index === state.idx;
+                      const done = !d.rest && B.isDayDone(state, d.index);
+                      const z3Mark = B.isIntensityDay(d, state);
+                      const lbl = d.rest
+                        ? '–'
+                        : d.cardioMin && d.strength
+                          ? `${d.cardioMin}+S`
+                          : d.cardioMin
+                            ? `${d.cardioMin}${z3Mark ? '⚡' : ''}`
+                            : 'S';
+                      return (
+                        <button
+                          key={d.index}
+                          type="button"
+                          onClick={() => handleJump(d)}
+                          className={`rounded-[10px] py-2 px-0.5 flex flex-col items-center justify-center gap-0.5 border text-center transition-all active:scale-95 ${
+                            isCur
+                              ? 'pt-tint-sand font-bold'
+                              : done
+                                ? 'bg-[#88BC9E]/15 border-[#88BC9E]/30 text-[#DCEFE3]'
+                                : d.rest
+                                  ? 'bg-white/[0.02] border-white/[0.05] text-white/30'
+                                  : z3Mark
+                                    ? 'bg-amber-400/12 border-amber-300/35 text-amber-200 hover:bg-amber-400/20'
+                                    : 'bg-white/[0.04] border-white/10 text-white/75 hover:bg-white/[0.08]'
+                          }`}
+                        >
+                          <span className="text-[9px] uppercase tracking-wider opacity-75">{dayShortLabel(d.dow)}</span>
+                          <span className="text-[10px] font-mono leading-tight">{done ? '✓' : lbl}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              </React.Fragment>
             );
           })}
 
@@ -595,6 +704,13 @@
             />
           </div>
         )}
+
+        <div className="border-t border-white/10 pt-2.5">
+          <BaseIntensityPicker
+            state={state}
+            onChange={(m) => actions.setConfig({ intensityMode: m })}
+          />
+        </div>
 
         <div className="border-t border-white/10 pt-2.5 space-y-2.5">
           <StepperRow label={tr('Uppvärmning', 'Warm-up')} hint={tr('0 = ingen', '0 = none')} value={state.warmupMin} unit="min" min={0} max={15} step={1} onChange={v => actions.setConfig({ warmupMin: v })} />

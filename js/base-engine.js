@@ -101,6 +101,9 @@
   }
 
   var VALID_ACTIVITIES = { cycling: 1, rowing: 1, cross: 1, walking: 1 };
+  var INTENSITY_MODES = ['z2', 'z3_intervals', 'z3_tempo', 'z3_pyramid'];
+  var VALID_INTENSITY = { z2: 1, z3_intervals: 1, z3_tempo: 1, z3_pyramid: 1 };
+  var INTENSITY_DOW = 2; // Onsdag i vecka 5–8 (alltid rent konditionspass)
 
   function defaultState() {
     return {
@@ -115,7 +118,8 @@
       hrLow: 110,
       hrHigh: 135,
       activity: 'cycling',
-      position: 'upright'
+      position: 'upright',
+      intensityMode: 'z2'
     };
   }
 
@@ -275,6 +279,7 @@
     else if (s.hrHigh < s.hrLow + 5) s.hrHigh = Math.min(205, s.hrLow + 5);
     if (patch.activity !== undefined && VALID_ACTIVITIES[patch.activity]) s.activity = patch.activity;
     if (patch.position !== undefined) s.position = patch.position === 'reclined' ? 'reclined' : 'upright';
+    if (patch.intensityMode !== undefined && VALID_INTENSITY[patch.intensityMode]) s.intensityMode = patch.intensityMode;
     return s;
   }
 
@@ -288,6 +293,7 @@
     fresh.hrHigh = prev.hrHigh != null ? prev.hrHigh : fresh.hrHigh;
     fresh.activity = VALID_ACTIVITIES[prev.activity] ? prev.activity : fresh.activity;
     fresh.position = prev.position === 'reclined' ? 'reclined' : 'upright';
+    fresh.intensityMode = VALID_INTENSITY[prev.intensityMode] ? prev.intensityMode : fresh.intensityMode;
     return fresh;
   }
 
@@ -307,6 +313,144 @@
     return WEEKS[wk - 1];
   }
 
+  function zone3Bounds(state) {
+    var s = Object.assign(defaultState(), state || {});
+    var hrLow = clampInt(s.hrLow, 70, 195, 110);
+    var hrHigh = clampInt(s.hrHigh, Math.max(hrLow + 5, 80), 205, 135);
+    var span = Math.max(10, hrHigh - hrLow);
+    var low = Math.min(200, hrHigh);
+    var high = Math.min(210, Math.max(low + 5, hrHigh + span));
+    return { low: low, high: high };
+  }
+
+  function isIntensityDay(day, state) {
+    if (!day || day.week < 5 || day.dow !== INTENSITY_DOW || !day.cardioMin) return false;
+    var mode = state && VALID_INTENSITY[state.intensityMode] ? state.intensityMode : 'z2';
+    return mode !== 'z2';
+  }
+
+  function buildWorkSegments(d, mode, useRpe, rpe, hrLow, hrHigh, z3) {
+    var mins = d.cardioMin;
+    var z2TextSv = useRpe
+      ? ('Håll ett jämnt, måttligt samtalstempo runt RPE ' + rpe + '/10.')
+      : ('Håll ett jämnt tempo inom ' + hrLow + '–' + hrHigh + ' bpm (RPE ' + rpe + '/10).');
+    var z2TextEn = useRpe
+      ? ('Hold a steady, moderate conversational pace around RPE ' + rpe + '/10.')
+      : ('Hold a steady pace within ' + hrLow + '–' + hrHigh + ' bpm (RPE ' + rpe + '/10).');
+
+    if (mode === 'z3_intervals') {
+      var workMin = d.week >= 8 ? 4 : 3;
+      var recMin = 2;
+      var reps = Math.max(2, Math.floor(mins / (workMin + recMin)));
+      var out = [];
+      for (var i = 0; i < reps; i++) {
+        out.push({
+          zone: 'mss',
+          minutes: workMin,
+          seconds: workMin * 60,
+          rpe: [6, 7],
+          instructionSv: useRpe
+            ? ('Intervall ' + (i + 1) + '/' + reps + ': piggt tempo runt RPE 6–7/10 (korta meningar).')
+            : ('Intervall ' + (i + 1) + '/' + reps + ': Zon 3 (' + z3.low + '–' + z3.high + ' bpm, RPE 6–7/10).'),
+          instructionEn: useRpe
+            ? ('Interval ' + (i + 1) + '/' + reps + ': brisk pace around RPE 6–7/10 (short phrases).')
+            : ('Interval ' + (i + 1) + '/' + reps + ': Zone 3 (' + z3.low + '–' + z3.high + ' bpm, RPE 6–7/10).')
+        });
+        out.push({
+          zone: 'base',
+          minutes: recMin,
+          seconds: recMin * 60,
+          rpe: [3, 4],
+          instructionSv: useRpe
+            ? 'Aktiv vila: lugna ner till bekvämt samtalstempo (RPE 3–4/10).'
+            : ('Aktiv vila: låt pulsen sjunka till Zon 2 (' + hrLow + '–' + hrHigh + ' bpm).'),
+          instructionEn: useRpe
+            ? 'Active recovery: ease back to a comfortable conversational pace (RPE 3–4/10).'
+            : ('Active recovery: let heart rate settle into Zone 2 (' + hrLow + '–' + hrHigh + ' bpm).')
+        });
+      }
+      var used = reps * (workMin + recMin);
+      if (mins > used) {
+        out.push({
+          zone: 'base',
+          minutes: mins - used,
+          seconds: (mins - used) * 60,
+          rpe: [rpe, rpe],
+          instructionSv: z2TextSv,
+          instructionEn: z2TextEn
+        });
+      }
+      return out;
+    }
+
+    if (mode === 'z3_tempo') {
+      return [{
+        zone: 'mss',
+        minutes: mins,
+        seconds: mins * 60,
+        rpe: [6, 6],
+        instructionSv: useRpe
+          ? 'Jämnt tempopass: "bekvämt ansträngande" runt RPE 6/10.'
+          : ('Jämnt Zon 3-tempopass inom ' + z3.low + '–' + z3.high + ' bpm (RPE 6/10).'),
+        instructionEn: useRpe
+          ? 'Steady tempo block: comfortably hard around RPE 6/10.'
+          : ('Steady Zone 3 tempo within ' + z3.low + '–' + z3.high + ' bpm (RPE 6/10).')
+      }];
+    }
+
+    if (mode === 'z3_pyramid') {
+      var edge = Math.max(4, Math.round(mins * 0.24));
+      var mid = Math.max(6, mins - edge * 2);
+      return [
+        {
+          zone: 'base',
+          minutes: edge,
+          seconds: edge * 60,
+          rpe: [rpe, rpe],
+          instructionSv: useRpe
+            ? ('Bygg upp lugnt i samtalstempo (RPE ' + rpe + '/10) inför mittblocket.')
+            : ('Bygg upp i Zon 2 (' + hrLow + '–' + hrHigh + ' bpm) inför mittblocket.'),
+          instructionEn: useRpe
+            ? ('Build calmly at conversational pace (RPE ' + rpe + '/10) before the middle block.')
+            : ('Build in Zone 2 (' + hrLow + '–' + hrHigh + ' bpm) before the middle block.')
+        },
+        {
+          zone: 'mss',
+          minutes: mid,
+          seconds: mid * 60,
+          rpe: [6, 6],
+          instructionSv: useRpe
+            ? 'Mittblock i stadigt tempo (RPE 6/10 — korta meningar).'
+            : ('Mittblock i Zon 3 (' + z3.low + '–' + z3.high + ' bpm, RPE 6/10).'),
+          instructionEn: useRpe
+            ? 'Middle block at steady tempo (RPE 6/10 — short phrases).'
+            : ('Middle block in Zone 3 (' + z3.low + '–' + z3.high + ' bpm, RPE 6/10).')
+        },
+        {
+          zone: 'base',
+          minutes: edge,
+          seconds: edge * 60,
+          rpe: [rpe, rpe],
+          instructionSv: useRpe
+            ? ('Avsluta mjukt tillbaka i samtalstempo (RPE ' + rpe + '/10).')
+            : ('Avsluta mjukt tillbaka i Zon 2 (' + hrLow + '–' + hrHigh + ' bpm).'),
+          instructionEn: useRpe
+            ? ('Finish smoothly back at conversational pace (RPE ' + rpe + '/10).')
+            : ('Finish smoothly back in Zone 2 (' + hrLow + '–' + hrHigh + ' bpm).')
+        }
+      ];
+    }
+
+    return [{
+      zone: 'base',
+      minutes: mins,
+      seconds: mins * 60,
+      rpe: [rpe, rpe],
+      instructionSv: z2TextSv,
+      instructionEn: z2TextEn
+    }];
+  }
+
   function buildCardioSession(state) {
     var s = Object.assign(defaultState(), state || {});
     var d = currentDay(s);
@@ -318,6 +462,8 @@
     var rpe = clampInt(d.rpe, 1, 8, 3);
     var hrLow = clampInt(s.hrLow, 70, 195, 110);
     var hrHigh = clampInt(s.hrHigh, Math.max(hrLow + 5, 80), 205, 135);
+    var z3 = zone3Bounds(s);
+    var activeMode = isIntensityDay(d, s) ? s.intensityMode : 'z2';
     var activity = VALID_ACTIVITIES[s.activity] ? s.activity : 'cycling';
     var position = s.position === 'reclined' ? 'reclined' : 'upright';
 
@@ -332,18 +478,8 @@
         instructionEn: 'Start gently (RPE 1–2/10) to let your body ease into movement.'
       });
     }
-    segments.push({
-      zone: 'base',
-      minutes: d.cardioMin,
-      seconds: d.cardioMin * 60,
-      rpe: [rpe, rpe],
-      instructionSv: useRpe
-        ? ('Håll ett jämnt, måttligt samtalstempo runt RPE ' + rpe + '/10.')
-        : ('Håll ett jämnt tempo inom ' + hrLow + '–' + hrHigh + ' bpm (RPE ' + rpe + '/10).'),
-      instructionEn: useRpe
-        ? ('Hold a steady, moderate conversational pace around RPE ' + rpe + '/10.')
-        : ('Hold a steady pace within ' + hrLow + '–' + hrHigh + ' bpm (RPE ' + rpe + '/10).')
-    });
+    var workSegs = buildWorkSegments(d, activeMode, useRpe, rpe, hrLow, hrHigh, z3);
+    workSegs.forEach(function (seg) { segments.push(seg); });
     if (cooldownMin > 0) {
       segments.push({
         zone: 'cooldown',
@@ -360,15 +496,31 @@
     var zones = {
       bpLow: hrLow,
       bpHigh: hrHigh,
-      mssLow: hrHigh + 5,
-      mssHigh: hrHigh + 15,
-      rpLow: hrHigh + 16,
-      rpHigh: hrHigh + 25,
+      mssLow: z3.low,
+      mssHigh: z3.high,
+      rpLow: Math.min(212, z3.high + 1),
+      rpHigh: Math.min(220, z3.high + 12),
       recMax: hrLow
     };
 
+    var modeTagSv = activeMode === 'z3_intervals' ? 'Zon 3-intervaller'
+      : activeMode === 'z3_tempo' ? 'Zon 3-tempo'
+      : activeMode === 'z3_pyramid' ? 'Zon 2→3→2'
+      : null;
+    var modeTagEn = activeMode === 'z3_intervals' ? 'Zone 3 intervals'
+      : activeMode === 'z3_tempo' ? 'Zone 3 tempo'
+      : activeMode === 'z3_pyramid' ? 'Zone 2→3→2'
+      : null;
+    var targetSummarySv = activeMode === 'z2'
+      ? (useRpe ? ('RPE ' + rpe + '/10') : (hrLow + '–' + hrHigh + ' bpm'))
+      : (useRpe ? (modeTagSv + ' · RPE 6–7') : (modeTagSv + ' · ' + z3.low + '–' + z3.high + ' bpm'));
+    var targetSummaryEn = activeMode === 'z2'
+      ? (useRpe ? ('RPE ' + rpe + '/10') : (hrLow + '–' + hrHigh + ' bpm'))
+      : (useRpe ? (modeTagEn + ' · RPE 6–7') : (modeTagEn + ' · ' + z3.low + '–' + z3.high + ' bpm'));
+
     return {
       isOpen: true,
+      intensityMode: activeMode,
       day: {
         index: 'base-' + d.index,
         program: 'base',
@@ -376,12 +528,12 @@
         month: null,
         rest: false,
         strength: d.strength,
-        kind: 'base',
+        kind: activeMode === 'z2' ? 'base' : 'mss',
         parts: ['cardio'],
         cardio: {
           code: 'BASE-W' + d.week + 'D' + (d.dow + 1),
           mode: (activity === 'cycling' && position === 'reclined') ? '1' : (activity === 'cycling' ? '2' : '3'),
-          kind: 'base',
+          kind: activeMode === 'z2' ? 'base' : 'mss',
           segments: segments,
           totalSec: totalSec,
           totalMin: totalMin
@@ -394,9 +546,9 @@
       cooldownMin: cooldownMin,
       target: {
         useRpe: useRpe,
-        rpe: rpe,
-        low: hrLow,
-        high: hrHigh,
+        rpe: activeMode === 'z2' ? rpe : 6,
+        low: activeMode === 'z2' ? hrLow : z3.low,
+        high: activeMode === 'z2' ? hrHigh : z3.high,
         pacingMode: false,
         hasRestingHr: !useRpe,
         explicitRpe: useRpe
@@ -405,8 +557,8 @@
       defaultPosition: position,
       kickerSv: 'Basbyggare · Vecka ' + d.week + '/8',
       kickerEn: 'Base Builder · Week ' + d.week + '/8',
-      subtitleSv: (useRpe ? ('RPE ' + rpe + '/10') : (hrLow + '–' + hrHigh + ' bpm')) + ' · ' + d.dayName,
-      subtitleEn: (useRpe ? ('RPE ' + rpe + '/10') : (hrLow + '–' + hrHigh + ' bpm')) + ' · ' + d.dayName
+      subtitleSv: targetSummarySv + ' · ' + d.dayName,
+      subtitleEn: targetSummaryEn + ' · ' + d.dayName
     };
   }
 
@@ -414,6 +566,8 @@
     STORAGE_KEY: STORAGE_KEY,
     DAY_NAMES: DAY_NAMES,
     DAY_SHORT: DAY_SHORT,
+    INTENSITY_MODES: INTENSITY_MODES,
+    INTENSITY_DOW: INTENSITY_DOW,
     WEEKS: WEEKS,
     DAYS: DAYS,
     WEEK_START: WEEK_START,
@@ -438,6 +592,8 @@
     reset: reset,
     status: status,
     weekInfo: weekInfo,
+    zone3Bounds: zone3Bounds,
+    isIntensityDay: isIntensityDay,
     buildCardioSession: buildCardioSession
   };
 

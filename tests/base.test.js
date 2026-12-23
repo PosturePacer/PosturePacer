@@ -115,4 +115,43 @@ test('sista träningsdagen markerar completedAt', () => {
   assert.strictEqual(B.status(s, B.addDays(T, 2)), 'finished');
 });
 
+test('vecka 5–8 intensitetsval (z2, z3_intervals, z3_tempo, z3_pyramid) gäller bara onsdag v5–8', () => {
+  // Vecka 4 onsdag ska förbli ren Zon 2 även om z3_intervals är aktivt
+  let s = B.goTo(B.setConfig(B.defaultState(), {
+    useRpe: false, hrLow: 112, hrHigh: 132, warmupMin: 0, cooldownMin: 0, intensityMode: 'z3_intervals'
+  }), B.WEEK_START[4] + 2, T);
+  assert.strictEqual(B.isIntensityDay(B.currentDay(s), s), false);
+  assert.deepStrictEqual(B.buildCardioSession(s).day.cardio.segments.map(x => x.zone), ['base']);
+
+  // Vecka 5 måndag (inte onsdag) ska förbli ren Zon 2
+  s = B.goTo(s, B.WEEK_START[5], T);
+  assert.strictEqual(B.isIntensityDay(B.currentDay(s), s), false);
+
+  // Vecka 5 onsdag (25 min) i z3_intervals -> 5 × (3m mss + 2m base) = 25 min
+  s = B.goTo(s, B.WEEK_START[5] + 2, T);
+  assert.strictEqual(B.isIntensityDay(B.currentDay(s), s), true);
+  const intSess = B.buildCardioSession(s);
+  assert.strictEqual(intSess.intensityMode, 'z3_intervals');
+  assert.strictEqual(intSess.day.cardio.totalMin, 25);
+  assert.strictEqual(intSess.day.cardio.segments.length, 10);
+  assert.strictEqual(intSess.zones.mssLow, 132);
+  assert.strictEqual(intSess.zones.mssHigh, 152);
+
+  // Vecka 8 onsdag (30 min) i z3_intervals -> 5 × (4m mss + 2m base) = 30 min
+  let s8 = B.goTo(s, B.WEEK_START[8] + 2, T);
+  const int8 = B.buildCardioSession(s8);
+  assert.strictEqual(int8.day.cardio.totalMin, 30);
+  assert.strictEqual(int8.day.cardio.segments[0].minutes, 4);
+
+  // z3_tempo -> ett helt 30-minuters mss-block
+  const tempo = B.buildCardioSession(B.setConfig(s8, { intensityMode: 'z3_tempo' }));
+  assert.deepStrictEqual(tempo.day.cardio.segments.map(x => x.zone), ['mss']);
+  assert.strictEqual(tempo.day.cardio.totalMin, 30);
+
+  // z3_pyramid -> base -> mss -> base som summerar till 30 min
+  const pyr = B.buildCardioSession(B.setConfig(s8, { intensityMode: 'z3_pyramid' }));
+  assert.deepStrictEqual(pyr.day.cardio.segments.map(x => x.zone), ['base', 'mss', 'base']);
+  assert.strictEqual(pyr.day.cardio.totalMin, 30);
+});
+
 console.log(`\n${passed} test(er) gick igenom${process.exitCode ? ', men några misslyckades' : ''}.`);

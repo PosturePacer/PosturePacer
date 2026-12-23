@@ -2175,11 +2175,29 @@
       setStep(3);
     };
 
+    const baseAgeNum = Number(ageDraft);
+    const baseZone2 = Number.isFinite(baseAgeNum) && baseAgeNum >= 18 && baseAgeNum <= 90
+      ? (() => {
+          const maxHr = Math.round(220 - baseAgeNum);
+          const low = Math.max(70, Math.min(195, Math.round(maxHr * 0.6)));
+          const high = Math.max(low + 5, Math.min(205, Math.round(maxHr * 0.7)));
+          return { maxHr, low, high };
+        })()
+      : null;
+
     const saveBaseAndNext = () => {
       if (onSelectProgram) onSelectProgram('base');
       if (base && base.actions) {
-        base.actions.setConfig({ useRpe: mode === 'rpe' });
+        const patch = { useRpe: mode === 'rpe' };
+        if (mode !== 'rpe' && baseZone2) {
+          patch.hrLow = baseZone2.low;
+          patch.hrHigh = baseZone2.high;
+        }
+        base.actions.setConfig(patch);
         base.actions.start(1);
+      }
+      if (mode !== 'rpe' && baseZone2 && HR && HR.log && HR.log.getPrefs && HR.log.setPrefs && HR.log.getPrefs().maxHr == null) {
+        HR.log.setPrefs(undefined, { maxHr: baseZone2.maxHr });
       }
       setStep(3);
     };
@@ -2538,13 +2556,48 @@
                   </div>
                 </div>
               ) : selectedProgram === 'base' ? (
-                <div className="glass-card rounded-[20px] p-4 space-y-2 mb-4">
-                  <div className="text-xs font-bold text-white">
-                    {mode === 'rpe'
-                      ? tr('Basbyggare med RPE (3–5/10)', 'Base Builder with RPE (3–5/10)')
-                      : tr('Basbyggare med pulszon (Zone 2)', 'Base Builder with HR Zone (Zone 2)')}
-                  </div>
-                  <p className="text-xs text-white/65 leading-relaxed">
+                <div className="glass-card rounded-[20px] p-4 space-y-3 mb-4">
+                  {mode === 'zones' ? (
+                    <>
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[11px] text-white/75 font-medium">
+                          {tr('Ålder (för standard-pulszon 2)', 'Age (for standard HR Zone 2)')}
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={18}
+                          max={90}
+                          placeholder={tr('Ange ålder (valfritt)', 'Enter age (optional)')}
+                          value={ageDraft}
+                          onChange={e => setAgeDraft(e.target.value)}
+                          className="glass-input w-full rounded-[12px] px-3 py-2 text-sm font-semibold tabular-nums text-white placeholder:text-white/25 outline-none focus:border-amber-300/50"
+                        />
+                      </label>
+                      {baseZone2 ? (
+                        <div className="rounded-[12px] bg-amber-400/[0.12] border border-amber-300/30 px-3 py-2 flex items-center justify-between text-[11px]">
+                          <span className="text-amber-100/90 font-medium">
+                            {tr('Standard Zon 2 (60–70%)', 'Standard Zone 2 (60–70%)')}
+                          </span>
+                          <span className="font-mono font-bold text-amber-200 tabular-nums">
+                            {baseZone2.low}–{baseZone2.high} bpm
+                          </span>
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-white/55 leading-snug">
+                          {tr(
+                            'Beräknar standard Zon 2 (60–70% av maxpuls ≈ 220 − ålder). Lämnar du fältet tomt används 110–135 bpm som standard.',
+                            'Calculates standard Zone 2 (60–70% of max HR ≈ 220 − age). Leave blank to use the 110–135 bpm default.'
+                          )}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <div className="text-xs font-bold text-white">
+                      {tr('Basbyggare med RPE (3–5/10)', 'Base Builder with RPE (3–5/10)')}
+                    </div>
+                  )}
+                  <p className="text-[11px] text-white/60 leading-relaxed">
                     {tr(
                       'Startar på vecka 1 (3×10 min kondition + 2× styrka). Du kan ändra startvecka, favoritaktivitet och exakta bpm-gränser när som helst under Inställningar → Program.',
                       'Starts at week 1 (3×10 min cardio + 2× strength). You can change starting week, default activity, and exact bpm bounds anytime under Settings → Program.'
