@@ -228,7 +228,7 @@
     return z.bpLow === d.bpLow && z.bpHigh === d.bpHigh && z.mssLow === d.mssLow && z.mssHigh === d.mssHigh && z.rpLow === d.rpLow && z.rpHigh === d.rpHigh && z.recMax === d.recMax;
   }
 
-  function ChopHomeCard({ chop, onOpenProgram, onSetup, onStartCardio, onStartStrength, onOpenZones, onChangeLevel, strength, activeProgram = 'chop', onSwitchProgram, adaptState, allowedPostures, dismissedSeatedMilestones, onEnableSeated, onDismissSeatedMilestone }) {
+  function ChopHomeCard({ chop, onOpenProgram, onSetup, onStartCardio, onStartStrength, onOpenZones, onChangeLevel, strength, activeProgram = 'chop', onSwitchProgram, adaptState, allowedPostures, dismissedSeatedMilestones, onEnableSeated, onDismissSeatedMilestone, onContinueBase, onOpenCardio }) {
     const { state, today, actions } = chop;
     const status = E.status(state, today);
     const [showAltStrength, setShowAltStrength] = useState(false);
@@ -307,6 +307,24 @@
             <li>{tr('Vid sjukdom, uppehåll eller bakslag är det bara att börja om i lugn takt — gärna liggande eller sittande först — och trappa upp igen.', 'After illness, breaks, or setbacks, simply restart gently — ideally recumbent or seated first — and build back up.')}</li>
           </ul>
           <div className="pt-1 flex flex-wrap gap-2">
+            {onContinueBase && (
+              <button
+                type="button"
+                onClick={onContinueBase}
+                className="pt-btn-sand px-3.5 py-2 rounded-xl text-[11px] font-bold transition-all active:scale-[0.98]"
+              >
+                {tr('Fortsätt med Basbyggare (v. 8)', 'Continue with Base Builder (Wk 8)')}
+              </button>
+            )}
+            {onOpenCardio && (
+              <button
+                type="button"
+                onClick={onOpenCardio}
+                className="pt-btn-fjord px-3.5 py-2 rounded-xl text-[11px] font-bold transition-all active:scale-[0.98]"
+              >
+                {tr('Fortsätt med Fri kondition', 'Continue with Open Cardio')}
+              </button>
+            )}
             <button
               type="button"
               onClick={async () => {

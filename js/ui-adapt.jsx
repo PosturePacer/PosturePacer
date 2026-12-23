@@ -682,7 +682,7 @@
   }
 
   // ---------- ADAPT HEMKORT (ZON 2) ----------
-  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartStrength, onChangeLevel, strength }) {
+  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartStrength, onChangeLevel, strength, onContinueBase, onOpenCardio }) {
     const { state, today, actions } = adapt;
     const [showAltStrength, setShowAltStrength] = useState(false);
     const [showQuickRhr, setShowQuickRhr] = useState(false);
@@ -1490,8 +1490,32 @@
         )}
 
         {readiness.status === 'maintenance' && (
-          <div className="rounded-[14px] bg-[#88BC9E]/15 px-3 py-2 text-[11px] text-[#DCEFE3] leading-snug">
-            🎉 {tr('Alla delsteg i planen loggade! Fortsätt i den frekvens och takt som passar dig.', 'All plan levels logged! Keep going at whatever frequency and pace suits you.')}
+          <div className="rounded-[14px] bg-[#88BC9E]/15 border border-[#88BC9E]/25 px-3 py-2.5 space-y-2 text-[11px] text-[#DCEFE3] leading-snug">
+            <div>
+              🎉 {tr('Alla delsteg i planen loggade! Fortsätt i den frekvens och takt som passar dig.', 'All plan levels logged! Keep going at whatever frequency and pace suits you.')}
+            </div>
+            {(onContinueBase || onOpenCardio) && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {onContinueBase && (
+                  <button
+                    type="button"
+                    onClick={onContinueBase}
+                    className="pt-btn-sand px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
+                  >
+                    {tr('Fortsätt med Basbyggare (v. 6)', 'Continue with Base Builder (Wk 6)')}
+                  </button>
+                )}
+                {onOpenCardio && (
+                  <button
+                    type="button"
+                    onClick={onOpenCardio}
+                    className="pt-btn-fjord px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
+                  >
+                    {tr('Fortsätt med Fri kondition', 'Continue with Open Cardio')}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
