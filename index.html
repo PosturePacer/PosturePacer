@@ -1399,7 +1399,7 @@
     <script type="text/babel" src="js/ui-routines.jsx?v=40"></script>
     <script type="text/babel" src="js/ui-adapt.jsx?v=37"></script>
     <script type="text/babel" src="js/ui-chop.jsx?v=60"></script>
-    <script type="text/babel" src="js/ui-base.jsx?v=2"></script>
+    <script type="text/babel" src="js/ui-base.jsx?v=4"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
     <script type="text/babel" src="js/ui-breathing.jsx?v=60"></script>
 
@@ -2878,7 +2878,8 @@
             session.saved = true;
             setSettings(next);
             const donePass = POTS.getPassByName(activePassName);
-            if (donePass?.countsAsChopStrength) {
+            const isCustomPass = !donePass && (settings.customPasses || []).some(cp => cp && cp.name === activePassName);
+            if (donePass?.countsAsChopStrength || (activeProgram === 'base' && isCustomPass && !isCardioReturn)) {
               if (activeProgram === 'adapt') {
                 if (adapt.state.started) {
                   adapt.actions.recordSession({
@@ -3577,6 +3578,9 @@
                           onOpenProgram={() => setView('base_program')}
                           onStartCardio={startBaseCardio}
                           onStartStrength={startPassById}
+                          customPasses={settings.customPasses || []}
+                          onStartCustomPass={cp => startCustomPass(cp)}
+                          onCreateCustomPass={() => openCustomPassBuilder(null, 'home')}
                           onChangeLevel={setLevelValue}
                           strength={strengthInfo}
                         />

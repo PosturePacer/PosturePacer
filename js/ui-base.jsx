@@ -164,9 +164,12 @@
 
   function BaseHomeCard({
     base, activeProgram = 'base', onSwitchProgram,
-    onSetup, onOpenProgram, onStartCardio, onStartStrength, onChangeLevel, strength
+    onSetup, onOpenProgram, onStartCardio, onStartStrength,
+    customPasses = [], onStartCustomPass, onCreateCustomPass,
+    onChangeLevel, strength
   }) {
     const { state, day, status, actions } = base;
+    const [showAltStrength, setShowAltStrength] = useState(false);
     const wk = day ? B.weekInfo(day.week) : B.WEEKS[B.WEEKS.length - 1];
     const progressPct = state.completedAt
       ? 100
@@ -184,12 +187,12 @@
           )}
         </div>
         {body}
-        {onChangeLevel && strengthNext && (
+        {onChangeLevel && strengthNext && strengthNext.next && (
           <StrengthLevelSlider
             level={strengthNext.level}
             onChange={onChangeLevel}
-            nextLabel={strengthNext.nextLabel}
-            nextMinutes={strengthNext.nextMinutes}
+            nextLabel={strengthNext.next.trackLabel || strengthNext.next.label}
+            nextMinutes={strengthNext.next.minutes}
             className="pt-1"
           />
         )}
@@ -346,26 +349,83 @@
               </button>
             )}
 
-            {day.strength && strengthNext && (
-              <button
-                type="button"
-                onClick={() => onStartStrength && onStartStrength(strengthNext.nextId)}
-                className={`w-full rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.98] border ${
-                  strengthDone
-                    ? 'bg-[#88BC9E]/12 border-[#88BC9E]/25 text-[#DCEFE3]'
-                    : 'bg-white/[0.05] border-white/10 hover:bg-white/[0.09] pt-ink'
-                }`}
-              >
-                <div className="min-w-0">
-                  <div className="text-[13px] font-bold leading-snug truncate">
-                    {strengthDone ? '✓ ' : '▶ '}{strengthNext.nextLabel}
+            {day.strength && strengthNext && strengthNext.next && (
+              <div className="space-y-1.5">
+                <button
+                  type="button"
+                  onClick={() => onStartStrength && onStartStrength(strengthNext.next.id)}
+                  className={`w-full rounded-[16px] px-4 py-3 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.98] border ${
+                    strengthDone
+                      ? 'bg-[#88BC9E]/12 border-[#88BC9E]/25 text-[#DCEFE3]'
+                      : 'bg-white/[0.05] border-white/10 hover:bg-white/[0.09] pt-ink'
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[13px] font-bold leading-snug truncate">
+                      {strengthDone ? '✓ ' : '▶ '}{strengthNext.next.label}
+                    </div>
+                    <div className="text-[10.5px] pt-ink-2 mt-0.5">
+                      {tr('Styrka', 'Strength')} · ~{strengthNext.next.minutes} min
+                    </div>
                   </div>
-                  <div className="text-[10.5px] pt-ink-2 mt-0.5">
-                    {tr('Styrka', 'Strength')} · ~{strengthNext.nextMinutes} min
-                  </div>
+                  <span className="text-xs font-bold shrink-0">{strengthDone ? tr('Klar', 'Done') : tr('Starta', 'Start')}</span>
+                </button>
+
+                <div className="flex items-center justify-between gap-2 px-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAltStrength(v => !v)}
+                    className="text-[10.5px] font-semibold pt-ink-2 hover:text-white transition-colors"
+                  >
+                    {showAltStrength ? tr('Dölj alternativ ▴', 'Hide alternatives ▴') : tr('Byt styrkepass ▾', 'Switch strength workout ▾')}
+                  </button>
+                  {!strengthDone && (
+                    <button
+                      type="button"
+                      onClick={() => actions.completePart('strength')}
+                      className="text-[10.5px] font-semibold text-[#88BC9E] hover:text-[#BFE2CD] transition-colors"
+                    >
+                      {tr('✓ Logga egen styrka', '✓ Mark own strength done')}
+                    </button>
+                  )}
                 </div>
-                <span className="text-xs font-bold shrink-0">{strengthDone ? tr('Klar', 'Done') : tr('Starta', 'Start')}</span>
-              </button>
+
+                {showAltStrength && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5 px-0.5">
+                    {[strengthNext.sameSlot, strengthNext.otherSlot]
+                      .filter((item, idx, arr) => item && item.id && item.id !== strengthNext.next.id && arr.findIndex(x => x && x.id === item.id) === idx)
+                      .map(item => (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => onStartStrength && onStartStrength(item.id)}
+                          className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
+                        >
+                          {item.label} ›
+                        </button>
+                      ))}
+                    {onStartCustomPass && (customPasses || []).map(cp => (
+                      <button
+                        key={cp.id}
+                        type="button"
+                        onClick={() => onStartCustomPass(cp)}
+                        className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold text-[#E8C08E] border border-[#E2AE72]/25 transition-colors"
+                      >
+                        {cp.name} ›
+                      </button>
+                    ))}
+                    {onCreateCustomPass && (
+                      <button
+                        type="button"
+                        onClick={onCreateCustomPass}
+                        className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-dashed border-white/20 text-white/75 hover:bg-white/[0.08] transition-colors"
+                      >
+                        {tr('+ Skapa eget pass', '+ Create own workout')}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             )}
           </div>
         )}
