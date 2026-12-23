@@ -228,7 +228,7 @@
     return z.bpLow === d.bpLow && z.bpHigh === d.bpHigh && z.mssLow === d.mssLow && z.mssHigh === d.mssHigh && z.rpLow === d.rpLow && z.rpHigh === d.rpHigh && z.recMax === d.recMax;
   }
 
-  function ChopHomeCard({ chop, onOpenProgram, onSetup, onStartCardio, onStartStrength, onOpenZones, onChangeLevel, strength, activeProgram = 'chop', onSwitchProgram, adaptState, allowedPostures, dismissedSeatedMilestones, onEnableSeated, onDismissSeatedMilestone, onContinueBase, onOpenCardio }) {
+  function ChopHomeCard({ chop, onOpenProgram, onSetup, onStartCardio, onStartStrength, onOpenZones, onChangeLevel, strength, activeProgram = 'chop', onSwitchProgram, adaptState, allowedPostures, dismissedSeatedMilestones, onEnableSeated, onDismissSeatedMilestone, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
     const { state, today, actions } = chop;
     const status = E.status(state, today);
     const [showAltStrength, setShowAltStrength] = useState(false);
@@ -438,6 +438,33 @@
           </div>
         )}
 
+        {showStandingPrompt && onToggleStandingTrack && (
+          <div className="mb-3 rounded-[14px] bg-amber-400/12 border border-amber-300/30 px-3 py-2.5 space-y-2 text-[11px] text-amber-100 leading-snug">
+            <div>
+              <strong>{tr('Månad 5+: Prova stående styrka A/B?', 'Month 5+: Try Standing Strength A/B?')}</strong>{' '}
+              {tr('Frivilligt — alla stående övningar kommer först och bål avslutar på golvet. Du kan byta tillbaka när som helst.', 'Optional — all standing moves run first and core finishes on the floor. Switch back anytime.')}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleStandingTrack}
+                className="pt-btn-sand px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
+              >
+                {tr('Prova stående', 'Try Standing')}
+              </button>
+              {onDismissStandingPrompt && (
+                <button
+                  type="button"
+                  onClick={onDismissStandingPrompt}
+                  className="pt-btn-soft px-3 py-1.5 rounded-xl text-[10.5px] font-semibold"
+                >
+                  {tr('Behåll golv & sittande', 'Keep Floor & seated')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
         {day.rest ? (
           <div>
             <div className="flex items-center gap-2.5 mb-2">
@@ -532,6 +559,17 @@
                         {tr('✓ Klar', '✓ Done')}
                       </button>
                     </div>
+                    {onToggleStandingTrack && strength && strength.isStandingTrack && (
+                      <div className="mt-2.5">
+                        <button
+                          type="button"
+                          onClick={onToggleStandingTrack}
+                          className="px-3 py-1 rounded-full text-[10.5px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 hover:bg-amber-400/25 transition-colors"
+                        >
+                          {tr('⇄ Byt tillbaka till golv & sittande', '⇄ Switch back to Floor & seated')}
+                        </button>
+                      </div>
+                    )}
                     {altStrengthItems.length > 0 && (
                       <div className="mt-2.5">
                         <button

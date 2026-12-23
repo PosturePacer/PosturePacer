@@ -1373,13 +1373,14 @@
     </div>
 
     <!-- Övningar och pass (se AGENTS.md). Ordning: i18n → register → övningar → pass → CHOP → huvudskript. -->
-    <script src="js/i18n.js?v=18"></script>
+    <script src="js/i18n.js?v=19"></script>
     <script src="js/pots-registry.js?v=20"></script>
     <script src="js/exercises-legacy.js?v=8"></script>
     <script src="js/exercises-groin.js?v=9"></script>
-    <script src="js/exercises-chop-strength.js?v=23"></script>
-    <script src="js/passes.js?v=10"></script>
-    <script src="js/chop-stretch.js?v=14"></script>
+    <script src="js/exercises-chop-strength.js?v=24"></script>
+    <script src="js/exercises-standing-strength.js?v=1"></script>
+    <script src="js/passes.js?v=11"></script>
+    <script src="js/chop-stretch.js?v=15"></script>
     <script src="js/cardio-notifications.js?v=13"></script>
 
     <!-- 8-månadersprogrammet & stegbaserat ADaPT (se AGENTS.md). ui-*.jsx måste laddas före huvudskriptet. -->
@@ -1397,9 +1398,9 @@
     <script type="text/babel" src="js/ui-shared.jsx?v=35"></script>
     <script type="text/babel" src="js/ui-hr.jsx?v=13"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=40"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=38"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=61"></script>
-    <script type="text/babel" src="js/ui-base.jsx?v=4"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=39"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=62"></script>
+    <script type="text/babel" src="js/ui-base.jsx?v=5"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
     <script type="text/babel" src="js/ui-breathing.jsx?v=60"></script>
 
@@ -2428,6 +2429,9 @@
               workoutHistory: [], 
               allowedPostures: { liggande: true, sittande: true, stående: true },
               dismissedSeatedMilestones: {},
+              strengthPostureTrack: 'floor',
+              baseStrengthTrack: 'standing',
+              dismissedStandingPrompt: {},
               cirkelRounds: 5,
               chopRest: { setRest: 30, exRest: 45, sideRest: 30 },
               chopStrengthMode: 'protocol',
@@ -3365,6 +3369,15 @@
 
           // Programstyrka: tidsuppskattning utifrån nivå, vilor och vald profil ('protocol' | 'equipment' | 'mix'), alltid A → B → A → B.
           const activeStrengthMode = settings.chopStrengthMode || 'equipment';
+          const canStand = settings.allowedPostures?.stående !== false;
+          const isStandingTrack = activeProgram === 'base'
+            ? ((settings.baseStrengthTrack || 'standing') === 'standing' && canStand)
+            : (settings.strengthPostureTrack === 'standing' && canStand);
+          const toggleStandingTrack = () => {
+            if (!canStand && !isStandingTrack) return;
+            const key = activeProgram === 'base' ? 'baseStrengthTrack' : 'strengthPostureTrack';
+            updateSetting(key, isStandingTrack ? 'floor' : 'standing');
+          };
           const effectiveStrengthPosturesForEst = (activeProgram === 'adapt' && adapt.state.started && adapt.state.autoMatchStrengthPostures && window.AdaptEngine)
             ? window.AdaptEngine.effectiveStrengthPostures(adapt.state, settings.allowedPostures)
             : settings.allowedPostures;
@@ -3380,16 +3393,30 @@
             if (id === 'chopOrigA') return tr('Kroppsvikt A', 'Bodyweight A');
             if (id === 'chopOrigB') return tr('Kroppsvikt B', 'Bodyweight B');
             if (id === 'chopA') return tr('Redskap A', 'Equipment A');
-            return tr('Redskap B', 'Equipment B');
+            if (id === 'chopB') return tr('Redskap B', 'Equipment B');
+            if (id === 'standingOrigA') return tr('Stående A (Kroppsvikt)', 'Standing A (Bodyweight)');
+            if (id === 'standingOrigB') return tr('Stående B (Kroppsvikt)', 'Standing B (Bodyweight)');
+            if (id === 'standingA') return tr('Stående A (Redskap)', 'Standing A (Equipment)');
+            return tr('Stående B (Redskap)', 'Standing B (Equipment)');
           };
-          const strengthTrackLabel = (id) => (id === 'chopOrigA' || id === 'chopOrigB')
-            ? tr('Kroppsvikt', 'Bodyweight')
-            : tr('Band & hantlar', 'Bands & dumbbells');
-          const nextStrengthId = POTS.nextChopStrengthId(history, activeStrengthMode);
-          const altStrength = POTS.altChopStrengthIds(nextStrengthId);
+          const strengthTrackLabel = (id) => {
+            if (id === 'standingOrigA' || id === 'standingOrigB') return tr('Stående · Kroppsvikt', 'Standing · Bodyweight');
+            if (id === 'standingA' || id === 'standingB') return tr('Stående · Redskap', 'Standing · Equipment');
+            return (id === 'chopOrigA' || id === 'chopOrigB')
+              ? tr('Kroppsvikt', 'Bodyweight')
+              : tr('Band & hantlar', 'Bands & dumbbells');
+          };
+          const nextStrengthId = isStandingTrack
+            ? POTS.nextStandingStrengthId(history, activeStrengthMode)
+            : POTS.nextChopStrengthId(history, activeStrengthMode);
+          const altStrength = isStandingTrack
+            ? POTS.altStandingStrengthIds(nextStrengthId)
+            : POTS.altChopStrengthIds(nextStrengthId);
           const pass2Def = POTS.getPassById('pass2');
           const strengthInfo = {
             level: settings.level,
+            isStandingTrack,
+            canStand,
             next: { id: nextStrengthId, label: strengthLabel(nextStrengthId), trackLabel: strengthTrackLabel(nextStrengthId), minutes: passMinutes(POTS.getPassById(nextStrengthId)) },
             sameSlot: { id: altStrength.sameSlotId, label: strengthLabel(altStrength.sameSlotId) },
             otherSlot: { id: altStrength.otherSlotId, label: strengthLabel(altStrength.otherSlotId) },
@@ -3402,10 +3429,12 @@
             handleStartWorkout(() => POTS.passIds(p, settings), p.name, returnTo);
           };
           // Grupperade övningslistor (en rad per skipKey så vänster/höger-par slås av och på tillsammans) för aktiv styrkeprofil.
-          const activeChopPasses = POTS.chopStrengthPassesForMode(activeStrengthMode);
+          const activeChopPasses = isStandingTrack
+            ? POTS.standingStrengthPassesForMode(activeStrengthMode)
+            : POTS.chopStrengthPassesForMode(activeStrengthMode);
           const chopSkipGroups = [];
           ['protocol', 'equipment'].forEach(groupKey => {
-            const groupPasses = activeChopPasses.filter(p => p.chopStrengthGroup === groupKey);
+            const groupPasses = activeChopPasses.filter(p => (isStandingTrack ? p.standingGroup : p.chopStrengthGroup) === groupKey);
             if (!groupPasses.length) return;
             const items = [];
             groupPasses.forEach(p => p.ids.forEach(id => {
@@ -3415,9 +3444,13 @@
             }));
             chopSkipGroups.push({
               key: groupKey,
-              title: groupKey === 'protocol'
-                ? tr('Kroppsvikt (Golv & sittande)', 'Bodyweight (Floor & seated)')
-                : tr('Band & hantlar (Hemma)', 'Bands & dumbbells (Home)'),
+              title: isStandingTrack
+                ? (groupKey === 'protocol'
+                    ? tr('Stående Kroppsvikt (Stående & bål)', 'Standing Bodyweight (Standing & core)')
+                    : tr('Stående Redskap (Band & hantlar)', 'Standing Equipment (Bands & dumbbells)'))
+                : (groupKey === 'protocol'
+                    ? tr('Kroppsvikt (Golv & sittande)', 'Bodyweight (Floor & seated)')
+                    : tr('Band & hantlar (Hemma)', 'Bands & dumbbells (Home)')),
               items
             });
           });
@@ -3569,6 +3602,9 @@
                           strength={strengthInfo}
                           onContinueBase={() => { if (!base.state.started) base.actions.start(6); switchProgram('base'); }}
                           onOpenCardio={() => setView('open_cardio_setup')}
+                          onToggleStandingTrack={toggleStandingTrack}
+                          showStandingPrompt={!!(adapt.state.stage >= 4 && !isStandingTrack && canStand && !(settings.dismissedStandingPrompt && settings.dismissedStandingPrompt.adapt_s4))}
+                          onDismissStandingPrompt={() => updateSetting('dismissedStandingPrompt', { ...(settings.dismissedStandingPrompt || {}), adapt_s4: true })}
                         />
                         );
                       })() : activeProgram === 'base' ? (
@@ -3585,6 +3621,7 @@
                           onCreateCustomPass={() => openCustomPassBuilder(null, 'home')}
                           onChangeLevel={setLevelValue}
                           strength={strengthInfo}
+                          onToggleStandingTrack={toggleStandingTrack}
                         />
                       ) : (
                         <ChopHomeCard
@@ -3605,6 +3642,9 @@
                           strength={strengthInfo}
                           onContinueBase={() => { if (!base.state.started) base.actions.start(8); switchProgram('base'); }}
                           onOpenCardio={() => setView('open_cardio_setup')}
+                          onToggleStandingTrack={toggleStandingTrack}
+                          showStandingPrompt={!!(chop.state.started && window.ChopEngine.currentDay(chop.state)?.month >= 5 && !isStandingTrack && canStand && !(settings.dismissedStandingPrompt && settings.dismissedStandingPrompt.chop_m5))}
+                          onDismissStandingPrompt={() => updateSetting('dismissedStandingPrompt', { ...(settings.dismissedStandingPrompt || {}), chop_m5: true })}
                         />
                       )}
 
@@ -4027,9 +4067,50 @@
                           })}
                         </div>
                         <p className="text-[11px] pt-ink-3 leading-relaxed">
-                          {activeStrengthMode === 'protocol' && tr('Kroppsvikt A/B: golv- och sittande övningar utan redskap (matta, kudde & stol).', 'Bodyweight A/B: floor and seated exercises with no gear (mat, pillow & chair).')}
+                          {activeStrengthMode === 'protocol' && tr('Kroppsvikt A/B: övningar utan redskap (matta, kudde & stol).', 'Bodyweight A/B: workouts with no gear (mat, pillow & chair).')}
                           {activeStrengthMode === 'equipment' && tr('Redskap A/B: hemmaövningar med långt gummiband, loopband och hantlar.', 'Equipment A/B: home workouts with a long resistance band, loop band, and dumbbells.')}
                           {activeStrengthMode === 'mix' && tr('Växlar Kroppsvikt A → Kroppsvikt B → Redskap A → Redskap B. Du kan alltid byta på startsidan.', 'Rotates Bodyweight A → Bodyweight B → Equipment A → Equipment B. Swap anytime on the home card.')}
+                        </p>
+                      </div>
+
+                      <div className="space-y-2 border-t border-white/10 pt-3">
+                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Styrkeposition', 'Strength posture')}</div>
+                        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={tr('Styrkeposition', 'Strength posture')}>
+                          {[
+                            { id: 'floor', label: tr('Golv & sittande', 'Floor & seated'), sub: tr('Låg gravitation', 'Low gravity') },
+                            { id: 'standing', label: tr('Stående & bål', 'Standing & core'), sub: canStand ? tr('Stående först', 'Standing first') : tr('Stående avstängt', 'Standing off') }
+                          ].map(opt => {
+                            const active = opt.id === 'standing' ? isStandingTrack : !isStandingTrack;
+                            const disabled = opt.id === 'standing' && !canStand;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                role="radio"
+                                disabled={disabled}
+                                aria-checked={active}
+                                onClick={() => {
+                                  const key = activeProgram === 'base' ? 'baseStrengthTrack' : 'strengthPostureTrack';
+                                  updateSetting(key, opt.id);
+                                }}
+                                className={`py-2.5 px-2 rounded-[14px] border text-center transition-all active:scale-[0.98] ${
+                                  active
+                                    ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
+                                    : disabled
+                                      ? 'bg-white/[0.02] border-white/[0.06] text-white/30 cursor-not-allowed'
+                                      : 'bg-white/[0.04] border-white/10 pt-ink-2 hover:bg-white/[0.08]'
+                                }`}
+                              >
+                                <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
+                                <div className="text-[9.5px] opacity-70 mt-0.5 leading-tight">{opt.sub}</div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="text-[11px] pt-ink-3 leading-relaxed">
+                          {isStandingTrack
+                            ? tr('Stående A/B kör alla stående övningar först och avslutar med bål på golvet. Byt tillbaka hit eller på startsidan när du vill.', 'Standing A/B runs all standing moves first and finishes with core on the floor. Switch back here or on the home card anytime.')
+                            : tr('Golv & sittande är standard för CHOP/ADaPT. Stående A/B är valfritt när du känner dig redo (standard i Basbyggare).', 'Floor & seated is default for CHOP/ADaPT. Standing A/B is opt-in whenever you feel ready (default in Base Builder).')}
                         </p>
                       </div>
 

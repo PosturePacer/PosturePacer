@@ -106,7 +106,7 @@
   });
   POTS.registerPass({
     id: 'chopOrigB', name: 'Styrka B (Kroppsvikt)', aliases: ['CHOP Original B'], showOnHome: false,
-    ids: ['st_p_raka_ben_v', 'st_p_raka_ben_h', 'st_p_crunch', 'st_p_mussla_v', 'st_p_mussla_h', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h', 'st_p_marsch', 'st_p_vadpress_b'],
+    ids: ['st_p_raka_ben_v', 'st_p_raka_ben_h', 'st_p_crunch', 'st_p_mussla_v', 'st_p_mussla_h', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h', 'st_p_skulderdrag', 'st_p_marsch', 'st_p_vadpress_b'],
     supineCalfId: 'st_p_vadpump',
     subtitle: 'Kroppsvikt · Golv & sittande', estimate: true, tag: 'OB', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
@@ -114,7 +114,7 @@
   });
   POTS.registerPass({
     id: 'chopA', name: 'Styrka A (Redskap)', aliases: ['CHOP Styrka A'], showOnHome: false,
-    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_deadbug', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_vadpress'],
+    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_deadbug', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_benspark_band', 'st_a_vadpress'],
     supineCalfId: 'st_eq_vadpress_ligg',
     subtitle: 'Band & hantlar · Hemma', estimate: true, tag: 'CA', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
@@ -129,10 +129,41 @@
     chopStrength: true, chopStrengthGroup: 'equipment', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
   });
 
+  // --- Stående styrka A/B (två spår: Kroppsvikt och Redskap). Ordning: alla stående först, liggande bål sist. ---
+  POTS.registerPass({
+    id: 'standingOrigA', name: 'Stående A (Kroppsvikt)', aliases: [], showOnHome: false,
+    ids: ['st_sp_knaboj', 'st_sp_armhavning', 'st_sp_hoftfallning', 'st_sp_vadpress', 'st_p_pilates', 'st_p_plankan'],
+    subtitle: 'Kroppsvikt · Stående & bål', estimate: true, tag: 'SA', titleClass: 'text-amber-300', subtitleClass: 'text-amber-300/50',
+    durationClass: 'text-amber-300/50', tagClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/20',
+    standingStrength: true, standingGroup: 'protocol', chopSlot: 'A', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+  POTS.registerPass({
+    id: 'standingOrigB', name: 'Stående B (Kroppsvikt)', aliases: [], showOnHome: false,
+    ids: ['st_sp_utfall_v', 'st_sp_utfall_h', 'st_sp_sidosteg_v', 'st_sp_sidosteg_h', 'st_sp_vadpress_b', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h'],
+    subtitle: 'Kroppsvikt · Stående & bål', estimate: true, tag: 'SB', titleClass: 'text-amber-300', subtitleClass: 'text-amber-300/50',
+    durationClass: 'text-amber-300/50', tagClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/20',
+    standingStrength: true, standingGroup: 'protocol', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+  POTS.registerPass({
+    id: 'standingA', name: 'Stående A (Redskap)', aliases: [], showOnHome: false,
+    ids: ['st_se_knaboj', 'st_se_brostpress', 'st_se_rdl', 'st_se_vadpress', 'st_a_deadbug', 'st_a_plankan'],
+    subtitle: 'Band & hantlar · Stående & bål', estimate: true, tag: 'EA', titleClass: 'text-amber-300', subtitleClass: 'text-amber-300/50',
+    durationClass: 'text-amber-300/50', tagClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/20',
+    standingStrength: true, standingGroup: 'equipment', chopSlot: 'A', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+  POTS.registerPass({
+    id: 'standingB', name: 'Stående B (Redskap)', aliases: [], showOnHome: false,
+    ids: ['st_se_utfall_v', 'st_se_utfall_h', 'st_se_rodd', 'st_se_sidosteg_v', 'st_se_sidosteg_h', 'st_se_vadpress_b', 'st_b_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h'],
+    subtitle: 'Band & hantlar · Stående & bål', estimate: true, tag: 'EB', titleClass: 'text-amber-300', subtitleClass: 'text-amber-300/50',
+    durationClass: 'text-amber-300/50', tagClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/20',
+    standingStrength: true, standingGroup: 'equipment', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
+  });
+
   POTS.getPass3Ids = getPass3Ids;
   POTS.PASS_2_DAYS = PASS_2_DAYS;
 
   var CHOP_STRENGTH_IDS = ['chopOrigA', 'chopOrigB', 'chopA', 'chopB'];
+  var STANDING_STRENGTH_IDS = ['standingOrigA', 'standingOrigB', 'standingA', 'standingB'];
   POTS.CHOP_STRENGTH_MODES = ['protocol', 'equipment', 'mix'];
 
   POTS.chopStrengthPassesForMode = function (mode) {
@@ -141,6 +172,15 @@
       if (!p.chopStrength) return false;
       if (m === 'mix') return true;
       return p.chopStrengthGroup === m;
+    });
+  };
+
+  POTS.standingStrengthPassesForMode = function (mode) {
+    var m = mode === 'protocol' || mode === 'mix' ? mode : 'equipment';
+    return POTS.PASSES.filter(function (p) {
+      if (!p.standingStrength) return false;
+      if (m === 'mix') return true;
+      return p.standingGroup === m;
     });
   };
 
@@ -163,12 +203,37 @@
     return lastIsA ? 'chopB' : 'chopA';
   };
 
+  POTS.nextStandingStrengthId = function (history, mode) {
+    var m = mode === 'protocol' || mode === 'mix' ? mode : 'equipment';
+    var last = (history || []).find(function (h) {
+      if (!h || !h.name) return false;
+      var p = POTS.getPassByName(h.name);
+      return !!(p && p.standingStrength);
+    });
+    var lastPass = last ? POTS.getPassByName(last.name) : null;
+    if (m === 'mix') {
+      if (!lastPass) return 'standingOrigA';
+      var idx = STANDING_STRENGTH_IDS.indexOf(lastPass.id);
+      return idx >= 0 ? STANDING_STRENGTH_IDS[(idx + 1) % STANDING_STRENGTH_IDS.length] : 'standingOrigA';
+    }
+    var lastIsA = lastPass && lastPass.chopSlot === 'A';
+    if (m === 'protocol') return lastIsA ? 'standingOrigB' : 'standingOrigA';
+    return lastIsA ? 'standingB' : 'standingA';
+  };
+
   // Alternativa CHOP-pass för snabbbyte: sameSlotId (byt A↔A eller B↔B mellan kroppsvikt och band/hantlar) och otherSlotId (byt A↔B).
   POTS.altChopStrengthIds = function (nextId) {
     if (nextId === 'chopOrigA') return { sameSlotId: 'chopA', otherSlotId: 'chopOrigB' };
     if (nextId === 'chopOrigB') return { sameSlotId: 'chopB', otherSlotId: 'chopOrigA' };
     if (nextId === 'chopB') return { sameSlotId: 'chopOrigB', otherSlotId: 'chopA' };
     return { sameSlotId: 'chopOrigA', otherSlotId: 'chopB' };
+  };
+
+  POTS.altStandingStrengthIds = function (nextId) {
+    if (nextId === 'standingOrigA') return { sameSlotId: 'standingA', otherSlotId: 'standingOrigB' };
+    if (nextId === 'standingOrigB') return { sameSlotId: 'standingB', otherSlotId: 'standingOrigA' };
+    if (nextId === 'standingB') return { sameSlotId: 'standingOrigB', otherSlotId: 'standingA' };
+    return { sameSlotId: 'standingOrigA', otherSlotId: 'standingB' };
   };
 
   // Alla övnings-id som ingår i något pass (används för mediebiblioteket i Inställningar).

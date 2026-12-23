@@ -166,7 +166,7 @@
     base, activeProgram = 'base', onSwitchProgram,
     onSetup, onOpenProgram, onStartCardio, onStartStrength,
     customPasses = [], onStartCustomPass, onCreateCustomPass,
-    onChangeLevel, strength
+    onChangeLevel, strength, onToggleStandingTrack
   }) {
     const { state, day, status, actions } = base;
     const [showAltStrength, setShowAltStrength] = useState(false);
@@ -392,6 +392,17 @@
 
                 {showAltStrength && (
                   <div className="flex flex-wrap gap-1.5 pt-0.5 px-0.5">
+                    {onToggleStandingTrack && strengthNext.canStand && (
+                      <button
+                        type="button"
+                        onClick={onToggleStandingTrack}
+                        className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 hover:bg-amber-400/25 transition-colors"
+                      >
+                        {strengthNext.isStandingTrack
+                          ? tr('⇄ Byt till golv & sittande', '⇄ Switch to Floor & seated')
+                          : tr('⇄ Byt till stående styrka', '⇄ Switch to Standing strength')}
+                      </button>
+                    )}
                     {[strengthNext.sameSlot, strengthNext.otherSlot]
                       .filter((item, idx, arr) => item && item.id && item.id !== strengthNext.next.id && arr.findIndex(x => x && x.id === item.id) === idx)
                       .map(item => (

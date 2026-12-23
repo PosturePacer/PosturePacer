@@ -102,6 +102,10 @@
     chopOrigB: { name: 'Strength B (Bodyweight)', subtitle: 'Bodyweight · Floor & seated', tag: 'OB' },
     chopA: { name: 'Strength A (Equipment)', subtitle: 'Bands & dumbbells · Home', tag: 'CA' },
     chopB: { name: 'Strength B (Equipment)', subtitle: 'Bands & dumbbells · Home', tag: 'CB' },
+    standingOrigA: { name: 'Standing A (Bodyweight)', subtitle: 'Bodyweight · Standing & core', tag: 'SA' },
+    standingOrigB: { name: 'Standing B (Bodyweight)', subtitle: 'Bodyweight · Standing & core', tag: 'SB' },
+    standingA: { name: 'Standing A (Equipment)', subtitle: 'Bands & dumbbells · Standing & core', tag: 'EA' },
+    standingB: { name: 'Standing B (Equipment)', subtitle: 'Bands & dumbbells · Standing & core', tag: 'EB' },
     passLJ: { name: 'Groin Prep', subtitle: 'Configurable slides & block presses', tag: 'Groin' }
   };
 
@@ -114,6 +118,7 @@
     'Kraftigare gummiband / ankelvikt': 'Heavier resistance band / ankle weight',
     'Hantlar': 'Dumbbells',
     'Tyngre hantlar': 'Heavier dumbbells',
+    'Tyngre hantel': 'Heavier dumbbell',
     'Loopband': 'Mini loop band',
     'Kraftigare loopband': 'Heavier loop band',
     'Mjukt block / kudde': 'Soft block / pillow',
@@ -526,6 +531,174 @@
       hardInstruction: 'Hold a steady bridge (or work one foot at a time). Press high onto your toes (2 sec), pause briefly at the top, and lower slowly (3 sec).',
       details: 'Calf muscle (soleus) — effective supine lower-leg strength work with no equipment.\n• Keep your hips steady in a low bridge while your heels lift and lower.\n• Press smoothly through the balls of your feet and control the lowering phase.'
     },
+    st_a_benspark_band: {
+      name: 'Seated Band Knee Extension',
+      skipLabel: 'A: Seated knee extension (band)',
+      pushText: 'EXTEND & HOLD',
+      instruction: 'Sit tall on a sturdy chair with the band anchored low around your ankle. Extend one leg smoothly (3 sec) and control back (2 sec). Alternate legs each rep.',
+      hardInstruction: 'Sit tall with a heavier band around your ankle. Extend one leg, hold 1 sec at the top, and control back (2 sec). Alternate legs each rep.',
+      details: 'Quads and seated knee control.\n• Keep hips and knees at ~90°, lightly brace your core, and keep your spine tall.\n• Extend smoothly without locking the knee.'
+    },
+    st_p_skulderdrag: {
+      name: 'Seated Scapular Pull (Bodyweight)',
+      skipLabel: 'Bodyweight B: Scapular pull',
+      pushText: 'PULL BACK',
+      instruction: 'Sit tall on a sturdy chair with arms extended straight forward at shoulder height. Draw elbows straight back squeezing your shoulder blades together (3 sec), return smoothly (2 sec).',
+      hardInstruction: 'Sit tall and hold your shoulder blades squeezed together for 2 sec at the back before slowly returning arms forward (2 sec).',
+      details: 'Upper back, rear shoulders, and posture with no equipment.\n• Keep shoulders relaxed away from your ears.\n• Lightly brace your core so your lower back stays neutral.'
+    },
+    st_sp_knaboj: {
+      name: 'Bodyweight Squat',
+      skipLabel: 'Standing Bodyweight A: Squat',
+      pushText: 'SQUAT & STAND',
+      instruction: 'Stand hip-width apart with toes slightly turned out. Lower hips back and down (3 sec) with a flat back, press up smoothly (2 sec).',
+      hardInstruction: 'Stand hip-width apart. Lower slowly until thighs are parallel to the floor, pause 1 sec at the bottom, and press up with control.',
+      details: 'Quads, glutes, and hip control.\n• Keep weight balanced across your whole foot with knees tracking over toes.\n• Place a chair behind you for confidence or shorten depth if lightheaded.'
+    },
+    st_sp_armhavning: {
+      name: 'Incline Chair Push-Up',
+      skipLabel: 'Standing Bodyweight A: Incline push-up',
+      pushText: 'PRESS',
+      instruction: 'Place hands shoulder-width on a sturdy chair or bench. Straight body line — lower your chest toward the support (3 sec) and press up (2 sec).',
+      hardInstruction: 'Use a lower support (e.g. sturdy step) or the floor. Keep your body straight, lower with control (3 sec), and press up (2 sec).',
+      details: 'Chest, shoulders, triceps, and core stability.\n• Brace the chair firmly against a wall so it cannot slide.\n• Keep elbows at ~45° from your torso and brace your core so hips do not sag.'
+    },
+    st_sp_hoftfallning: {
+      name: 'Standing Hip Hinge',
+      skipLabel: 'Standing Bodyweight A: Hip hinge',
+      pushText: 'HINGE & STAND',
+      instruction: 'Stand hip-width apart with hands on hips and soft knees. Push hips back with a flat back (3 sec) and drive hips forward to stand (2 sec).',
+      hardInstruction: 'Cross arms over your chest (or hands by ears). Hinge smoothly until you feel a mild hamstring stretch and squeeze glutes to stand.',
+      details: 'Hamstrings, glutes, and back extensors.\n• Think of pushing your hips straight back rather than rounding your spine.\n• Keep gaze angled slightly forward-down for a neutral neck.'
+    },
+    st_sp_vadpress: {
+      name: 'Standing Calf Raise (Supported)',
+      skipLabel: 'Standing Bodyweight A: Calf raise',
+      pushText: 'PRESS UP',
+      instruction: 'Stand with light fingertip support on a chair back or wall. Rise high onto your toes (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Use light balance support and work one leg at a time (or use a slow 3 sec lowering). Press up (2 sec), lower slowly (3 sec).',
+      details: 'Calves and lower-leg strength.\n• Press straight over the balls of your feet without rolling outward.\n• Soft knees and steady breathing.'
+    },
+    st_sp_utfall_v: {
+      name: 'Split Squat (Bodyweight) – Left',
+      skipLabel: 'Standing Bodyweight B: Split squat (left + right)',
+      pushText: 'LOWER & UP',
+      instruction: 'Stand in a split stance with your left foot forward and right back. Lower straight down with an upright torso (3 sec) and press up through the front foot (2 sec).',
+      hardInstruction: 'Split stance with left foot forward. Lower deeper until the back knee nearly hovers above the mat, pause briefly, and press up smoothly.',
+      details: 'Quads, glutes, and single-leg balance.\n• Use light hand support on a wall or chair as needed.\n• Keep front knee aligned over toes.'
+    },
+    st_sp_utfall_h: {
+      name: 'Split Squat (Bodyweight) – Right',
+      skipLabel: 'Standing Bodyweight B: Split squat (left + right)',
+      pushText: 'LOWER & UP',
+      instruction: 'Stand in a split stance with your right foot forward and left back. Lower straight down with an upright torso (3 sec) and press up through the front foot (2 sec).',
+      hardInstruction: 'Split stance with right foot forward. Lower deeper until the back knee nearly hovers above the mat, pause briefly, and press up smoothly.',
+      details: 'Quads, glutes, and single-leg balance.\n• Use light hand support on a wall or chair as needed.\n• Keep front knee aligned over toes.'
+    },
+    st_sp_sidosteg_v: {
+      name: 'Standing Hip Abduction – Left',
+      skipLabel: 'Standing Bodyweight B: Hip abduction (left + right)',
+      pushText: 'LIFT',
+      instruction: 'Stand with light support on a chair back. Lift your left leg straight out to the side with toes forward (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Stand with light support on a chair back. Lift your left leg out to the side, pause 1 sec at the top, and lower slowly (3 sec).',
+      details: 'Outer hip and single-leg stability (gluteus medius).\n• Keep torso upright without leaning sideways.\n• Soft knee on the standing leg.'
+    },
+    st_sp_sidosteg_h: {
+      name: 'Standing Hip Abduction – Right',
+      skipLabel: 'Standing Bodyweight B: Hip abduction (left + right)',
+      pushText: 'LIFT',
+      instruction: 'Stand with light support on a chair back. Lift your right leg straight out to the side with toes forward (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Stand with light support on a chair back. Lift your right leg out to the side, pause 1 sec at the top, and lower slowly (3 sec).',
+      details: 'Outer hip and single-leg stability (gluteus medius).\n• Keep torso upright without leaning sideways.\n• Soft knee on the standing leg.'
+    },
+    st_sp_vadpress_b: {
+      name: 'Standing Calf Raise (Bodyweight)',
+      skipLabel: 'Standing Bodyweight B: Calf raise',
+      pushText: 'PRESS UP',
+      instruction: 'Stand with light fingertip support on a chair back or wall. Rise high onto your toes (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Work one leg at a time with light balance support, or pause 2 sec at the top before lowering slowly (3 sec).',
+      details: '2×/week calf work in the standing bodyweight track.\n• Press smoothly over the balls of your feet and lower all the way down.'
+    },
+    st_se_knaboj: {
+      name: 'Dumbbell Goblet Squat',
+      skipLabel: 'Standing Equipment A: Goblet squat',
+      pushText: 'SQUAT & STAND',
+      instruction: 'Hold one dumbbell close to your chest. Lower hips back and down with a flat back (3 sec) and press up through your feet (3 sec).',
+      hardInstruction: 'Hold a heavier dumbbell at your chest. Lower slowly (3 sec), pause 1 sec at the bottom, and press up with control.',
+      details: 'Quads, glutes, and core stability.\n• Point elbows gently downward inside your knees at the bottom.\n• Keep heels grounded throughout.'
+    },
+    st_se_brostpress: {
+      name: 'Standing Band Chest Press',
+      skipLabel: 'Standing Equipment A: Chest press (band)',
+      pushText: 'PRESS',
+      instruction: 'Anchor the band behind you at chest height and stand in a small split stance. Press hands straight forward (3 sec) and control back (3 sec).',
+      hardInstruction: 'Use a heavier band in a sturdy split stance. Press forward (3 sec) without arching your lower back and control back (3 sec).',
+      details: 'Chest, shoulders, triceps, and core.\n• Lightly brace your abs so your lower back stays neutral.\n• Keep shoulders down and elbows ~45° from your sides.'
+    },
+    st_se_rdl: {
+      name: 'Dumbbell Romanian Deadlift',
+      skipLabel: 'Standing Equipment A: Romanian deadlift',
+      pushText: 'HINGE & STAND',
+      instruction: 'Hold dumbbells along your thighs with soft knees. Push hips back sliding weights along your legs with a flat back (3 sec). Stand tall (3 sec).',
+      hardInstruction: 'Use heavier dumbbells. Keep your spine completely flat, reverse when you feel a gentle hamstring stretch, and drive hips forward.',
+      details: 'Hamstrings, glutes, and back.\n• Keep weights close to your legs the entire way.\n• Neutral neck aligned with your torso.'
+    },
+    st_se_vadpress: {
+      name: 'Standing Dumbbell Calf Raise',
+      skipLabel: 'Standing Equipment A: Calf raise (dumbbells)',
+      pushText: 'PRESS UP',
+      instruction: 'Stand steadily holding dumbbells at your sides (or one dumbbell + hand support). Rise onto your toes (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Use heavier dumbbells (or one dumbbell and one leg at a time with support). Press up (2 sec) and lower slowly (3 sec).',
+      details: 'Calves and grip strength.\n• Stand near a wall or chair if you prefer one hand for balance.'
+    },
+    st_se_utfall_v: {
+      name: 'Dumbbell Split Squat – Left',
+      skipLabel: 'Standing Equipment B: Split squat (left + right)',
+      pushText: 'LOWER & UP',
+      instruction: 'Stand in a split stance with dumbbells at your sides (left foot forward). Lower straight down (3 sec) and press up through the front foot (3 sec).',
+      hardInstruction: 'Use heavier dumbbells with left foot forward. Lower deeply with an upright torso, pause briefly, and press up steadily.',
+      details: 'Quads, glutes, and balance.\n• You can also hold one dumbbell and use the other hand on a support.\n• Keep front knee aligned over toes.'
+    },
+    st_se_utfall_h: {
+      name: 'Dumbbell Split Squat – Right',
+      skipLabel: 'Standing Equipment B: Split squat (left + right)',
+      pushText: 'LOWER & UP',
+      instruction: 'Stand in a split stance with dumbbells at your sides (right foot forward). Lower straight down (3 sec) and press up through the front foot (3 sec).',
+      hardInstruction: 'Use heavier dumbbells with right foot forward. Lower deeply with an upright torso, pause briefly, and press up steadily.',
+      details: 'Quads, glutes, and balance.\n• You can also hold one dumbbell and use the other hand on a support.\n• Keep front knee aligned over toes.'
+    },
+    st_se_rodd: {
+      name: 'Standing Band Row',
+      skipLabel: 'Standing Equipment B: Row (band)',
+      pushText: 'PULL',
+      instruction: 'Anchor the band in front of you at waist height. Stand with soft knees, pull elbows back squeezing shoulder blades together (3 sec), release slowly (3 sec).',
+      hardInstruction: 'Use a heavier band and pause 1 sec with shoulder blades squeezed together before controlling back (3 sec).',
+      details: 'Upper back, rear shoulders, and posture.\n• Keep shoulders relaxed away from ears and chest gently lifted.'
+    },
+    st_se_sidosteg_v: {
+      name: 'Standing Loop-Band Hip Abduction – Left',
+      skipLabel: 'Standing Equipment B: Loop-band abduction (left + right)',
+      pushText: 'LIFT',
+      instruction: 'Loop band around thighs or ankles with light chair support. Lift your left leg out to the side (2 sec) and control back (3 sec).',
+      hardInstruction: 'Use a heavier loop band (lifting left leg). Keep pelvis level, pause 1 sec at the top, and control back (3 sec).',
+      details: 'Outer hip and glutes (gluteus medius).\n• Keep toes pointing straight forward without leaning sideways.'
+    },
+    st_se_sidosteg_h: {
+      name: 'Standing Loop-Band Hip Abduction – Right',
+      skipLabel: 'Standing Equipment B: Loop-band abduction (left + right)',
+      pushText: 'LIFT',
+      instruction: 'Loop band around thighs or ankles with light chair support. Lift your right leg out to the side (2 sec) and control back (3 sec).',
+      hardInstruction: 'Use a heavier loop band (lifting right leg). Keep pelvis level, pause 1 sec at the top, and control back (3 sec).',
+      details: 'Outer hip and glutes (gluteus medius).\n• Keep toes pointing straight forward without leaning sideways.'
+    },
+    st_se_vadpress_b: {
+      name: 'Standing Dumbbell Calf Raise',
+      skipLabel: 'Standing Equipment B: Calf raise (dumbbells)',
+      pushText: 'PRESS UP',
+      instruction: 'Stand steadily holding dumbbells at your sides (or one dumbbell + support). Rise onto your toes (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Use heavier dumbbells or work one leg at a time with support. Press up (2 sec) and lower slowly (3 sec).',
+      details: '2×/week calf training in the standing equipment track.\n• Press straight over the balls of your feet.'
+    },
     gp_slide_v: {
       name: 'Side Slide – Left',
       instruction: 'Stand with support as needed. Slide your left foot out to the side with a straight leg and toes forward, soft standing knee. Pull back with light pressure into the floor.',
@@ -667,6 +840,10 @@
     if (name === 'Styrka B (Kroppsvikt)' || name === 'CHOP Original B') return 'Strength B (Bodyweight)';
     if (name === 'Styrka A (Redskap)' || name === 'CHOP Styrka A') return 'Strength A (Equipment)';
     if (name === 'Styrka B (Redskap)' || name === 'CHOP Styrka B') return 'Strength B (Equipment)';
+    if (name === 'Stående A (Kroppsvikt)') return 'Standing A (Bodyweight)';
+    if (name === 'Stående B (Kroppsvikt)') return 'Standing B (Bodyweight)';
+    if (name === 'Stående A (Redskap)') return 'Standing A (Equipment)';
+    if (name === 'Stående B (Redskap)') return 'Standing B (Equipment)';
     if (name === 'CHOP: Cykling') return 'Cardio: Cycling';
     if (name === 'CHOP: Rodd') return 'Cardio: Rowing';
     if (name === 'CHOP: Crosstrainer') return 'Cardio: Elliptical';

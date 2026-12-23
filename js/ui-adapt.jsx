@@ -682,7 +682,7 @@
   }
 
   // ---------- ADAPT HEMKORT (ZON 2) ----------
-  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartStrength, onChangeLevel, strength, onContinueBase, onOpenCardio }) {
+  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartStrength, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
     const { state, today, actions } = adapt;
     const [showAltStrength, setShowAltStrength] = useState(false);
     const [showQuickRhr, setShowQuickRhr] = useState(false);
@@ -973,6 +973,17 @@
             </button>
           ) : null}
         </div>
+        {onToggleStandingTrack && strength && strength.isStandingTrack && (
+          <div className="mt-2">
+            <button
+              type="button"
+              onClick={onToggleStandingTrack}
+              className="px-3 py-1 rounded-full text-[10.5px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 hover:bg-amber-400/25 transition-colors"
+            >
+              {tr('⇄ Byt tillbaka till golv & sittande', '⇄ Switch back to Floor & seated')}
+            </button>
+          </div>
+        )}
         {altStrengthItems.length > 0 && (
           <div className="mt-2">
             <button
@@ -1525,6 +1536,33 @@
               ? tr(`Aktuellt tidsmål: ${state.durationMin} → ${info.goalMin} min. Du justerar alltid tiden själv när det känns lagom.`, `Current duration goal: ${state.durationMin} → ${info.goalMin} min. Adjust duration yourself whenever it feels comfortable.`)
               : tr(`Loggat denna vecka: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} pass på ${info.goalMin} min.`, `Logged this week: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} sessions at ${info.goalMin} min.`)}
           </p>
+        )}
+
+        {showStandingPrompt && onToggleStandingTrack && (
+          <div className="rounded-[14px] bg-amber-400/12 border border-amber-300/30 px-3 py-2.5 space-y-2 text-[11px] text-amber-100 leading-snug">
+            <div>
+              <strong>{tr('Steg 4: Prova stående styrka A/B?', 'Stage 4: Try Standing Strength A/B?')}</strong>{' '}
+              {tr('Frivilligt — alla stående övningar kommer först och bål avslutar på golvet. Du kan byta tillbaka när som helst.', 'Optional — all standing moves run first and core finishes on the floor. Switch back anytime.')}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                onClick={onToggleStandingTrack}
+                className="pt-btn-sand px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
+              >
+                {tr('Prova stående', 'Try Standing')}
+              </button>
+              {onDismissStandingPrompt && (
+                <button
+                  type="button"
+                  onClick={onDismissStandingPrompt}
+                  className="pt-btn-soft px-3 py-1.5 rounded-xl text-[10.5px] font-semibold"
+                >
+                  {tr('Behåll golv & sittande', 'Keep Floor & seated')}
+                </button>
+              )}
+            </div>
+          </div>
         )}
 
         {/* PRIMÄRT REKOMMENDERAT BLOCK IDAG (direkt i hjältekortet utan dubbel inramning) */}

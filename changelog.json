@@ -53,6 +53,14 @@
   "web": [
     {
       "date": "2026-12-23",
+      "title": "Seated middle-step & 2-track Standing Strength A/B",
+      "notes": [
+        "Added two seated middle-step exercises (Seated Band Knee Extension and Seated Scapular Pull) to balance the floor-to-seated progression.",
+        "Added two Standing Strength A/B tracks (Bodyweight and Equipment, ordered standing first then floor core) as default for Base Builder and opt-in for ADaPT Stage 4 and CHOP Month 5+ with 1-tap switching back anytime."
+      ]
+    },
+    {
+      "date": "2026-12-23",
       "title": "8-Week Base Builder program",
       "notes": [
         "Added a general-purpose 8-week Base Builder (Basbyggare) program ramping from 30 to 150 min/week of moderate cardio plus 2 strength sessions/week.",

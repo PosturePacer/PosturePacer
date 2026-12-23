@@ -8,7 +8,7 @@ const assert = require('assert');
 const root = path.join(__dirname, '..');
 const ctx = vm.createContext({ console });
 ctx.window = ctx;
-['pots-registry.js', 'exercises-legacy.js', 'exercises-groin.js', 'exercises-chop-strength.js', 'passes.js'].forEach((f) => {
+['pots-registry.js', 'exercises-legacy.js', 'exercises-groin.js', 'exercises-chop-strength.js', 'exercises-standing-strength.js', 'passes.js'].forEach((f) => {
   vm.runInContext(fs.readFileSync(path.join(root, 'js', f), 'utf8'), ctx, { filename: f });
 });
 const POTS = ctx.POTS;
@@ -152,13 +152,44 @@ test('liggande vadersättning ingår endast när sittande är avstängt (både k
   assert.ok(POTS.passIds(POTS.getPassById('chopA'), noSeated).includes('st_eq_vadpress_ligg'));
   assert.ok(POTS.passIds(POTS.getPassById('chopB'), noSeated).includes('st_eq_vadpress_ligg'));
 });
-test('nivå 4 (Standard): alla fyra CHOP-styrkepass tar 20–31 min', () => {
+test('nivå 4 (Standard): alla fyra CHOP-styrkepass tar 20–33 min', () => {
   ALL_CHOP_STRENGTH.forEach((id) => {
+    const m = stMin(id, POTS.DEFAULT_LEVEL);
+    assert.ok(m >= 20 && m <= 33, id + ' ' + m.toFixed(1));
+  });
+});
+test('sittande mellansteg: st_a_benspark_band och st_p_skulderdrag ingår i chopA resp. chopOrigB', () => {
+  assert.ok(stIds('chopA').includes('st_a_benspark_band'));
+  assert.ok(stIds('chopOrigB').includes('st_p_skulderdrag'));
+  assert.strictEqual(POTS.EXERCISE_BANK.st_a_benspark_band.posture, 'sittande');
+  assert.strictEqual(POTS.EXERCISE_BANK.st_p_skulderdrag.posture, 'sittande');
+});
+test('Stående styrka A/B (två spår): alla övningar finns, stående → liggande ordning, 20–31 min (nivå 4), A→B→A→B', () => {
+  const STANDING = ['standingOrigA', 'standingOrigB', 'standingA', 'standingB'];
+  STANDING.forEach((id) => {
+    const p = POTS.getPassById(id);
+    assert.ok(p && p.standingStrength && p.countsAsChopStrength && !p.chopStrength, id);
+    const ids = stIds(id);
+    ids.forEach((exId) => {
+      const ex = POTS.EXERCISE_BANK[exId];
+      assert.ok(ex, exId);
+      assert.strictEqual(ex.fixedDose, true, exId);
+      assert.ok(['stående', 'liggande'].indexOf(ex.posture) !== -1, exId + ': ' + ex.posture);
+    });
+    const postures = ids.map((x) => POTS.EXERCISE_BANK[x].posture).join(',');
+    assert.ok(/^(stående,)+(liggande,)*liggande$/.test(postures), id + ': ' + postures);
     const m = stMin(id, POTS.DEFAULT_LEVEL);
     assert.ok(m >= 20 && m <= 31, id + ' ' + m.toFixed(1));
   });
+  assert.strictEqual(POTS.nextStandingStrengthId([], 'protocol'), 'standingOrigA');
+  assert.strictEqual(POTS.nextStandingStrengthId([{ name: 'Stående A (Kroppsvikt)' }], 'protocol'), 'standingOrigB');
+  assert.strictEqual(POTS.nextStandingStrengthId([{ name: 'Stående B (Kroppsvikt)' }], 'protocol'), 'standingOrigA');
+  assert.strictEqual(POTS.nextStandingStrengthId([], 'equipment'), 'standingA');
+  assert.strictEqual(POTS.nextStandingStrengthId([{ name: 'Stående A (Redskap)' }], 'equipment'), 'standingB');
+  assert.strictEqual(POTS.nextStandingStrengthId([{ name: 'Stående A (Redskap)' }], 'mix'), 'standingB');
+  assert.strictEqual(POTS.nextStandingStrengthId([{ name: 'Stående B (Redskap)' }], 'mix'), 'standingOrigA');
 });
-test('tiden ökar för varje steg över 1–8, och nivå 8 är högst ~45 min', () => {
+test('tiden ökar för varje steg över 1–8, och nivå 8 är högst ~48 min', () => {
   ALL_CHOP_STRENGTH.forEach((id) => {
     let prev = 0;
     for (let l = 1; l <= POTS.MAX_LEVEL; l++) {
@@ -166,7 +197,7 @@ test('tiden ökar för varje steg över 1–8, och nivå 8 är högst ~45 min', 
       assert.ok(m > prev, id + ' nivå ' + l + ': ' + m.toFixed(1) + ' <= ' + prev.toFixed(1));
       prev = m;
     }
-    assert.ok(prev <= 45, id + ' nivå 8: ' + prev.toFixed(1));
+    assert.ok(prev <= 48, id + ' nivå 8: ' + prev.toFixed(1));
   });
 });
 test('nivå styr set, reps och svårare variant över 1–8', () => {
@@ -299,7 +330,7 @@ test('dagssammanfattning: entryDurationInfo, loadsForDate och summarizePerformed
   // Äldre styrkepass utan minutes beräknas som estimat från performedIds
   const est = POTS.entryDurationInfo({ name: 'CHOP Styrka A', performedIds: POTS.getPassById('chopA').ids, level: 3 }, null, POTS.EXERCISE_BANK);
   assert.strictEqual(est.estimated, true);
-  assert.ok(est.minutes >= 25 && est.minutes <= 31, String(est.minutes));
+  assert.ok(est.minutes >= 25 && est.minutes <= 34, String(est.minutes));
   // Äldre pass utan performedIds faller tillbaka på pass.duration
   assert.deepStrictEqual(plain(POTS.entryDurationInfo({ name: 'Pass 2: Styrka' }, null, POTS.EXERCISE_BANK)), { minutes: 25, estimated: true });
 
@@ -467,9 +498,9 @@ test('tidsjusteringar (bromstid, aktiv fas, rep-vila): CHOP, äldre pass, gruppe
   assert.strictEqual(POTS.effDur(mageOverridden, 1, false), 30);
   assert.strictEqual(POTS.effDur(mageOverridden, 8, false), 30);
 
-  // Gruppering: CHOP A slår ihop vänster/höger-par (9 id -> 7 grupper), Pass 3 dedubblerar upprepade varv
+  // Gruppering: CHOP A slår ihop vänster/höger-par (10 id -> 8 grupper), Pass 3 dedubblerar upprepade varv
   const groupsA = POTS.groupPassExercisesForTiming(chopA, POTS.EXERCISE_BANK, {});
-  assert.strictEqual(groupsA.length, 7);
+  assert.strictEqual(groupsA.length, 8);
   const benpressGroup = groupsA.find(g => g.key === 'st_a_benpress');
   assert.ok(benpressGroup && benpressGroup.isPair);
   assert.deepStrictEqual(plain(benpressGroup.ids), ['st_a_benpress_v', 'st_a_benpress_h']);

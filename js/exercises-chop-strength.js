@@ -135,6 +135,16 @@
     details: 'Bålstabilitet.\n• Armbågarna rakt under axlarna, blicken i golvet för neutral nacke.\n• Spänn mage och säte lätt så höften inte sjunker. Andas jämnt – gå ner på knä om ryggen tar över.',
     gif: 'assets/exercises/st_a_plankan.gif'
   });
+  add('st_a_benspark_band', {
+    posture: 'sittande', name: 'Sittande benspark med band', skipKey: 'st_a_benspark_band', skipLabel: 'A: Sittande benspark (band)',
+    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [6, 8, 8, 10, 10, 10, 12, 12], baseDuration: 4, repPause: 0, brakeTime: 2, pushText: 'STRÄCK & HÅLL',
+    equipment: EQ.band, loadMode: 'band',
+    instruction: 'Sitt upprätt på en stadig stol med bandet fäst lågt runt fotleden. Sträck ut ett ben lugnt (3 sek) och bromsa tillbaka (2 sek). Växla ben varje rep.',
+    hardInstruction: 'Sitt upprätt med kraftigare band runt fotleden. Sträck ut ett ben, håll 1 sek i toppen och bromsa tillbaka (2 sek). Växla ben varje rep.',
+    details: 'Framsida lår och sittande knäkontroll.\n• Håll höfter och knän i ca 90°, spänn magen lätt och håll ryggen rak.\n• Sträck mjukt utan att låsa knäleden.',
+    hardExtra: { equipment: { name: 'Kraftigare gummiband', color: 'blue' } },
+    gif: 'assets/exercises/st_a_benspark_band.gif'
+  });
   add('st_a_vadpress', {
     posture: 'sittande', name: 'Sittande vadpress med hantlar', skipKey: 'st_a_vadpress', skipLabel: 'A: Sittande vadpress (hantlar)',
     sets: SETS, reps: [8, 9, 10, 10, 11, 12, 12, 14], baseDuration: 5, brakeTime: 3, pushText: 'PRESSA UPP', equipment: EQ.dumbbell, loadMode: 'weight', loadPerSide: true, loadSideUnit: 'hantel',
@@ -311,6 +321,14 @@
     hardInstruction: 'Ligg på {sida} sidan med raka ben och armbågen rakt under axeln. Lyft höften till en rak linje från fot till axel och håll.',
     details: 'Sidobål och höftstabilitet.\n• Håll huvudet i linje med ryggraden och andas jämnt under hela hållet.\n• Gå ner på knä om skuldran eller ländryggen blir trött.',
     gif: 'assets/exercises/st_p_sidoplanka_{side}.gif'
+  });
+  add('st_p_skulderdrag', {
+    posture: 'sittande', name: 'Sittande skulderdrag (kroppsvikt)', skipKey: 'st_p_skulderdrag', skipLabel: 'Kroppsvikt B: Skulderdrag',
+    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [8, 8, 10, 10, 10, 12, 12, 12], baseDuration: 4, repPause: 0, brakeTime: 2, pushText: 'DRA BAK',
+    instruction: 'Sitt upprätt på en stadig stol med armarna sträckta rakt fram i axelhöjd. Dra armbågarna rakt bakåt och kläm ihop skulderbladen (3 sek), släpp lugnt fram (2 sek).',
+    hardInstruction: 'Sitt upprätt och håll ihop skulderbladen 2 sek i bakre läget innan du långsamt för armarna fram (2 sek).',
+    details: 'Övre rygg, bakre axlar och hållning utan redskap.\n• Håll axlarna sänkta bort från öronen.\n• Spänn magen lätt så ryggen inte svankar.',
+    gif: 'assets/exercises/st_p_skulderdrag.gif'
   });
   add('st_p_marsch', {
     posture: 'sittande', name: 'Sittande marsch', skipKey: 'st_p_marsch', skipLabel: 'Kroppsvikt B: Sittande marsch',

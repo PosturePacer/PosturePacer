@@ -10,10 +10,14 @@
     back: { name: 'Övre rygg', posture: 'sittande', bilateral: true, gif: 'assets/exercises/str_back_{side}.gif', instruction: 'Sitt stadigt med korsade armar. Vrid överkroppen lugnt utan att flytta höfterna. Håll 5 s, vila 2 s. Inga ytterlägen.' }
   };
   var mapping = {
-    st_a_bro: ['glute'], st_a_benpress: ['quad', 'glute'], st_a_brostpress: ['chest'], st_a_sidolyft: ['glute'], st_a_vadpress: ['calf'],
+    st_a_bro: ['glute'], st_a_benpress: ['quad', 'glute'], st_a_brostpress: ['chest'], st_a_sidolyft: ['glute'], st_a_benspark_band: ['quad'], st_a_vadpress: ['calf'],
     st_b_raka_ben: ['quad'], st_b_mussla: ['glute'], st_b_hamstringcurl: ['ham'], st_b_rodd: ['back'], st_b_vadpress: ['calf'],
     st_p_bro: ['glute'], st_p_knapress: ['glute', 'quad'], st_p_sidolyft: ['glute'], st_p_benspark: ['quad'], st_p_vadpress_a: ['calf'],
-    st_p_raka_ben: ['quad'], st_p_mussla: ['glute'], st_p_marsch: ['quad'], st_p_vadpress_b: ['calf'],
+    st_p_raka_ben: ['quad'], st_p_mussla: ['glute'], st_p_skulderdrag: ['back'], st_p_marsch: ['quad'], st_p_vadpress_b: ['calf'],
+    st_sp_knaboj: ['quad', 'glute'], st_sp_armhavning: ['chest'], st_sp_hoftfallning: ['ham', 'glute'], st_sp_vadpress: ['calf'],
+    st_sp_utfall: ['quad', 'glute'], st_sp_sidosteg: ['glute'], st_sp_vadpress_b: ['calf'],
+    st_se_knaboj: ['quad', 'glute'], st_se_brostpress: ['chest'], st_se_rdl: ['ham', 'glute'], st_se_vadpress: ['calf'],
+    st_se_utfall: ['quad', 'glute'], st_se_rodd: ['back'], st_se_sidosteg: ['glute'], st_se_vadpress_b: ['calf'],
     vadpress: ['calf'], benpress_hsr: ['quad', 'glute'], sidolyft_v_fri: ['glute'], sidolyft_h_fri: ['glute'], hoftlyft_sma: ['glute', 'ham']
   };
   function build(context, postures) {
