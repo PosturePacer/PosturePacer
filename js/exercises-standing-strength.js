@@ -99,7 +99,7 @@
     instruction: 'Stå höftbrett med händerna på höfterna och mjuka knän. Skjut höften bakåt med rak rygg (3 sek) och pressa fram höften upp (2 sek).',
     hardInstruction: 'Korsa armarna över bröstet (eller händerna vid öronen). Fäll kontrollerat tills det sträcker lätt i baksida lår och pressa upp med sätet.',
     details: 'Baksida lår, säte och ryggsträckare.\n• Tänk "stänga en låda med rumpan" snarare än att böja i ryggen.\n• Håll blicken snett ner framför dig så nacken förblir neutral.',
-    gif: '' // TODO: GIF after image quota -> assets/exercises/st_sp_hoftfallning.gif
+    gif: 'assets/exercises/st_sp_hoftfallning.gif'
   });
   add('st_sp_vadpress', {
     posture: 'stående', name: 'Stående vadpress (med stöd)', skipKey: 'st_sp_vadpress', skipLabel: 'Stående Kroppsvikt A: Vadpress',
@@ -107,7 +107,7 @@
     instruction: 'Stå med lätt fingerstöd mot stolsrygg eller vägg. Pressa upp högt på tå (2 sek) och bromsa långsamt ner (3 sek).',
     hardInstruction: 'Stå med lätt balansstöd och gör ett ben i taget (eller långsam 3 sek excentrisk sänkning). Pressa upp (2 sek), bromsa ner (3 sek).',
     details: 'Vadmuskler och underbensstyrka.\n• Pressa rakt upp över stortådynan utan att rulla ut mot lilltån.\n• Mjuka knän och jämn andning.',
-    gif: '' // TODO: GIF after image quota -> assets/exercises/st_sp_vadpress.gif
+    gif: 'assets/exercises/st_sp_vadpress.gif'
   });
 
   // ================= STÅENDE KROPPSVIKT B =================
@@ -133,7 +133,7 @@
     instruction: 'Stå med lätt fingerstöd mot stolsrygg eller vägg. Pressa upp högt på tå (2 sek) och bromsa långsamt ner (3 sek).',
     hardInstruction: 'Kör ett ben i taget med lätt balansstöd, eller gör en 2 sek paus i toppläget innan du bromsar ner (3 sek).',
     details: 'Vadträning 2×/vecka även i det stående kroppsviktsspåret.\n• Pressa mjukt över stortådynan och sänk hela vägen ner.',
-    gif: '' // TODO: GIF after image quota -> assets/exercises/st_sp_vadpress.gif
+    gif: 'assets/exercises/st_sp_vadpress.gif'
   });
 
   // ================= STÅENDE REDSKAP A =================
