@@ -15,6 +15,7 @@ import android.bluetooth.BluetoothGattDescriptor;
 import android.bluetooth.BluetoothGattService;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
+import android.bluetooth.BluetoothStatusCodes;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
 import android.bluetooth.le.ScanFilter;
@@ -59,6 +60,7 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -70,12 +72,14 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Queue;
 import java.util.UUID;
 
 public class MainActivity extends Activity {
@@ -97,6 +101,13 @@ public class MainActivity extends Activity {
     private static final UUID UUID_HR_CHAR = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb");
     private static final UUID UUID_CCCD = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb");
 
+    private static final UUID UUID_FTMS_SERVICE = UUID.fromString("00001826-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_FTMS_FEATURE = UUID.fromString("00002acc-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_FTMS_BIKE_DATA = UUID.fromString("00002ad2-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_FTMS_RES_RANGE = UUID.fromString("00002ad6-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_FTMS_POW_RANGE = UUID.fromString("00002ad8-0000-1000-8000-00805f9b34fb");
+    private static final UUID UUID_FTMS_CONTROL = UUID.fromString("00002ad9-0000-1000-8000-00805f9b34fb");
+
     private FrameLayout rootView;
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
@@ -110,6 +121,16 @@ public class MainActivity extends Activity {
     private final LinkedHashMap<String, BluetoothDevice> discoveredHrDevices = new LinkedHashMap<>();
     private AlertDialog blePickerDialog;
     private boolean blePickerScheduled = false;
+
+    private BluetoothGatt bikeGatt;
+    private BluetoothLeScanner bikeScanner;
+    private boolean bikeScanning = false;
+    private boolean bikeScanAll = false;
+    private final LinkedHashMap<String, BluetoothDevice> discoveredBikeDevices = new LinkedHashMap<>();
+    private AlertDialog bikePickerDialog;
+    private boolean bikePickerScheduled = false;
+    private final Queue<Runnable> bikeOpQueue = new ArrayDeque<>();
+    private boolean bikeOpInFlight = false;
 
     private static boolean isTrustedAppUri(Uri uri) {
         if (uri == null) return false;
@@ -556,6 +577,7 @@ public class MainActivity extends Activity {
                 tts = null;
             }
         } catch (Exception ignored) {}
+        closeBikeGattSafe();
         super.onDestroy();
     }
 
@@ -869,6 +891,111 @@ public class MainActivity extends Activity {
             }
             emitBle("{\"status\":\"idle\"}");
         }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public void connectBike(boolean scanAll) {
+            try {
+                if (!hasBluetoothPermissionInternal()) {
+                    requestBluetoothPermission();
+                    emitBikeBle("{\"status\":\"error\",\"error\":\"Please allow Bluetooth permission and try again\"}");
+                    return;
+                }
+                BluetoothManager bm = (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
+                BluetoothAdapter adapter = bm != null ? bm.getAdapter() : null;
+                if (adapter == null || !adapter.isEnabled()) {
+                    emitBikeBle("{\"status\":\"error\",\"error\":\"Please turn on Bluetooth\"}");
+                    return;
+                }
+                bikeScanner = adapter.getBluetoothLeScanner();
+                if (bikeScanner == null) {
+                    emitBikeBle("{\"status\":\"error\",\"error\":\"Could not start Bluetooth scan\"}");
+                    return;
+                }
+                stopBikeScanSafe();
+                synchronized (discoveredBikeDevices) {
+                    discoveredBikeDevices.clear();
+                    bikePickerScheduled = false;
+                }
+                runOnUiThread(() -> {
+                    if (bikePickerDialog != null && bikePickerDialog.isShowing()) {
+                        try { bikePickerDialog.dismiss(); } catch (Exception ignored) {}
+                    }
+                    bikePickerDialog = null;
+                });
+                bikeScanAll = scanAll;
+                bikeScanning = true;
+                emitBikeBle("{\"status\":\"connecting\"}");
+                ScanSettings settings = new ScanSettings.Builder()
+                        .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
+                        .build();
+                if (scanAll) {
+                    bikeScanner.startScan(null, settings, bikeScanCallback);
+                } else {
+                    ScanFilter filter = new ScanFilter.Builder()
+                            .setServiceUuid(new ParcelUuid(UUID_FTMS_SERVICE))
+                            .build();
+                    bikeScanner.startScan(Collections.singletonList(filter), settings, bikeScanCallback);
+                }
+                mainHandler.postDelayed(() -> {
+                    if (bikeScanning) {
+                        int foundCount;
+                        synchronized (discoveredBikeDevices) {
+                            foundCount = discoveredBikeDevices.size();
+                        }
+                        if (foundCount > 0) {
+                            showBikeDevicePicker();
+                        } else {
+                            stopBikeScanSafe();
+                            emitBikeBle("{\"status\":\"error\",\"error\":\"" + (scanAll ? "No Bluetooth devices found nearby" : "No FTMS bike found nearby") + "\"}");
+                        }
+                    }
+                }, 12000);
+            } catch (Exception e) {
+                emitBikeBle("{\"status\":\"error\",\"error\":\"Bluetooth bike scan error\"}");
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public void disconnectBike() {
+            closeBikeGattSafe();
+            emitBikeBle("{\"status\":\"idle\"}");
+        }
+
+        @SuppressLint("MissingPermission")
+        @JavascriptInterface
+        public void writeBikeControlPoint(String base64Payload) {
+            if (base64Payload == null || base64Payload.isEmpty()) return;
+            final byte[] payload;
+            try {
+                payload = Base64.decode(base64Payload, Base64.DEFAULT);
+            } catch (Exception e) {
+                emitBikeBle("{\"status\":\"error\",\"error\":\"Invalid control point payload\"}");
+                return;
+            }
+            final BluetoothGatt g = bikeGatt;
+            if (g == null) return;
+            enqueueBikeOp(() -> {
+                BluetoothGattService svc = g.getService(UUID_FTMS_SERVICE);
+                BluetoothGattCharacteristic ch = svc != null ? svc.getCharacteristic(UUID_FTMS_CONTROL) : null;
+                if (ch == null) {
+                    finishBikeOp();
+                    return;
+                }
+                ch.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
+                boolean ok;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    ok = g.writeCharacteristic(ch, payload, BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT) == BluetoothStatusCodes.SUCCESS;
+                } else {
+                    ch.setValue(payload);
+                    ok = g.writeCharacteristic(ch);
+                }
+                if (!ok) {
+                    finishBikeOp();
+                }
+            });
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -1031,6 +1158,312 @@ public class MainActivity extends Activity {
         mainHandler.post(() -> {
             if (webView != null) {
                 webView.evaluateJavascript("window.__onNativeBle && window.__onNativeBle(" + safeJson + ");", null);
+            }
+        });
+    }
+
+    @SuppressLint("MissingPermission")
+    private void stopBikeScanSafe() {
+        if (bikeScanning && bikeScanner != null) {
+            try { bikeScanner.stopScan(bikeScanCallback); } catch (Exception ignored) {}
+        }
+        bikeScanning = false;
+    }
+
+    @SuppressLint("MissingPermission")
+    private void closeBikeGattSafe() {
+        stopBikeScanSafe();
+        synchronized (bikeOpQueue) {
+            bikeOpQueue.clear();
+            bikeOpInFlight = false;
+        }
+        if (bikeGatt != null) {
+            try {
+                bikeGatt.disconnect();
+                bikeGatt.close();
+            } catch (Exception ignored) {}
+            bikeGatt = null;
+        }
+    }
+
+    private void enqueueBikeOp(Runnable op) {
+        synchronized (bikeOpQueue) {
+            bikeOpQueue.add(op);
+            if (!bikeOpInFlight) {
+                runNextBikeOpLocked();
+            }
+        }
+    }
+
+    private void finishBikeOp() {
+        synchronized (bikeOpQueue) {
+            bikeOpInFlight = false;
+            runNextBikeOpLocked();
+        }
+    }
+
+    private void runNextBikeOpLocked() {
+        Runnable next = bikeOpQueue.poll();
+        if (next == null) {
+            bikeOpInFlight = false;
+            return;
+        }
+        bikeOpInFlight = true;
+        mainHandler.post(() -> {
+            try {
+                next.run();
+            } catch (Exception e) {
+                finishBikeOp();
+            }
+        });
+    }
+
+    @SuppressLint("MissingPermission")
+    private void showBikeDevicePicker() {
+        if (!bikeScanning) return;
+        stopBikeScanSafe();
+        final List<BluetoothDevice> devices;
+        synchronized (discoveredBikeDevices) {
+            devices = new ArrayList<>(discoveredBikeDevices.values());
+        }
+        if (devices.isEmpty()) {
+            emitBikeBle("{\"status\":\"error\",\"error\":\"" + (bikeScanAll ? "No Bluetooth devices found nearby" : "No FTMS bike found nearby") + "\"}");
+            return;
+        }
+        final String[] labels = new String[devices.size()];
+        for (int i = 0; i < devices.size(); i++) {
+            BluetoothDevice d = devices.get(i);
+            String name = d.getName();
+            if (name == null || name.trim().isEmpty()) name = "BLE device";
+            String addr = d.getAddress();
+            String suffix = (addr != null && addr.length() >= 5) ? " (" + addr.substring(addr.length() - 5) + ")" : "";
+            labels[i] = name + suffix;
+        }
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) {
+                emitBikeBle("{\"status\":\"idle\"}");
+                return;
+            }
+            if (bikePickerDialog != null && bikePickerDialog.isShowing()) {
+                try { bikePickerDialog.dismiss(); } catch (Exception ignored) {}
+            }
+            bikePickerDialog = new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Välj träningscykel / Select smart bike")
+                    .setItems(labels, (dialog, which) -> {
+                        if (which >= 0 && which < devices.size()) {
+                            BluetoothDevice selected = devices.get(which);
+                            closeBikeGattSafe();
+                            bikeGatt = selected.connectGatt(MainActivity.this, false, bikeGattCallback);
+                        }
+                    })
+                    .setNegativeButton(android.R.string.cancel, (dialog, which) -> emitBikeBle("{\"status\":\"idle\"}"))
+                    .setOnCancelListener(dialog -> emitBikeBle("{\"status\":\"idle\"}"))
+                    .show();
+        });
+    }
+
+    private final ScanCallback bikeScanCallback = new ScanCallback() {
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onScanResult(int callbackType, ScanResult result) {
+            if (!bikeScanning) return;
+            BluetoothDevice device = result.getDevice();
+            if (device == null) return;
+            String addr = device.getAddress();
+            if (addr == null) return;
+            if (bikeScanAll) {
+                String name = device.getName();
+                if (name == null || name.trim().isEmpty()) return;
+            }
+            boolean shouldSchedule = false;
+            synchronized (discoveredBikeDevices) {
+                discoveredBikeDevices.put(addr, device);
+                if (!bikePickerScheduled) {
+                    bikePickerScheduled = true;
+                    shouldSchedule = true;
+                }
+            }
+            if (shouldSchedule) {
+                mainHandler.postDelayed(() -> showBikeDevicePicker(), 2200);
+            }
+        }
+    };
+
+    private void emitBikePacketEvent(String eventName, byte[] data) {
+        if (data == null || data.length == 0) return;
+        try {
+            JSONObject obj = new JSONObject();
+            obj.put("event", eventName);
+            obj.put("packet", Base64.encodeToString(data, Base64.NO_WRAP));
+            emitBikeBle(obj.toString());
+        } catch (Exception ignored) {}
+    }
+
+    private void handleBikeCharacteristicValue(BluetoothGattCharacteristic ch, byte[] data) {
+        if (ch == null || data == null) return;
+        UUID uuid = ch.getUuid();
+        if (UUID_FTMS_BIKE_DATA.equals(uuid)) {
+            emitBikePacketEvent("bike_data", data);
+        } else if (UUID_FTMS_CONTROL.equals(uuid)) {
+            emitBikePacketEvent("control_response", data);
+        } else if (UUID_FTMS_FEATURE.equals(uuid)) {
+            emitBikePacketEvent("feature", data);
+        } else if (UUID_FTMS_RES_RANGE.equals(uuid)) {
+            emitBikePacketEvent("resistance_range", data);
+        } else if (UUID_FTMS_POW_RANGE.equals(uuid)) {
+            emitBikePacketEvent("power_range", data);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void enqueueBikeRead(BluetoothGatt gatt, BluetoothGattService svc, UUID charUuid) {
+        BluetoothGattCharacteristic ch = svc.getCharacteristic(charUuid);
+        if (ch == null) return;
+        enqueueBikeOp(() -> {
+            if (!gatt.readCharacteristic(ch)) {
+                finishBikeOp();
+            }
+        });
+    }
+
+    @SuppressLint("MissingPermission")
+    private void enqueueBikeSubscribe(BluetoothGatt gatt, BluetoothGattService svc, UUID charUuid, boolean indicate) {
+        BluetoothGattCharacteristic ch = svc.getCharacteristic(charUuid);
+        if (ch == null) return;
+        enqueueBikeOp(() -> {
+            gatt.setCharacteristicNotification(ch, true);
+            BluetoothGattDescriptor desc = ch.getDescriptor(UUID_CCCD);
+            if (desc == null) {
+                finishBikeOp();
+                return;
+            }
+            byte[] val = indicate ? BluetoothGattDescriptor.ENABLE_INDICATION_VALUE : BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE;
+            boolean ok;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                ok = gatt.writeDescriptor(desc, val) == BluetoothStatusCodes.SUCCESS;
+            } else {
+                desc.setValue(val);
+                ok = gatt.writeDescriptor(desc);
+            }
+            if (!ok) {
+                finishBikeOp();
+            }
+        });
+    }
+
+    private final BluetoothGattCallback bikeGattCallback = new BluetoothGattCallback() {
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+            if (newState == BluetoothProfile.STATE_CONNECTED) {
+                String name = gatt.getDevice() != null && gatt.getDevice().getName() != null
+                        ? gatt.getDevice().getName() : "Smart bike";
+                try {
+                    JSONObject obj = new JSONObject();
+                    obj.put("status", "connected");
+                    obj.put("deviceName", name);
+                    emitBikeBle(obj.toString());
+                } catch (Exception e) {
+                    emitBikeBle("{\"status\":\"connected\",\"deviceName\":\"Smart bike\"}");
+                }
+                gatt.discoverServices();
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                synchronized (bikeOpQueue) {
+                    bikeOpQueue.clear();
+                    bikeOpInFlight = false;
+                }
+                if (bikeGatt == gatt) {
+                    try { gatt.close(); } catch (Exception ignored) {}
+                    bikeGatt = null;
+                }
+                emitBikeBle("{\"status\":\"idle\",\"error\":\"Bike disconnected\"}");
+            }
+        }
+
+        @SuppressLint("MissingPermission")
+        @Override
+        public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                emitBikeBle("{\"status\":\"error\",\"error\":\"Service discovery failed\"}");
+                return;
+            }
+            try {
+                JSONArray servicesArr = new JSONArray();
+                List<BluetoothGattService> services = gatt.getServices();
+                if (services != null) {
+                    for (BluetoothGattService s : services) {
+                        JSONObject sObj = new JSONObject();
+                        sObj.put("uuid", s.getUuid().toString().toLowerCase(Locale.ROOT));
+                        JSONArray chArr = new JSONArray();
+                        List<BluetoothGattCharacteristic> chars = s.getCharacteristics();
+                        if (chars != null) {
+                            for (BluetoothGattCharacteristic c : chars) {
+                                chArr.put(c.getUuid().toString().toLowerCase(Locale.ROOT));
+                            }
+                        }
+                        sObj.put("characteristics", chArr);
+                        servicesArr.put(sObj);
+                    }
+                }
+                JSONObject evt = new JSONObject();
+                evt.put("event", "services");
+                evt.put("services", servicesArr);
+                emitBikeBle(evt.toString());
+            } catch (Exception ignored) {}
+
+            BluetoothGattService ftms = gatt.getService(UUID_FTMS_SERVICE);
+            if (ftms != null) {
+                enqueueBikeRead(gatt, ftms, UUID_FTMS_FEATURE);
+                enqueueBikeRead(gatt, ftms, UUID_FTMS_RES_RANGE);
+                enqueueBikeRead(gatt, ftms, UUID_FTMS_POW_RANGE);
+                enqueueBikeSubscribe(gatt, ftms, UUID_FTMS_BIKE_DATA, false);
+                enqueueBikeSubscribe(gatt, ftms, UUID_FTMS_CONTROL, true);
+            }
+        }
+
+        @Override
+        public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                handleBikeCharacteristicValue(characteristic, characteristic.getValue());
+            }
+            finishBikeOp();
+        }
+
+        @Override
+        public void onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, byte[] value, int status) {
+            if (status == BluetoothGatt.GATT_SUCCESS) {
+                handleBikeCharacteristicValue(characteristic, value);
+            }
+            finishBikeOp();
+        }
+
+        @Override
+        public void onDescriptorWrite(BluetoothGatt gatt, BluetoothGattDescriptor descriptor, int status) {
+            finishBikeOp();
+        }
+
+        @Override
+        public void onCharacteristicWrite(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, int status) {
+            finishBikeOp();
+        }
+
+        @Override
+        public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic) {
+            handleBikeCharacteristicValue(characteristic, characteristic.getValue());
+        }
+
+        @Override
+        public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, byte[] value) {
+            handleBikeCharacteristicValue(characteristic, value);
+        }
+    };
+
+    private void emitBikeBle(final String json) {
+        if (json == null) return;
+        final String safeJson = json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029");
+        mainHandler.post(() -> {
+            if (webView != null) {
+                webView.evaluateJavascript("window.__onNativeBikeBle && window.__onNativeBikeBle(" + safeJson + ");", null);
             }
         });
     }

@@ -1386,7 +1386,9 @@
     <script defer src="js/hr-bluetooth.js?v=7"></script>
     <script defer src="js/hr-analysis.js?v=8"></script>
     <script defer src="js/hr-log.js?v=10"></script>
-    <script defer src="js/backup.js?v=13"></script>
+    <script defer src="js/bike-ftms.js?v=1"></script>
+    <script defer src="js/bike-hr-controller.js?v=1"></script>
+    <script defer src="js/backup.js?v=14"></script>
     <script defer src="js/breathing-dsp.js?v=6"></script>
     <script defer src="js/breathing-protocols.js?v=12"></script>
     <script defer src="js/chop-engine.js?v=3"></script>
@@ -1396,6 +1398,7 @@
     <script defer src="js/jsx-loader.js?v=1"></script>
     <script type="text/babel" src="js/ui-shared.jsx?v=36"></script>
     <script type="text/babel" src="js/ui-hr.jsx?v=14"></script>
+    <script type="text/babel" src="js/ui-bike.jsx?v=1"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=41"></script>
     <script type="text/babel" src="js/ui-adapt.jsx?v=39"></script>
     <script type="text/babel" src="js/ui-chop.jsx?v=63"></script>
@@ -1435,7 +1438,7 @@
     <script type="text/babel">
         const { useState, useEffect, useRef, useCallback, useMemo } = React;
         const I18N = window.I18N;
-        const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, useBase, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, OpenCardioSetupView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, BaseHomeCard, BaseSetupView, BaseProgramView, BaseSettingsSection, HrSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
+        const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, useBase, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, OpenCardioSetupView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, BaseHomeCard, BaseSetupView, BaseProgramView, BaseSettingsSection, HrSettingsSection, BikeSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
 
         const PHASES = {
           NOT_STARTED: 'NOT_STARTED',
@@ -2328,9 +2331,9 @@
                     "Check with a physician or physiotherapist before starting a new exercise routine — especially if you have a medical condition, take medications affecting heart rate or blood pressure, or are returning to activity after illness or a long break. Graded exercise is not right for everyone: some people worsen noticeably or lastingly after exertion (e.g. with PEM / ME/CFS), and if you experience dizziness, faintness, or orthostatic symptoms, those should be evaluated by a doctor first to rule out underlying cardiovascular or other causes."
                   )}</p>
 
-                  <p><strong className="text-white">{tr("3. Puls & AI är bara hjälpmedel", "3. Heart rate & AI are aids only")}</strong><br/>{tr(
-                    "Konsumentpulsmätare och pulszoner är ungefärliga riktmärken, inte medicinsk övervakning. Valfria AI-funktioner sker via externa tjänster och kan tolka fel — kontrollera alltid doser, tider och bilder mot ditt originalprogram.",
-                    "Consumer heart rate monitors and zones are approximate guides, not medical monitoring. Optional AI features use external services and may make mistakes — always verify doses, timings, and visuals against your original program."
+                  <p><strong className="text-white">{tr("3. Puls, smart cykel & AI är bara hjälpmedel", "3. Heart rate, smart bike & AI are aids only")}</strong><br/>{tr(
+                    "Konsumentpulsmätare och pulszoner är ungefärliga riktmärken, inte medicinsk övervakning. Valfri experimentell styrning av träningsmaskin via Bluetooth (FTMS) är endast ett allmänt bekvämlighetsverktyg utan koppling till maskintillverkare (t.ex. Tunturi) — du ansvarar själv för att stanna eller justera motståndet direkt på maskinen. Valfria AI-funktioner sker via externa tjänster och kan tolka fel — kontrollera alltid doser, tider och bilder mot ditt originalprogram.",
+                    "Consumer heart rate monitors and zones are approximate guides, not medical monitoring. Optional experimental Bluetooth (FTMS) fitness-machine control is a general convenience feature only, unaffiliated with equipment manufacturers (e.g. Tunturi) — you remain responsible for stopping or adjusting resistance on the physical machine. Optional AI features use external services and may make mistakes — always verify doses, timings, and visuals against your original program."
                   )}</p>
 
                   <p><strong className="text-white">{tr("4. Avbryt vid varningssignaler (även vid andningsövningar)", "4. Stop on warning signs (including breathing exercises)")}</strong><br/>{tr(
@@ -4600,6 +4603,7 @@
                         ) : settingsTab === 'pulse' ? (
                           <div className="space-y-4">
                             <HrSettingsSection onOpenHistory={() => { setHrHistoryReturnView('settings'); setView('hr_history'); }} />
+                            <BikeSettingsSection />
                             <button
                               type="button"
                               onClick={() => openSettingsSection('program', { openZones: true })}

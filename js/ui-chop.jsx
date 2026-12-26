@@ -16,6 +16,7 @@
     FlowHeader, FlowHero, Notice, ChoiceGroup, SourcesDisclosure,
     ExerciseRing, StrengthLevelSlider, useScreenWakeLock,
     useHrMonitor, HrLine, HrConnect, HrSummary, HrHeaderButton,
+    useBike, BikeCardioBar,
     PreCardioWarmupSelect, resolvePreCardioWarmup, RoutinePlayer,
     ProgramSwitchPill, StartStageHelper, PostureHrExplainer, AdaptSymptomPicker,
     tr, LangToggle, ThemePicker, AndroidAppCard, ProtocolReferencesCard, RpeInfoModal
@@ -1124,6 +1125,19 @@
     }
     const lastHrSaveRef = useRef(0);
 
+    // Experimentell smart cykel (FTMS): endast aktiv när användaren aktiverat och bekräftat funktionen.
+    const bikeFTMS = window.BikeFTMS;
+    const bikeEnabled = !!(bikeFTMS && bikeFTMS.isAckAccepted() && bikeFTMS.getPrefs().enabled && useBike && BikeCardioBar);
+    const bikePrefs = bikeEnabled ? bikeFTMS.getPrefs() : null;
+    const bikeState = (bikeFTMS && useBike) ? useBike() : null;
+    const [autoBikeOn, setAutoBikeOn] = useState(() => !!(bikeEnabled && bikePrefs && bikePrefs.autoDefault));
+    const [bikeReason, setBikeReason] = useState('inactive');
+    const bikeCtrlRef = useRef(null);
+    if (!bikeCtrlRef.current && window.BikeHrController) {
+      bikeCtrlRef.current = window.BikeHrController.createController();
+    }
+    const lastBikeEvalRef = useRef(0);
+
     useScreenWakeLock(timer.running);
 
     const activityLabel = (act) => I18N ? I18N.txActivity(act, window.ChopStretch.activities[act]) : window.ChopStretch.activities[act];
@@ -1317,6 +1331,79 @@
           else if (cue === 'above') audio.cue('zoneAbove');
           else if (cue === 'below') audio.cue('zoneBelow');
         }
+      }
+    });
+
+    const handleBikeManualStep = (delta) => {
+      if (!bikeEnabled || !bikeState || !bikePrefs || !bikeState.hasFtms) return;
+      const bike = bikeFTMS.getBike();
+      if (bikeCtrlRef.current) bikeCtrlRef.current.noteManualOverride(Date.now(), 30);
+      setBikeReason('manual_cooldown');
+      if (bikePrefs.controlMode === 'power') {
+        const curW = bikeState.targetWatts != null
+          ? bikeState.targetWatts
+          : (bikeState.telemetry.powerW != null ? Math.round(bikeState.telemetry.powerW) : bikePrefs.minWatts);
+        bike.setTargetWatts(curW + delta * bikePrefs.wattStep);
+      } else {
+        const curL = bikeState.targetResistance != null
+          ? bikeState.targetResistance
+          : (bikeState.telemetry.resistance != null ? Math.round(bikeState.telemetry.resistance) : bikePrefs.minResistance);
+        bike.setTargetResistance(curL + delta);
+      }
+    };
+
+    // Experimentell automatisk HR-zonstyrning för ansluten FTMS-cykel.
+    useEffect(() => {
+      if (!bikeEnabled || !bikeState || !bikePrefs || !bikeCtrlRef.current) return;
+      if (bikeState.status !== 'connected' || !bikeState.hasFtms || !autoBikeOn) {
+        if (bikeReason !== 'inactive') setBikeReason('inactive');
+        return;
+      }
+      if (!timer.running || finished) {
+        if (bikeReason !== 'inactive') setBikeReason('inactive');
+        return;
+      }
+      const nowMs = Date.now();
+      if (nowMs - lastBikeEvalRef.current < 900) return;
+      lastBikeEvalRef.current = nowMs;
+
+      const isPower = bikePrefs.controlMode === 'power';
+      const curLevel = bikeState.targetResistance != null
+        ? bikeState.targetResistance
+        : (bikeState.telemetry.resistance != null ? Math.round(bikeState.telemetry.resistance) : bikePrefs.minResistance);
+      const curWatts = bikeState.targetWatts != null
+        ? bikeState.targetWatts
+        : (bikeState.telemetry.powerW != null ? Math.round(bikeState.telemetry.powerW) : bikePrefs.minWatts);
+
+      const res = bikeCtrlRef.current.update({
+        nowMs,
+        running: timer.running,
+        paused: !timer.running || finished,
+        betaBlocker: beta,
+        segZone: seg.zone,
+        segKey: segIdx,
+        target,
+        tolerance: zoneTolerance,
+        hrBpm: evalBpm,
+        hrTs: hr.ts,
+        hrContact: hr.contact,
+        cadenceRpm: bikeState.telemetry.cadenceRpm,
+        currentLevel: curLevel,
+        currentWatts: curWatts,
+        mode: bikePrefs.controlMode,
+        caps: isPower
+          ? { min: bikePrefs.minWatts, max: bikePrefs.maxWatts }
+          : { min: bikePrefs.minResistance, max: bikePrefs.maxResistance },
+        minStep: isPower ? bikePrefs.wattStep : 1,
+        stepUpSec: bikePrefs.stepUpSec,
+        stepDownSec: bikePrefs.stepDownSec,
+        graceSec: bikePrefs.graceSec
+      });
+      if (res && res.reason && res.reason !== bikeReason) setBikeReason(res.reason);
+      if (res && (res.action === 'up' || res.action === 'down')) {
+        const bike = bikeFTMS.getBike();
+        if (isPower) bike.setTargetWatts(res.value);
+        else bike.setTargetResistance(res.value);
       }
     });
 
@@ -1817,6 +1904,18 @@
                 )
               ) : null}
               <div className="mb-3"><HrConnect hr={hr} compact={true} /></div>
+              {bikeEnabled && bikeState && bikePrefs && (
+                <BikeCardioBar
+                  bikeState={bikeState}
+                  prefs={bikePrefs}
+                  autoOn={autoBikeOn}
+                  onToggleAuto={() => setAutoBikeOn(v => !v)}
+                  onStepDown={() => handleBikeManualStep(-1)}
+                  onStepUp={() => handleBikeManualStep(1)}
+                  statusReason={bikeReason}
+                  activity={timer.activity}
+                />
+              )}
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="pt-surface-soft border border-white/[0.06] rounded-[16px] p-3">

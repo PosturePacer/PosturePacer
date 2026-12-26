@@ -1,6 +1,14 @@
 {
   "apk": [
     {
+      "version": "2.0.42",
+      "versionCode": 43,
+      "date": "2026-12-26",
+      "notes": [
+        "Added experimental Bluetooth FTMS (0x1826) smart-bike BLE bridge alongside the heart rate monitor, including store test scanning and GATT diagnostics."
+      ]
+    },
+    {
       "version": "2.0.41",
       "versionCode": 42,
       "date": "2026-12-17",
@@ -51,6 +59,16 @@
     }
   ],
   "web": [
+    {
+      "date": "2026-12-26",
+      "title": "Experimental Bluetooth FTMS smart bike control",
+      "notes": [
+        "Added optional opt-in Bluetooth FTMS (0x1826) support with an unofficial Tunturi Signature E50 preset and a generic FTMS profile (off by default, behind an experimental safety acknowledgment).",
+        "Added a Store Test & GATT Diagnostics tool in Settings → Pulse with live telemetry, manual level/watt tests, resistance encoding selector, and copyable report.",
+        "Added a safety-first HR-zone auto-controller bar in the cardio timer with asymmetric stepping, hard caps, fail-safes (warmup, recovery, stale HR, low cadence, beta-blocker mode), and manual override.",
+        "Updated in-app disclaimer and Privacy Policy & Terms to cover optional experimental local-only fitness-machine control."
+      ]
+    },
     {
       "date": "2026-12-26",
       "title": "Heart rate & sensor connect on every exercise screen",

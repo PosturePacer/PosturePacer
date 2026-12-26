@@ -1,8 +1,8 @@
 {
   "sv": [
-    "Styrketräningens bakgrundsnotis visar nu tydligt både press- och bromsfas (BROMSA i orange med egen nedräkning/förlopp) och spelar en tydligare bromston när bromsfasen börjar."
+    "Lagt till experimentellt Bluetooth FTMS-stöd (0x1826) för smarta träningscyklar (t.ex. Tunturi Signature E50) parallellt med pulsmätaren, inklusive butikstest och GATT-diagnostik."
   ],
   "en": [
-    "Strength workout background notification now splits reps visually into push and eccentric/brake phases (with separate countdown and progress) and plays a clearer brake audio cue."
+    "Added experimental Bluetooth FTMS (0x1826) smart-bike BLE bridge alongside the heart rate monitor, including store test scanning and GATT diagnostics."
   ]
 }

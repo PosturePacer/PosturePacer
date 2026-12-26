@@ -16,7 +16,7 @@ const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'posturepacer-dist-'));
 try {
   const summary = build({ quiet: true, outDir: tmpOut });
 
-  assert.strictEqual(summary.compiledCount, 9, 'Expected 8 external UI files + 1 inline script');
+  assert.strictEqual(summary.compiledCount, 10, 'Expected 9 external UI files + 1 inline script');
 
   const html = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
   assert.ok(!/type=["']text\/(?:babel|jsx)["']/.test(html), 'dist/index.html must not contain text/babel scripts');
@@ -26,7 +26,7 @@ try {
 
   // Verify every compiled script tag points to an existing, valid JS file in dist/
   const compiledTags = [...html.matchAll(/<script\s+defer\s+src="(js\/[^"]+\.compiled\.js)\?v=([^"]+)"><\/script>/g)];
-  assert.strictEqual(compiledTags.length, 9, 'Expected 9 deferred compiled script tags in dist/index.html');
+  assert.strictEqual(compiledTags.length, 10, 'Expected 10 deferred compiled script tags in dist/index.html');
   for (const [, relPath] of compiledTags) {
     const full = path.join(tmpOut, relPath);
     assert.ok(fs.existsSync(full), 'Missing compiled output: ' + relPath);
@@ -61,12 +61,14 @@ try {
     'js/vendor/react-dom-18.3.1.min.js',
     'js/vendor/tailwindcss-3.4.17.js',
     'js/i18n.js',
-    'js/pots-registry.js'
+    'js/pots-registry.js',
+    'js/bike-ftms.js',
+    'js/bike-hr-controller.js'
   ]) {
     assert.ok(fs.existsSync(path.join(tmpOut, required)), 'Missing required static file in dist/: ' + required);
   }
 
-  console.log('  ok  scripts/build-vercel.js precompiles all 9 JSX scripts into clean dist/ (' + summary.elapsedMs + ' ms)');
+  console.log('  ok  scripts/build-vercel.js precompiles all 10 JSX scripts into clean dist/ (' + summary.elapsedMs + ' ms)');
   console.log('\n1 passed, 0 failed');
 } finally {
   fs.rmSync(tmpOut, { recursive: true, force: true });
