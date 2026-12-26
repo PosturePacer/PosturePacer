@@ -1,0 +1,73 @@
+/*
+ * Dependency-free test for scripts/build-vercel.js
+ * Run: node tests/build-vercel.test.js
+ */
+'use strict';
+
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('vm');
+const { build } = require('../scripts/build-vercel.js');
+
+const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'posturepacer-dist-'));
+
+try {
+  const summary = build({ quiet: true, outDir: tmpOut });
+
+  assert.strictEqual(summary.compiledCount, 9, 'Expected 8 external UI files + 1 inline script');
+
+  const html = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
+  assert.ok(!/type=["']text\/(?:babel|jsx)["']/.test(html), 'dist/index.html must not contain text/babel scripts');
+  assert.ok(!/babel-standalone/.test(html), 'dist/index.html must not reference babel-standalone');
+  assert.ok(!/jsx-loader\.js/.test(html), 'dist/index.html must not reference jsx-loader.js');
+  assert.ok(summary.indexBytes < 120 * 1024, 'dist/index.html should be compact without inline 278KB JSX');
+
+  // Verify every compiled script tag points to an existing, valid JS file in dist/
+  const compiledTags = [...html.matchAll(/<script\s+defer\s+src="(js\/[^"]+\.compiled\.js)\?v=([^"]+)"><\/script>/g)];
+  assert.strictEqual(compiledTags.length, 9, 'Expected 9 deferred compiled script tags in dist/index.html');
+  for (const [, relPath] of compiledTags) {
+    const full = path.join(tmpOut, relPath);
+    assert.ok(fs.existsSync(full), 'Missing compiled output: ' + relPath);
+    const code = fs.readFileSync(full, 'utf8');
+    assert.ok(code.length > 100, 'Compiled file unexpectedly small: ' + relPath);
+    new vm.Script(code, { filename: relPath });
+  }
+
+  // Verify Babel, jsx-loader, raw JSX, docs, tests, scripts, android are excluded from dist/
+  for (const excluded of [
+    'js/vendor/babel-standalone-7.24.7.min.js',
+    'js/jsx-loader.js',
+    'js/ui-shared.jsx',
+    'docs',
+    'tests',
+    'scripts',
+    'android',
+    'AGENTS.md'
+  ]) {
+    assert.ok(!fs.existsSync(path.join(tmpOut, excluded)), 'Should be excluded from dist/: ' + excluded);
+  }
+
+  // Verify essential static assets exist in dist/
+  for (const required of [
+    'index.html',
+    'privacy.html',
+    'manifest.json',
+    'cardio-notification-worker.js',
+    'changelog.json',
+    'android-version.json',
+    'js/vendor/react-18.3.1.min.js',
+    'js/vendor/react-dom-18.3.1.min.js',
+    'js/vendor/tailwindcss-3.4.17.js',
+    'js/i18n.js',
+    'js/pots-registry.js'
+  ]) {
+    assert.ok(fs.existsSync(path.join(tmpOut, required)), 'Missing required static file in dist/: ' + required);
+  }
+
+  console.log('  ok  scripts/build-vercel.js precompiles all 9 JSX scripts into clean dist/ (' + summary.elapsedMs + ' ms)');
+  console.log('\n1 passed, 0 failed');
+} finally {
+  fs.rmSync(tmpOut, { recursive: true, force: true });
+}

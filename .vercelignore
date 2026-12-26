@@ -2,5 +2,6 @@
 docs
 tests
 AGENTS.md
-scripts
+scripts/*.py
+scripts/demo-seed.js
 android

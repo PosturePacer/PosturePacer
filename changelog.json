@@ -63,7 +63,7 @@
       "date": "2026-12-26",
       "title": "Faster app startup",
       "notes": [
-        "Added a lazy React-only JSX loader with IndexedDB caching so repeat launches skip downloading Babel and recompiling UI scripts.",
+        "Precompiled JSX scripts at deploy time so both first-time and repeat launches skip downloading Babel and run plain deferred JS directly.",
         "Deferred startup scripts for instant splash-screen paint, deduplicated initial storage parsing, and tuned Vercel caching for versioned JS assets."
       ]
     },

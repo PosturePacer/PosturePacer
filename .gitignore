@@ -1,6 +1,7 @@
 *.pdf
 node_modules/
 .vercel/
+dist/
 android/.gradle/
 android/build/
 android/app/build/
