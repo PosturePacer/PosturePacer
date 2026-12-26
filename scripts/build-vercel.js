@@ -121,6 +121,17 @@ function build({ rootDir, outDir, quiet } = {}) {
     return `<script${pre}src="${relSrc}?v=${hash}"${post}></script>`;
   });
 
+  // 2c. Content-hash local css/*.css stylesheet links.
+  const cssRe = /<link\b([^>]*?)\bhref=["'](css\/[^"'?]+\.css)(?:\?[^"']*)?["']([^>]*)>/g;
+  html = html.replace(cssRe, (_match, pre, relHref, post) => {
+    const outFull = path.join(dist, relHref);
+    if (!fs.existsSync(outFull)) {
+      throw new Error('Missing CSS asset referenced in index.html: ' + relHref);
+    }
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(outFull)).digest('hex').slice(0, 10);
+    return `<link${pre}href="${relHref}?v=${hash}"${post}>`;
+  });
+
   // 3. Precompile inline <script type="text/babel">...</script> into a hashed .js file.
   let inlineIdx = 0;
   const inlineRe = /<script\b[^>]*\btype=["']text\/(?:babel|jsx)["'][^>]*>([\s\S]*?)<\/script>/g;

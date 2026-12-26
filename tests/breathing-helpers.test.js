@@ -1,0 +1,190 @@
+/*
+ * Dependency-free tests for js/breathing-helpers.js and js/breathing-audio.js
+ * Run: node tests/breathing-helpers.test.js
+ */
+'use strict';
+
+const assert = require('assert');
+const BH = require('../js/breathing-helpers.js');
+globalThis.BreathingHelpers = BH;
+const BA = require('../js/breathing-audio.js');
+const BP = require('../js/breathing-protocols.js');
+
+const enI18n = { isEn: () => true };
+const svI18n = { isEn: () => false };
+
+let passed = 0;
+function test(name, fn) {
+  fn();
+  passed++;
+  console.log('  ok  ' + name);
+}
+
+test('formatPaceShort, formatBpmNum, and formatPaceRhythmCompact handle standard and cyclic_sigh paces', () => {
+  assert.strictEqual(BH.formatPaceShort(null), '6.0 /min');
+  assert.strictEqual(BH.formatPaceShort({ pattern: 'standard', bpm: 6, inhaleSec: 4, holdInSec: 0, exhaleSec: 6, holdOutSec: 0 }), '6.0 /min (4s · 6s)');
+  assert.strictEqual(BH.formatPaceShort({ pattern: 'cyclic_sigh', inhaleSec: 2, inhale2Sec: 1, exhaleSec: 6 }), '2+1s / 6s');
+  assert.strictEqual(BH.formatBpmNum(5.5), '5.5');
+  assert.strictEqual(BH.formatBpmNum(5.25), '5.25');
+  assert.strictEqual(BH.formatBpmNum(NaN), '6.0');
+  assert.strictEqual(BH.formatPaceRhythmCompact({ pattern: 'standard', inhaleSec: 4, holdInSec: 2, exhaleSec: 6, holdOutSec: 1 }, enI18n), '4s in · 2s hold · 6s out · 1s rest');
+  assert.strictEqual(BH.formatPaceRhythmCompact({ pattern: 'standard', inhaleSec: 4, holdInSec: 2, exhaleSec: 6, holdOutSec: 1 }, svI18n), '4s in · 2s paus · 6s ut · 1s vila');
+});
+
+test('audio mode helpers, arrows, labels, and wave dots behave correctly', () => {
+  assert.strictEqual(BH.isContinuousAudioMode('breath_tone'), true);
+  assert.strictEqual(BH.isContinuousAudioMode('chime'), false);
+  assert.strictEqual(BH.nextAudioMode('chime'), 'bowl');
+  assert.strictEqual(BH.nextAudioMode('off'), 'chime');
+  assert.strictEqual(BH.audioModeLabel('bowl', enI18n), 'Singing bowl');
+  assert.strictEqual(BH.breathNotifPhaseLabel('inhale', enI18n), 'Inhale');
+  assert.strictEqual(BH.breathNotifPhaseLabel('exhale', svI18n), 'Andas ut');
+  assert.strictEqual(BH.breathNotifPhaseArrow('inhale'), '↑');
+  assert.strictEqual(BH.breathNotifPhaseArrow('exhale'), '↓');
+  assert.strictEqual(BH.breathWaveDots(0), '○○○○○');
+  assert.strictEqual(BH.breathWaveDots(1), '●●●●●');
+  assert.strictEqual(BH.breathWaveDots(0.6), '●●●○○');
+  assert.strictEqual(BH.formatBreathNotifTime(61.2), '1:02');
+});
+
+test('smoothCurveValues smooths interior spikes without mutating input', () => {
+  const input = [10, 20, 10];
+  const out = BH.smoothCurveValues(input, 1);
+  assert.deepStrictEqual(input, [10, 20, 10]);
+  assert.deepStrictEqual(out, [12.5, 15, 12.5]);
+  assert.deepStrictEqual(BH.smoothCurveValues([1, 2], 2), [1, 2]);
+});
+
+test('presetMinutesFor and defaultAcutePresetFor fall back safely', () => {
+  assert.strictEqual(BH.presetMinutesFor({ id: 'daily', defaultMinutes: 10 }, {}), 10);
+  assert.strictEqual(BH.presetMinutesFor({ id: 'daily', defaultMinutes: 10 }, { prefs: { presetMinutes: { daily: 15 } } }), 15);
+  assert.strictEqual(BH.presetMinutesFor({ id: 'daily', defaultMinutes: 10 }, { prefs: { presetMinutes: { daily: 99 } } }), 10);
+  const acute = BH.defaultAcutePresetFor({}, BP);
+  assert.ok(acute && acute.id);
+});
+
+test('decodeNativeBlePackets decodes valid packets and skips invalid entries', () => {
+  const raw = JSON.stringify([
+    [1000, Buffer.from([0x00, 72]).toString('base64')],
+    [2000, Buffer.from([0x00, 0]).toString('base64')],
+    ['bad', Buffer.from([0x00, 80]).toString('base64')],
+    [3000, Buffer.from([0x00, 75]).toString('base64')]
+  ]);
+  const parsed = BH.decodeNativeBlePackets(raw, (dv) => ({ bpm: dv.getUint8(1) }));
+  assert.strictEqual(parsed.length, 2);
+  assert.strictEqual(parsed[0].tsMs, 1000);
+  assert.strictEqual(parsed[0].parsed.bpm, 72);
+  assert.strictEqual(parsed[1].parsed.bpm, 75);
+  assert.deepStrictEqual(BH.decodeNativeBlePackets('not-json', () => ({ bpm: 70 })), []);
+});
+
+test('createBreathAudio disconnects finished chime nodes and closes AudioContext on dispose()', () => {
+  const disconnected = [];
+  const createdOscs = [];
+  let closedCount = 0;
+
+  class MockAudioContext {
+    constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; }
+    resume() { return Promise.resolve(); }
+    close() { this.state = 'closed'; closedCount++; return Promise.resolve(); }
+    createDynamicsCompressor() {
+      const p = () => ({ setValueAtTime() {} });
+      return { threshold: p(), knee: p(), ratio: p(), attack: p(), release: p(), connect() {}, context: this };
+    }
+    createOscillator() {
+      const osc = {
+        type: 'sine',
+        frequency: { setValueAtTime() {} },
+        connect() {},
+        start() {},
+        stop() {},
+        disconnect() { disconnected.push('osc'); },
+        onended: null
+      };
+      createdOscs.push(osc);
+      return osc;
+    }
+    createGain() {
+      return {
+        gain: { value: 1, setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} },
+        connect() {},
+        disconnect() { disconnected.push('gain'); }
+      };
+    }
+  }
+
+  const prevWindow = globalThis.window;
+  globalThis.window = { AudioContext: MockAudioContext };
+  try {
+    const audio = BA.createBreathAudio();
+    // No-op when idle
+    audio.stopTone();
+    assert.strictEqual(createdOscs.length, 0);
+
+    audio.playChime('inhale', 0.8);
+    assert.strictEqual(createdOscs.length, 2);
+    createdOscs[0].onended();
+    assert.deepStrictEqual(disconnected, ['osc', 'gain']);
+
+    audio.dispose();
+    // dispose schedules close with 0ms when no continuous tone is active
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        try {
+          assert.strictEqual(closedCount, 1, 'AudioContext should close on dispose()');
+          resolve();
+        } catch (err) {
+          reject(err);
+        } finally {
+          globalThis.window = prevWindow;
+        }
+      }, 20);
+    });
+  } catch (err) {
+    globalThis.window = prevWindow;
+    throw err;
+  }
+});
+
+test('startDualTicker switches between rAF and setInterval on visibilitychange and cleans up', () => {
+  const prevDoc = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCaf = globalThis.cancelAnimationFrame;
+  const prevSetI = globalThis.setInterval;
+  const prevClrI = globalThis.clearInterval;
+
+  let visListener = null;
+  let rafCount = 0, cafCount = 0, setICount = 0, clrICount = 0;
+  const doc = {
+    hidden: false,
+    addEventListener(type, fn) { if (type === 'visibilitychange') visListener = fn; },
+    removeEventListener(type, fn) { if (type === 'visibilitychange' && visListener === fn) visListener = null; }
+  };
+  globalThis.document = doc;
+  globalThis.requestAnimationFrame = () => ++rafCount;
+  globalThis.cancelAnimationFrame = () => { cafCount++; };
+  globalThis.setInterval = () => ++setICount;
+  globalThis.clearInterval = () => { clrICount++; };
+
+  try {
+    const stop = BA.startDualTicker(() => true, null, 120, null);
+    assert.strictEqual(rafCount, 1);
+    assert.strictEqual(setICount, 0);
+    doc.hidden = true;
+    visListener();
+    assert.strictEqual(cafCount, 1);
+    assert.strictEqual(setICount, 1);
+    stop();
+    assert.strictEqual(clrICount, 1);
+    assert.strictEqual(visListener, null);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCaf;
+    globalThis.setInterval = prevSetI;
+    globalThis.clearInterval = prevClrI;
+  }
+});
+
+// Allow async test promise from createBreathAudio to settle cleanly
+setTimeout(() => console.log('\n' + passed + ' passed, 0 failed'), 40);

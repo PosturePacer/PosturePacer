@@ -71,6 +71,15 @@
   "web": [
     {
       "date": "2026-12-26",
+      "title": "Codebase decomposition & faster page load",
+      "notes": [
+        "Split index.html and js/ui-breathing.jsx into focused, independently cached modules: css/app.css, js/workout-engine.js, js/workout-audio.js, js/ui-workout.jsx, js/breathing-helpers.js, js/breathing-audio.js, and smaller ui-breathing-*.jsx views.",
+        "Added SHA-256 content-hash cache-busting for css/*.css links in the Vercel build and reduced dist/index.html from 67.4 KB to 8.1 KB.",
+        "Added Node unit test suites for the extracted workout engine, breathing helpers, audio disposal, and dual foreground/background ticker."
+      ]
+    },
+    {
+      "date": "2026-12-26",
       "title": "Notification reliability, performance & Web Audio fixes",
       "notes": [
         "Wired the Vibrate on change setting consistently across cardio, strength, stretch routines, and breathing notifications, and made web notification enable/disable race-safe.",

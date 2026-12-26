@@ -16,13 +16,16 @@ const tmpOut = fs.mkdtempSync(path.join(os.tmpdir(), 'posturepacer-dist-'));
 try {
   const summary = build({ quiet: true, outDir: tmpOut });
 
-  assert.strictEqual(summary.compiledCount, 10, 'Expected 9 external UI files + 1 inline script');
+  const srcHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  const expectedCompiled = [...srcHtml.matchAll(/<script\b[^>]*\btype=["']text\/(?:babel|jsx)["'][^>]*>/g)].length;
+  assert.ok(expectedCompiled >= 10, 'Expected at least 10 text/babel script tags in index.html');
+  assert.strictEqual(summary.compiledCount, expectedCompiled, 'Compiled count should match text/babel tags in index.html');
 
   const html = fs.readFileSync(path.join(tmpOut, 'index.html'), 'utf8');
   assert.ok(!/type=["']text\/(?:babel|jsx)["']/.test(html), 'dist/index.html must not contain text/babel scripts');
   assert.ok(!/babel-standalone/.test(html), 'dist/index.html must not reference babel-standalone');
   assert.ok(!/jsx-loader\.js/.test(html), 'dist/index.html must not reference jsx-loader.js');
-  assert.ok(summary.indexBytes < 120 * 1024, 'dist/index.html should be compact without inline 278KB JSX');
+  assert.ok(summary.indexBytes < 120 * 1024, 'dist/index.html should be compact without inline JSX');
 
   // Verify ZERO inline <script> tags remain in dist/index.html
   const allScripts = [...html.matchAll(/<script\b([^>]*)>/gi)];
@@ -44,7 +47,7 @@ try {
   const crypto = require('crypto');
   const sha10 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
   const compiledTags = [...html.matchAll(/<script\s+defer\s+src="(js\/[^"]+\.compiled\.js)\?v=([^"]+)"><\/script>/g)];
-  assert.strictEqual(compiledTags.length, 10, 'Expected 10 deferred compiled script tags in dist/index.html');
+  assert.strictEqual(compiledTags.length, expectedCompiled, 'Expected all deferred compiled script tags in dist/index.html');
   for (const [, relPath, version] of compiledTags) {
     const full = path.join(tmpOut, relPath);
     assert.ok(fs.existsSync(full), 'Missing compiled output: ' + relPath);
@@ -59,12 +62,22 @@ try {
   // Verify every non-vendor plain js/*.js tag also carries a matching 10-char SHA-256 hash
   const plainTags = [...html.matchAll(/<script\b[^>]*\bsrc="(js\/(?!vendor\/)[^"'?]+\.js)(?:\?v=([^"]*))?"[^>]*><\/script>/g)]
     .filter(([, relPath]) => !relPath.endsWith('.compiled.js'));
-  assert.ok(plainTags.length >= 15, 'Expected non-vendor plain js/*.js script tags in dist/index.html');
+  assert.ok(plainTags.length >= 19, 'Expected non-vendor plain js/*.js script tags in dist/index.html');
   for (const [, relPath, version] of plainTags) {
     const full = path.join(tmpOut, relPath);
     assert.ok(fs.existsSync(full), 'Missing plain JS asset: ' + relPath);
     assert.match(version || '', /^[0-9a-f]{10}$/, 'Plain JS script should use 10-char hex hash: ' + relPath);
     assert.strictEqual(version, sha10(fs.readFileSync(full)), 'Plain JS script hash mismatch: ' + relPath);
+  }
+
+  // Verify local css/*.css links exist in dist/ and carry matching 10-char SHA-256 hashes
+  const cssTags = [...html.matchAll(/<link\b[^>]*\bhref="(css\/[^"'?]+\.css)(?:\?v=([^"]*))?"[^>]*>/g)];
+  assert.ok(cssTags.length >= 1, 'Expected css/app.css link in dist/index.html');
+  for (const [, relHref, version] of cssTags) {
+    const full = path.join(tmpOut, relHref);
+    assert.ok(fs.existsSync(full), 'Missing CSS asset: ' + relHref);
+    assert.match(version || '', /^[0-9a-f]{10}$/, 'CSS link should use 10-char hex hash: ' + relHref);
+    assert.strictEqual(version, sha10(fs.readFileSync(full)), 'CSS link hash mismatch: ' + relHref);
   }
 
   // Verify Babel, jsx-loader, raw JSX, docs, tests, scripts, android are excluded from dist/
