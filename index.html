@@ -31,11 +31,9 @@
     <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png?v=2">
     <link rel="icon" type="image/png" href="assets/icons/favicon.png?v=2">
 
-    <script src="js/vendor/react-18.3.1.min.js"></script>
-    <script src="js/vendor/react-dom-18.3.1.min.js"></script>
-    <script src="js/vendor/babel-standalone-7.24.7.min.js"></script>
-    
-    <script src="js/vendor/tailwindcss-3.4.17.js"></script>
+    <script defer src="js/vendor/react-18.3.1.min.js"></script>
+    <script defer src="js/vendor/react-dom-18.3.1.min.js"></script>
+    <script defer src="js/vendor/tailwindcss-3.4.17.js"></script>
 
     <style>
         /* ========== 3 DISTINKTA FÄRGTEMAN (nordic | daylight | midnight) ========== */
@@ -1373,28 +1371,29 @@
     </div>
 
     <!-- Övningar och pass (se AGENTS.md). Ordning: i18n → register → övningar → pass → CHOP → huvudskript. -->
-    <script src="js/i18n.js?v=19"></script>
-    <script src="js/pots-registry.js?v=20"></script>
-    <script src="js/exercises-legacy.js?v=8"></script>
-    <script src="js/exercises-groin.js?v=9"></script>
-    <script src="js/exercises-chop-strength.js?v=24"></script>
-    <script src="js/exercises-standing-strength.js?v=2"></script>
-    <script src="js/passes.js?v=11"></script>
-    <script src="js/chop-stretch.js?v=15"></script>
-    <script src="js/cardio-notifications.js?v=13"></script>
+    <script defer src="js/i18n.js?v=19"></script>
+    <script defer src="js/pots-registry.js?v=20"></script>
+    <script defer src="js/exercises-legacy.js?v=8"></script>
+    <script defer src="js/exercises-groin.js?v=9"></script>
+    <script defer src="js/exercises-chop-strength.js?v=24"></script>
+    <script defer src="js/exercises-standing-strength.js?v=2"></script>
+    <script defer src="js/passes.js?v=11"></script>
+    <script defer src="js/chop-stretch.js?v=15"></script>
+    <script defer src="js/cardio-notifications.js?v=13"></script>
 
     <!-- 8-månadersprogrammet & stegbaserat ADaPT (se AGENTS.md). ui-*.jsx måste laddas före huvudskriptet. -->
-    <script src="js/chop-program.js?v=8"></script>
-    <script src="js/hr-bluetooth.js?v=7"></script>
-    <script src="js/hr-analysis.js?v=8"></script>
-    <script src="js/hr-log.js?v=10"></script>
-    <script src="js/backup.js?v=13"></script>
-    <script src="js/breathing-dsp.js?v=6"></script>
-    <script src="js/breathing-protocols.js?v=12"></script>
-    <script src="js/chop-engine.js?v=3"></script>
-    <script src="js/adapt-engine.js?v=21"></script>
-    <script src="js/base-engine.js?v=2"></script>
-    <script src="js/custom-passes.js?v=13"></script>
+    <script defer src="js/chop-program.js?v=8"></script>
+    <script defer src="js/hr-bluetooth.js?v=7"></script>
+    <script defer src="js/hr-analysis.js?v=8"></script>
+    <script defer src="js/hr-log.js?v=10"></script>
+    <script defer src="js/backup.js?v=13"></script>
+    <script defer src="js/breathing-dsp.js?v=6"></script>
+    <script defer src="js/breathing-protocols.js?v=12"></script>
+    <script defer src="js/chop-engine.js?v=3"></script>
+    <script defer src="js/adapt-engine.js?v=21"></script>
+    <script defer src="js/base-engine.js?v=2"></script>
+    <script defer src="js/custom-passes.js?v=13"></script>
+    <script defer src="js/jsx-loader.js?v=1"></script>
     <script type="text/babel" src="js/ui-shared.jsx?v=35"></script>
     <script type="text/babel" src="js/ui-hr.jsx?v=13"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=40"></script>
@@ -2412,6 +2411,12 @@
           const adapt = useAdapt();
           const base = useBase();
           
+          const initialSavedRef = useRef(null);
+          const getInitialSaved = () => {
+            if (!initialSavedRef.current) initialSavedRef.current = loadState('pots_v109', {});
+            return initialSavedRef.current;
+          };
+
           const [settings, setSettings] = useState(() => {
             const defaultSettings = { 
               setRest: 30, 
@@ -2447,7 +2452,7 @@
               pendingStretches: [],
               notifications: { cardio: true, workout: true, breathing: true, vibrate: false }
             };
-            const saved = loadState('pots_v109', {}); 
+            const saved = getInitialSaved(); 
             if (!saved.settings) return defaultSettings;
             const merged = { ...defaultSettings, ...saved.settings };
             merged.notifications = {
@@ -2470,7 +2475,8 @@
           });
 
           const [exercises, setExercises] = useState(() => {
-            const saved = loadState('pots_v109', {});
+            const saved = getInitialSaved();
+            initialSavedRef.current = null;
             if (saved.exercises) {
               const merged = { ...EXERCISE_BANK };
               Object.keys(saved.exercises).forEach(key => {
