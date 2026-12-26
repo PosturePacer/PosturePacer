@@ -483,16 +483,38 @@
       }
     };
     if (compact) {
-      if (!connected) return null;
+      if (connected) {
+        return (
+          <button
+            type="button"
+            onClick={onClick}
+            aria-label={tr(`Puls ${hr.bpm || '–'} bpm`, `Heart rate ${hr.bpm || '–'} bpm`)}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-[11px] font-bold tabular-nums text-rose-100 active:scale-95 transition-all shrink-0"
+          >
+            <span className="text-rose-400 text-[10px]">♥</span>
+            <span>{hr.bpm || '–'}</span>
+          </button>
+        );
+      }
       return (
         <button
           type="button"
+          disabled={busy}
           onClick={onClick}
-          aria-label={tr(`Puls ${hr.bpm || '–'} bpm`, `Heart rate ${hr.bpm || '–'} bpm`)}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-rose-500/15 border border-rose-400/30 text-[11px] font-bold tabular-nums text-rose-100 active:scale-95 transition-all"
+          aria-label={busy ? tr('Ansluter pulsmätare', 'Connecting HR monitor') : tr('Anslut pulsmätare', 'Connect HR monitor')}
+          title={busy ? tr('Ansluter pulsmätare', 'Connecting HR monitor') : tr('Anslut pulsmätare', 'Connect HR monitor')}
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[10.5px] font-semibold text-white/75 hover:text-white active:scale-95 transition-all disabled:opacity-60 shrink-0 whitespace-nowrap"
         >
-          <span className="text-rose-400 text-[10px]">♥</span>
-          <span>{hr.bpm || '–'}</span>
+          <svg
+            className={`w-3 h-3 shrink-0 ${busy ? 'text-rose-400 animate-pulse' : 'text-rose-300/80'}`}
+            fill="none"
+            stroke="currentColor"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+          >
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+          </svg>
+          <span>{busy ? '…' : '+'}</span>
         </button>
       );
     }

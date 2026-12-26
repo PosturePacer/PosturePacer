@@ -15,7 +15,7 @@
     GearButton, StepperRow, QuickSettingsModal,
     FlowHeader, FlowHero, Notice, ChoiceGroup, SourcesDisclosure,
     ExerciseRing, StrengthLevelSlider, useScreenWakeLock,
-    useHrMonitor, HrLine, HrConnect, HrSummary,
+    useHrMonitor, HrLine, HrConnect, HrSummary, HrHeaderButton,
     PreCardioWarmupSelect, resolvePreCardioWarmup, RoutinePlayer,
     ProgramSwitchPill, StartStageHelper, PostureHrExplainer, AdaptSymptomPicker,
     tr, LangToggle, ThemePicker, AndroidAppCard, ProtocolReferencesCard, RpeInfoModal
@@ -1565,7 +1565,7 @@
         : (modeText ? `${tr('Rekommendation', 'Recommended')}: ${modeText}` : null);
       return <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden text-left w-full mx-auto">
         {cardioSettingsModal}
-        <FlowHeader onBack={close} backLabel={tr('Avbryt', 'Cancel')} center={`${totalMin} min`} right={<div className="flex justify-end"><GearButton onClick={() => setShowSettings(true)} label={tr('Cykelinställningar', 'Cardio settings')} /></div>} />
+        <FlowHeader onBack={close} backLabel={tr('Avbryt', 'Cancel')} center={`${totalMin} min`} right={<div className="flex items-center justify-end gap-1.5">{HrHeaderButton && <HrHeaderButton compact />}<GearButton onClick={() => setShowSettings(true)} label={tr('Cykelinställningar', 'Cardio settings')} /></div>} />
         <div className="flex-1 overflow-y-auto scrollbar-hide space-y-2.5 pb-3">
           <FlowHero compact icon="pulse" tone={isAdapt ? 'emerald' : 'blue'} kicker={sessionKicker} title={tr('Före passet', 'Before workout')} subtitle={heroSubtitle} />
           {isCustom && (

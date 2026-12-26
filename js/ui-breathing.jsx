@@ -1821,8 +1821,24 @@
   }
 
   // ---------- SENSOR-TIER-INDIKATOR ----------
-  function SensorStatusPill({ hr, tier, zenMode }) {
+  function SensorStatusPill({ hr, tier, zenMode, connectable = true }) {
     if (!hr || hr.status !== 'connected') {
+      const canConnect = connectable && hr && hr.status !== 'unsupported' && window.HR && window.HR.getMonitor;
+      const busy = hr && (hr.status === 'connecting' || hr.status === 'reconnecting');
+      if (canConnect) {
+        return (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => window.HR.getMonitor().connect()}
+            aria-label={busy ? tr('Ansluter pulsmätare', 'Connecting HR monitor') : tr('Anslut pulsmätare', 'Connect HR monitor')}
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/12 text-[10.5px] font-medium text-[#D6D2C9] hover:text-white active:scale-95 transition-all disabled:opacity-60"
+          >
+            <span className={`text-[10px] ${busy ? 'text-rose-400 animate-pulse' : 'text-rose-300/85'}`}>♥</span>
+            <span>{busy ? tr('Ansluter…', 'Connecting…') : tr('Anslut puls', 'Connect HR')}</span>
+          </button>
+        );
+      }
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/[0.06] text-[10.5px] font-medium text-[#A6A198]">
           <span className="w-1.5 h-1.5 rounded-full bg-[#78746C]" />
@@ -2535,7 +2551,12 @@
             onBack();
           }}
           center={title || tr('Andningspass', 'Breathing session')}
-          right={stage === 'running' || stage === 'paused' ? fmt(Math.max(0, totalSec - elapsedSec)) : `${minutes} min`}
+          right={
+            <div className="flex items-center justify-end gap-1.5">
+              {HrHeaderButton && <HrHeaderButton compact />}
+              <span className="tabular-nums">{stage === 'running' || stage === 'paused' ? fmt(Math.max(0, totalSec - elapsedSec)) : `${minutes} min`}</span>
+            </div>
+          }
         />
 
         {stage === 'ready' && !autoStart && (
@@ -3965,9 +3986,14 @@
           }}
           center={tr('5-minuters andningsguide', '5-Min Guided Mechanics')}
           right={
-            stage === 'running' || stage === 'paused'
-              ? fmt(Math.max(0, timeline.totalSec - elapsedSec))
-              : fmt(timeline.totalSec)
+            <div className="flex items-center justify-end gap-1.5">
+              {HrHeaderButton && <HrHeaderButton compact />}
+              <span className="tabular-nums">
+                {stage === 'running' || stage === 'paused'
+                  ? fmt(Math.max(0, timeline.totalSec - elapsedSec))
+                  : fmt(timeline.totalSec)}
+              </span>
+            </div>
           }
         />
 
@@ -4798,7 +4824,7 @@
                 </div>
                 {hr.status !== 'connected' && <HrConnect hr={hr} compact />}
               </div>
-              <SensorStatusPill hr={hr} tier={hr.hasRR ? 'rr' : (hr.status === 'connected' ? 'bpm' : 'none')} zenMode={false} />
+              <SensorStatusPill hr={hr} tier={hr.hasRR ? 'rr' : (hr.status === 'connected' ? 'bpm' : 'none')} zenMode={false} connectable={false} />
               <p className="text-[11px] text-white/55 leading-relaxed">
                 {hr.status === 'connected' && hr.hasRR
                   ? tr('bröstband med RR-intervall upptäckt (t.ex. Polar H10). Ger högst noggrannhet i resonanstestet.', 'chest strap with RR intervals detected (e.g. Polar H10). Provides the highest accuracy for the pace check.')
@@ -5893,7 +5919,7 @@
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SensorStatusPill hr={hr} tier={hr.hasRR ? 'rr' : (hr.status === 'connected' ? 'bpm' : 'none')} zenMode={false} />
+                <SensorStatusPill hr={hr} tier={hr.hasRR ? 'rr' : (hr.status === 'connected' ? 'bpm' : 'none')} zenMode={false} connectable={false} />
                 {hr.status !== 'connected' && <HrConnect hr={hr} compact />}
               </div>
 

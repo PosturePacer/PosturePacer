@@ -760,11 +760,11 @@
     const label = backLabel || tr('Tillbaka', 'Back');
     return (
       <header className="flex justify-between items-center mb-3 sm:mb-4 shrink-0 gap-2">
-        <div className="w-24 flex justify-start">
+        <div className="flex-1 min-w-0 flex items-center justify-start gap-1.5">
           {onBack && <button onClick={onBack} className="text-[9px] sm:text-[10px] uppercase font-black text-white/30 hover:text-white/70 transition-colors p-2 -ml-2 truncate">{label}</button>}
         </div>
-        <div className="text-center font-mono text-[10px] sm:text-[11px] text-white/40 tracking-widest truncate">{center}</div>
-        <div className="w-24 text-[9px] sm:text-[10px] uppercase font-bold text-white/30 tracking-wider truncate text-right">{right}</div>
+        <div className="text-center font-mono text-[10px] sm:text-[11px] text-white/40 tracking-widest truncate shrink-0 max-w-[45%]">{center}</div>
+        <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5 text-[9px] sm:text-[10px] uppercase font-bold text-white/30 tracking-wider text-right">{right}</div>
       </header>
     );
   }

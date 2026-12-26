@@ -8,7 +8,8 @@
   const {
     COLORS, BTN_PRIMARY, BTN_SECONDARY, BTN_GHOST, ROUTINE_PLAYER_KEY,
     fmt, Icon, FlowHeader, FlowHero, Notice, ChoiceGroup, SourcesDisclosure,
-    GearButton, StepperRow, QuickSettingsModal, ExerciseRing, useScreenWakeLock, tr
+    GearButton, StepperRow, QuickSettingsModal, ExerciseRing, useScreenWakeLock, tr,
+    useHrMonitor, HrConnect, HrHeaderButton
   } = window.ChopUI;
 
   function isRemovedPassId(id, removedPassIds) {
@@ -76,6 +77,7 @@
   }
 
   function RoutinePlayer({ sessionId, routine: sourceRoutine, audio, exercises, onDone, onClose, closeLabel, stretching = false, stretchTiming = null, onStretchTiming, notificationsEnabled = true }) {
+    const hr = useHrMonitor ? useHrMonitor() : { status: 'unsupported' };
     const effectiveCloseLabel = closeLabel || tr('Inte nu', 'Not now');
     const routine = useMemo(() => {
       if (!stretching) return sourceRoutine;
@@ -348,9 +350,12 @@
         <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden relative text-left w-full mx-auto">
           {stretchSettingsModal}
           <header className="relative flex justify-between items-center mb-3 sm:mb-4 shrink-0">
-            <button onClick={close} className="text-[9px] sm:text-[10px] uppercase font-black text-white/50 hover:text-white/85 transition-colors p-2 -ml-2">
-              {stretching ? tr('Tillbaka', 'Back') : tr('Hoppa över', 'Skip')}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button onClick={close} className="text-[9px] sm:text-[10px] uppercase font-black text-white/50 hover:text-white/85 transition-colors p-2 -ml-2">
+                {stretching ? tr('Tillbaka', 'Back') : tr('Hoppa över', 'Skip')}
+              </button>
+              {HrHeaderButton && <HrHeaderButton compact />}
+            </div>
             <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center font-mono text-[10px] sm:text-[11px] text-white/55 tracking-widest">
               {step.exerciseIndex + 1} / {step.exerciseCount}
             </div>
@@ -478,14 +483,22 @@
           onBack={index === -1 ? close : null}
           backLabel={tr('Tillbaka', 'Back')}
           center={index === -1 ? tr(`${overview.length} övningar`, `${overview.length} exercises`) : tr('Klart', 'Done')}
-          right={stretching && onStretchTiming && index === -1
-            ? <div className="flex justify-end"><GearButton onClick={() => setShowSettings(true)} label={tr('Stretchinställningar', 'Stretch settings')} /></div>
-            : typeLabel}
+          right={
+            <div className="flex items-center justify-end gap-1.5">
+              {HrHeaderButton && <HrHeaderButton compact />}
+              {stretching && onStretchTiming && index === -1
+                ? <GearButton onClick={() => setShowSettings(true)} label={tr('Stretchinställningar', 'Stretch settings')} />
+                : (!HrHeaderButton || hr.status === 'unsupported') ? typeLabel : null}
+            </div>
+          }
         />
         {storageError && <p role="alert" className="text-xs text-rose-300 mb-2 shrink-0 text-center">{storageError}</p>}
         <div className={`flex-1 overflow-y-auto scrollbar-hide pb-3 ${index === -1 ? 'space-y-4' : 'flex flex-col items-center justify-center space-y-4'}`}>
           {index === -1 ? <>
             <FlowHero icon={stretching ? 'wind' : 'bolt'} tone={stretching ? 'emerald' : 'violet'} kicker={stretching ? tr('Efter passet', 'After workout') : null} title={I18N ? I18N.txRoutineTitle(routine.title) : routine.title} />
+            {HrConnect && hr.status !== 'unsupported' && (
+              <HrConnect hr={hr} />
+            )}
             {routineEquipment.length > 0 && (
               <section className="glass-card rounded-[20px] px-4 py-3">
                 <div className="text-[10px] font-bold uppercase tracking-widest text-white/45 mb-2">{tr('Redskap för passet', 'Equipment needed')}</div>

@@ -53,6 +53,14 @@
   "web": [
     {
       "date": "2026-12-26",
+      "title": "Heart rate & sensor connect on every exercise screen",
+      "notes": [
+        "Compact header HR pill now stays visible when disconnected so you can connect a heart rate monitor in one tap during strength, warm-up, stretch, cardio, and breathing sessions.",
+        "Added live HR display and sensor connection controls to warm-up/groin preparation, stretching, cardio pre-start, and breathing exercise screens."
+      ]
+    },
+    {
+      "date": "2026-12-26",
       "title": "Faster app startup",
       "notes": [
         "Added a lazy React-only JSX loader with IndexedDB caching so repeat launches skip downloading Babel and recompiling UI scripts.",
