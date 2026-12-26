@@ -24,6 +24,22 @@ try {
   assert.ok(!/jsx-loader\.js/.test(html), 'dist/index.html must not reference jsx-loader.js');
   assert.ok(summary.indexBytes < 120 * 1024, 'dist/index.html should be compact without inline 278KB JSX');
 
+  // Verify ZERO inline <script> tags remain in dist/index.html
+  const allScripts = [...html.matchAll(/<script\b([^>]*)>/gi)];
+  assert.ok(allScripts.length > 0, 'Expected script tags in dist/index.html');
+  for (const [, attrs] of allScripts) {
+    assert.ok(/\bsrc\s*=/.test(attrs), 'Found inline <script> tag without src in dist/index.html: ' + attrs);
+  }
+
+  // Verify vercel.json CSP script-src is strict 'self'
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'vercel.json'), 'utf8'));
+  const globalHeaders = vercelCfg.headers.find(h => h.source === '/(.*)').headers;
+  const csp = globalHeaders.find(h => h.key === 'Content-Security-Policy').value;
+  const scriptSrcMatch = /script-src\s+([^;]+)/i.exec(csp);
+  assert.ok(scriptSrcMatch, 'CSP must define script-src');
+  assert.strictEqual(scriptSrcMatch[1].trim(), "'self'", "script-src must be strictly 'self'");
+  assert.ok(!/unsafe-eval|unsafe-inline/i.test(scriptSrcMatch[1]), 'script-src must not allow unsafe-eval or unsafe-inline');
+
   // Verify every compiled script tag points to an existing, valid JS file in dist/
   const compiledTags = [...html.matchAll(/<script\s+defer\s+src="(js\/[^"]+\.compiled\.js)\?v=([^"]+)"><\/script>/g)];
   assert.strictEqual(compiledTags.length, 10, 'Expected 10 deferred compiled script tags in dist/index.html');
@@ -57,6 +73,7 @@ try {
     'cardio-notification-worker.js',
     'changelog.json',
     'android-version.json',
+    'js/theme-init.js',
     'js/vendor/react-18.3.1.min.js',
     'js/vendor/react-dom-18.3.1.min.js',
     'js/vendor/tailwindcss-3.4.17.js',
@@ -68,7 +85,7 @@ try {
     assert.ok(fs.existsSync(path.join(tmpOut, required)), 'Missing required static file in dist/: ' + required);
   }
 
-  console.log('  ok  scripts/build-vercel.js precompiles all 10 JSX scripts into clean dist/ (' + summary.elapsedMs + ' ms)');
+  console.log('  ok  scripts/build-vercel.js precompiles all 10 JSX scripts into clean dist/ with strict CSP (' + summary.elapsedMs + ' ms)');
   console.log('\n1 passed, 0 failed');
 } finally {
   fs.rmSync(tmpOut, { recursive: true, force: true });

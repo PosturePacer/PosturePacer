@@ -616,8 +616,8 @@
     return (
       <div className="h-full flex flex-col p-5 sm:p-7 overflow-y-auto scrollbar-hide">
         <header className="flex items-center mb-5 shrink-0">
-          <button onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
-          <h1 className="text-sm font-bold uppercase text-white/50 tracking-widest">{tr('Var vill du börja?', 'Where would you like to start?')}</h1>
+          <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
+          <h1 className="text-sm font-bold uppercase text-white/55 tracking-widest">{tr('Var vill du börja?', 'Where would you like to start?')}</h1>
         </header>
         <p className="text-[12px] text-white/60 leading-relaxed mb-3">{tr('De flesta börjar på månad 1, vecka 1 — välj bara senare om du redan har påbörjat schemat (uppvärmning/nedvarvning kan kortas via ⚙ i passet). Kroppsställningen (liggande, tillbakalutad, upprätt) anpassar du alltid efter vad kroppen tål, inte efter kalendern.', 'Most people start at Month 1, Week 1 — only pick a later week if you have already started the schedule (warm-up/cool-down can be shortened via ⚙ in the timer). Always match body posture (supine, recumbent, upright) to what you tolerate rather than the calendar.')}</p>
         <details className="mb-4 rounded-[14px] bg-white/[0.04] border border-white/10 px-3.5 py-2.5 text-[11px] text-white/65 leading-relaxed">
@@ -635,26 +635,26 @@
           {CHOP.MONTHS.map(m => {
             const mi = monthInfo(m.month);
             return (
-              <button key={m.month} onClick={() => { setMonth(m.month); setWeek(1); }}
+              <button key={m.month} type="button" onClick={() => { setMonth(m.month); setWeek(1); }}
                 className={`w-full text-left p-3 rounded-[16px] border transition-colors ${month === m.month ? 'border-cyan-400/50 bg-cyan-500/10' : 'border-white/10 bg-white/5 hover:bg-white/10'}`}>
                 <div className="flex justify-between items-baseline">
                   <span className="font-bold text-sm text-white">{tr('Månad', 'Month')} {m.month}: {mi.title}</span>
-                  <span className="text-[10px] text-white/40">{m.weeks.length} {tr('v', 'wk')}</span>
+                  <span className="text-[10px] text-white/55">{m.weeks.length} {tr('v', 'wk')}</span>
                 </div>
-                <p className="text-[11px] text-white/50 mt-0.5">{mi.text}</p>
+                <p className="text-[11px] text-white/60 mt-0.5">{mi.text}</p>
               </button>
             );
           })}
         </div>
         <div className="mb-5">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-white/50 mb-2">{tr('Vecka', 'Week')}</div>
+          <div className="text-[10px] font-bold uppercase tracking-widest text-white/55 mb-2">{tr('Vecka', 'Week')}</div>
           <div className="flex gap-2">
             {Array.from({ length: weeks }, (_, i) => i + 1).map(w => (
-              <button key={w} onClick={() => setWeek(w)} className={`flex-1 py-2.5 rounded-[12px] font-bold text-sm ${week === w ? 'bg-cyan-500 text-slate-950' : 'bg-white/5 text-white/70'}`}>{w}</button>
+              <button key={w} type="button" aria-pressed={week === w} onClick={() => setWeek(w)} className={`flex-1 py-2.5 rounded-[12px] font-bold text-sm ${week === w ? 'bg-cyan-500 text-slate-950' : 'bg-white/5 text-white/75'}`}>{w}</button>
             ))}
           </div>
         </div>
-        <button onClick={() => { chop.actions.start(month, week); onDone(); }} className="w-full py-4 bg-cyan-500 text-slate-950 rounded-[18px] font-black uppercase text-[12px] tracking-widest shrink-0 mt-auto active:scale-[0.98]">
+        <button type="button" onClick={() => { chop.actions.start(month, week); onDone(); }} className="w-full py-4 bg-cyan-500 text-slate-950 rounded-[18px] font-black uppercase text-[12px] tracking-widest shrink-0 mt-auto active:scale-[0.98]">
           {tr(`Starta månad ${month}, vecka ${week}`, `Start Month ${month}, Week ${week}`)}
         </button>
       </div>
@@ -665,10 +665,10 @@
   const STATUS_STYLE = {
     done: { icon: '✓', cls: 'text-emerald-300 bg-emerald-500/15' },
     partial: { icon: '½', cls: 'text-amber-300 bg-amber-500/15' },
-    skipped: { icon: '–', cls: 'text-white/40 bg-white/5' },
-    rest_past: { icon: '·', cls: 'text-white/30 bg-white/5' },
+    skipped: { icon: '–', cls: 'text-white/55 bg-white/5' },
+    rest_past: { icon: '·', cls: 'text-white/45 bg-white/5' },
     current: { icon: '●', cls: 'text-cyan-300 bg-cyan-500/20' },
-    upcoming: { icon: '', cls: 'text-white/30 bg-white/5' }
+    upcoming: { icon: '', cls: 'text-white/45 bg-white/5' }
   };
 
   function ChopProgramView({ chop, onClose, onStartCardio, onSetup, adaptState, onSwitchToAdapt }) {
@@ -693,46 +693,46 @@
     };
 
     const btn = 'glass-btn px-2.5 py-2 rounded-[12px] text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all';
-    const resetBtn = 'px-2.5 py-2 rounded-[12px] bg-white/[0.03] border border-white/10 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/50 hover:text-amber-200 hover:border-amber-400/30 hover:bg-amber-500/10 active:scale-95 transition-all';
+    const resetBtn = 'px-2.5 py-2 rounded-[12px] bg-white/[0.03] border border-white/10 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/60 hover:text-amber-200 hover:border-amber-400/30 hover:bg-amber-500/10 active:scale-95 transition-all';
 
     return (
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide">
         <header className="flex items-center mb-4 shrink-0">
-          <button onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/10 transition-colors"><BackIcon /></button>
-          <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest">{tr('Programschema', 'Program Schedule')}</h1>
+          <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/10 transition-colors"><BackIcon /></button>
+          <h1 className="text-sm font-bold uppercase text-white/65 tracking-widest">{tr('Programschema', 'Program Schedule')}</h1>
         </header>
 
         {/* Aktuell position + snabbnavigering */}
         <section className="glass-card border-cyan-400/25 rounded-[22px] p-4 mb-4 shrink-0">
           <div className="text-[10px] font-bold uppercase tracking-widest text-cyan-300/80 mb-1">{tr('Du är här', 'You are here')}</div>
           <div className="font-bold text-white text-[15px]">{E.isFinished(state) ? tr('Programmet är klart', 'Program completed') : posLabel(cur)}</div>
-          <div className="text-[12px] text-white/55 mb-3">{E.isFinished(state) ? '' : describeDay(cur)}</div>
+          <div className="text-[12px] text-white/60 mb-3">{E.isFinished(state) ? '' : describeDay(cur)}</div>
           <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-            <button className={btn} onClick={() => actions.shiftWeek(-1)}>{tr('« Vecka', '« Week')}</button>
-            <button className={btn} onClick={() => actions.step(-1)}>{tr('‹ Dag', '‹ Day')}</button>
-            <button className={btn} onClick={() => actions.step(1)}>{tr('Dag ›', 'Day ›')}</button>
-            <button className={btn} onClick={() => actions.shiftWeek(1)}>{tr('Vecka »', 'Week »')}</button>
+            <button type="button" className={btn} onClick={() => actions.shiftWeek(-1)}>{tr('« Vecka', '« Week')}</button>
+            <button type="button" className={btn} onClick={() => actions.step(-1)}>{tr('‹ Dag', '‹ Day')}</button>
+            <button type="button" className={btn} onClick={() => actions.step(1)}>{tr('Dag ›', 'Day ›')}</button>
+            <button type="button" className={btn} onClick={() => actions.shiftWeek(1)}>{tr('Vecka »', 'Week »')}</button>
           </div>
           <div className="grid grid-cols-2 gap-1.5 sm:gap-2 mt-2">
-            <button className={resetBtn} onClick={async () => { if (await askConfirm({ title: tr('Gör om veckan?', 'Repeat week?'), message: tr('Du flyttas tillbaka till första dagen i veckan.', 'You will move back to the first day of this week.'), confirmLabel: tr('Gör om veckan', 'Repeat week'), tone: 'warning' })) actions.shiftWeek(0); }}>{tr('Gör om veckan', 'Repeat week')}</button>
-            <button className={resetBtn} onClick={async () => { if (await askConfirm({ title: tr('Börja om månaden?', 'Restart month?'), message: tr('Du flyttas tillbaka till första dagen i månaden.', 'You will move back to the first day of this month.'), confirmLabel: tr('Börja om', 'Restart'), tone: 'warning' })) actions.restartMonth(); }}>{tr('Börja om månaden', 'Restart month')}</button>
+            <button type="button" className={resetBtn} onClick={async () => { if (await askConfirm({ title: tr('Gör om veckan?', 'Repeat week?'), message: tr('Du flyttas tillbaka till första dagen i veckan.', 'You will move back to the first day of this week.'), confirmLabel: tr('Gör om veckan', 'Repeat week'), tone: 'warning' })) actions.shiftWeek(0); }}>{tr('Gör om veckan', 'Repeat week')}</button>
+            <button type="button" className={resetBtn} onClick={async () => { if (await askConfirm({ title: tr('Börja om månaden?', 'Restart month?'), message: tr('Du flyttas tillbaka till första dagen i månaden.', 'You will move back to the first day of this month.'), confirmLabel: tr('Börja om', 'Restart'), tone: 'warning' })) actions.restartMonth(); }}>{tr('Börja om månaden', 'Restart month')}</button>
           </div>
         </section>
 
         {/* Månad/vecka-väljare */}
         <div className="grid grid-cols-8 gap-1 mb-3 shrink-0">
           {CHOP.MONTHS.map(m => (
-            <button key={m.month} onClick={() => { setView({ month: m.month, week: 1 }); setOpenIdx(null); }}
-              className={`py-2 rounded-[10px] text-[11px] font-bold transition-all active:scale-95 ${view.month === m.month ? 'bg-white text-slate-950 shadow-sm' : m.month === cur.month ? 'bg-cyan-500/20 border border-cyan-400/35 text-cyan-200' : 'glass-btn text-white/55 hover:text-white'}`}>M{m.month}</button>
+            <button key={m.month} type="button" aria-pressed={view.month === m.month} onClick={() => { setView({ month: m.month, week: 1 }); setOpenIdx(null); }}
+              className={`py-2 rounded-[10px] text-[11px] font-bold transition-all active:scale-95 ${view.month === m.month ? 'bg-white text-slate-950 shadow-sm' : m.month === cur.month ? 'bg-cyan-500/20 border border-cyan-400/35 text-cyan-200' : 'glass-btn text-white/60 hover:text-white'}`}>M{m.month}</button>
           ))}
         </div>
         <div className="flex items-center justify-between mb-2.5 shrink-0">
-          <button onClick={() => moveWeek(-1)} className="glass-btn p-2 rounded-full text-white/75 hover:text-white hover:bg-white/10 active:scale-95 transition-all"><BackIcon /></button>
+          <button type="button" aria-label={tr('Föregående vecka', 'Previous week')} onClick={() => moveWeek(-1)} className="glass-btn p-2 rounded-full text-white/75 hover:text-white hover:bg-white/10 active:scale-95 transition-all"><BackIcon /></button>
           <div className="text-center">
             <div className="text-sm font-bold text-white">{tr('Månad', 'Month')} {view.month} · {tr('Vecka', 'Week')} {view.week}</div>
-            <div className="text-[10px] text-white/45">{monthInfo(view.month).title} · {weeks} {tr('veckor', 'weeks')}</div>
+            <div className="text-[10px] text-white/55">{monthInfo(view.month).title} · {weeks} {tr('veckor', 'weeks')}</div>
           </div>
-          <button onClick={() => moveWeek(1)} className="glass-btn p-2 rounded-full text-white/75 hover:text-white hover:bg-white/10 active:scale-95 transition-all rotate-180"><BackIcon /></button>
+          <button type="button" aria-label={tr('Nästa vecka', 'Next week')} onClick={() => moveWeek(1)} className="glass-btn p-2 rounded-full text-white/75 hover:text-white hover:bg-white/10 active:scale-95 transition-all rotate-180"><BackIcon /></button>
         </div>
         {monthInfo(view.month).text && (
           <p className="text-[11px] text-white/55 leading-relaxed text-center px-2 mb-3 shrink-0">{monthInfo(view.month).text}</p>
@@ -1429,6 +1429,33 @@
     };
     const nextSeg = () => jumpTo(segIdx < segs.length - 1 ? starts[segIdx + 1] : total);
 
+    const cardioKeyRef = useRef(null);
+    cardioKeyRef.current = { active: !!(timer && timer.ready && !finished), running: !!(timer && timer.running), play, pause, prevSeg, nextSeg };
+    useEffect(() => {
+      const onKey = (e) => {
+        const cur = cardioKeyRef.current;
+        if (!cur || !cur.active) return;
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const t = e.target;
+        const tag = t && t.tagName ? t.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (document.querySelector('[role="dialog"]')) return;
+        if (e.key === ' ') {
+          if (tag === 'BUTTON' || tag === 'A' || (t && t.getAttribute && t.getAttribute('role') === 'button')) return;
+          e.preventDefault();
+          if (cur.running) cur.pause(); else cur.play();
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          cur.prevSeg();
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          cur.nextSeg();
+        }
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    }, []);
+
     const clearTimer = () => { try { localStorage.removeItem(TIMER_KEY); localStorage.removeItem(HR_SESSION_KEY); localStorage.removeItem(ROUTINE_PLAYER_KEY + timer.id); } catch (e) {} };
     const close = async () => {
       if (elapsed > 0 && !finished && !(await askConfirm({
@@ -1764,9 +1791,15 @@
     }
 
     const curSegRpe = segRpe(seg);
+    const cardioLiveAnnouncement = finished
+      ? tr('Passet är klart.', 'Workout complete.')
+      : !timer.running
+        ? tr('Pausad', 'Paused')
+        : `${segTitle(seg)}, ${seg.minutes} min`;
 
     return (
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide select-none" onPointerDown={audio.unlock}>
+        <div className="sr-only" aria-live="polite" aria-atomic="true">{cardioLiveAnnouncement}</div>
         {cardioSettingsModal}
         <RpeInfoModal
           open={showRpeInfo}
@@ -1777,7 +1810,7 @@
         />
         {error && <p role="alert" className="text-rose-300 text-xs">{error}</p>}
         <header className="flex items-center justify-between mb-3 shrink-0">
-          <button onClick={close} className="p-2 -ml-2 rounded-full hover:bg-white/10 transition-colors"><BackIcon /></button>
+          <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={close} className="p-2 -ml-2 rounded-full hover:bg-white/10 transition-colors"><BackIcon /></button>
           <div className="text-center flex-1 min-w-0">
             <div className={`text-[10px] font-bold uppercase tracking-widest truncate ${isAdapt ? 'pt-eyebrow-rest' : 'pt-eyebrow-cardio'}`}>{sessionKicker}</div>
             <div className="text-[11px] pt-ink-3 truncate">{activityLabel(timer.activity)}{timer.activity === 'cycling' ? timer.position === 'upright' ? tr(' · upprätt', ' · upright') : tr(' · tillbakalutad med stöd', ' · recumbent') : ''}</div>
@@ -1788,15 +1821,15 @@
         <div className="shrink-0 mb-3">
           <div className="flex gap-1.5">
             <div className="flex gap-1.5 flex-[2]" role="group" aria-label={tr('Ljud under konditionspasset', 'Cardio audio controls')}>
-              <button type="button" aria-pressed={!timer.voiceMuted} onClick={() => toggleMute('voice')} className={`flex-1 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors ${timer.voiceMuted ? 'bg-white/[0.03] border-white/10 text-white/35' : 'pt-tint-fjord'}`}>
+              <button type="button" aria-pressed={!timer.voiceMuted} onClick={() => toggleMute('voice')} className={`flex-1 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors ${timer.voiceMuted ? 'bg-white/[0.03] border-white/10 text-white/65' : 'pt-tint-fjord'}`}>
                 {tr('Röst', 'Voice')} {timer.voiceMuted ? tr('av', 'off') : tr('på', 'on')}
               </button>
-              <button type="button" aria-pressed={!timer.soundsMuted} onClick={() => toggleMute('sounds')} className={`flex-1 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors ${timer.soundsMuted ? 'bg-white/[0.03] border-white/10 text-white/35' : 'pt-tint-fjord'}`}>
+              <button type="button" aria-pressed={!timer.soundsMuted} onClick={() => toggleMute('sounds')} className={`flex-1 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors ${timer.soundsMuted ? 'bg-white/[0.03] border-white/10 text-white/65' : 'pt-tint-fjord'}`}>
                 {tr('Ljud', 'Audio')} {timer.soundsMuted ? tr('av', 'off') : tr('på', 'on')}
               </button>
             </div>
             <button type="button" aria-pressed={notificationsOn} disabled={notificationBusy} onClick={toggleNotifications} aria-label={`${tr('Systemavisering', 'System notification')}: ${notificationsOn ? tr('På', 'On') : tr('Av', 'Off')}`}
-              className={`flex-1 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors disabled:opacity-50 ${notificationsOn ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/35'}`}>
+              className={`flex-1 py-1.5 rounded-full border text-[10px] font-bold uppercase tracking-wider transition-colors disabled:opacity-50 ${notificationsOn ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/65'}`}>
               {notificationBusy ? tr('Vänta…', 'Wait…') : `${tr('Avisering', 'Notify')} ${notificationsOn ? tr('på', 'on') : tr('av', 'off')}`}
             </button>
           </div>
@@ -1807,11 +1840,11 @@
         <div className="shrink-0 mb-1">
           <div className="relative flex h-3 rounded-full overflow-hidden gap-[2px]">
             {segs.map((s, i) => (
-              <button key={i} onClick={() => jumpTo(starts[i])} className={`${COLORS[CHOP.ZONES[s.zone].color].solid} ${i < segIdx || finished ? 'opacity-90' : i === segIdx ? 'opacity-70' : 'opacity-25'}`} style={{ flexGrow: s.seconds, flexBasis: 0 }} />
+              <button key={i} type="button" aria-label={tr(`Hoppa till ${segTitle(s)}, ${s.minutes} minuter`, `Jump to ${segTitle(s)}, ${s.minutes} minutes`)} onClick={() => jumpTo(starts[i])} className={`${COLORS[CHOP.ZONES[s.zone].color].solid} ${i < segIdx || finished ? 'opacity-90' : i === segIdx ? 'opacity-70' : 'opacity-25'}`} style={{ flexGrow: s.seconds, flexBasis: 0 }} />
             ))}
             <div className="absolute top-0 bottom-0 w-[3px] pt-playhead rounded-full" style={{ left: `calc(${(elapsed / total) * 100}% - 1px)` }} />
           </div>
-          <div className="flex justify-between text-[10px] font-mono text-white/40 mt-1">
+          <div className="flex justify-between text-[10px] font-mono text-white/60 mt-1">
             <span>{fmt(elapsed)}</span>
             <span>−{fmt(total - elapsed)} · {totalMin} min</span>
           </div>
@@ -1951,8 +1984,8 @@
             </section>
 
             {/* Nästa */}
-            <div className="mt-3 shrink-0 flex items-center gap-2 text-[12px] text-white/50 px-1">
-              <span className="text-[9px] font-bold uppercase tracking-widest text-white/30">{tr('Nästa', 'Next')}</span>
+            <div className="mt-3 shrink-0 flex items-center gap-2 text-[12px] text-white/60 px-1">
+              <span className="text-[9px] font-bold uppercase tracking-widest text-white/55">{tr('Nästa', 'Next')}</span>
               {next ? (
                 <>
                   <span className={`w-2 h-2 rounded-full ${COLORS[CHOP.ZONES[next.zone].color].solid}`} />
@@ -2014,7 +2047,7 @@
         <div className="flex justify-between items-center gap-2">
           <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/55">{tr('Pulszoner (bpm)', 'Heart rate zones (bpm)')}</div>
           <div className="flex items-center gap-1.5">
-            <button type="button" onClick={() => setShowEstimator(v => !v)} className="glass-btn px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider text-sky-200 border border-sky-400/25 hover:bg-sky-500/15 active:scale-95 transition-all">
+            <button type="button" aria-expanded={showEstimator} onClick={() => setShowEstimator(v => !v)} className="glass-btn px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider text-sky-200 border border-sky-400/25 hover:bg-sky-500/15 active:scale-95 transition-all">
               {showEstimator ? tr('Dölj förslag', 'Hide estimate') : tr('Beräkna utifrån ålder', 'Estimate by age')}
             </button>
             <button type="button" onClick={actions.resetZones} className="glass-btn px-2.5 py-1 rounded-lg text-[9px] font-bold uppercase tracking-wider text-white/60 hover:text-white active:scale-95 transition-all">{tr('Återställ', 'Reset')}</button>
@@ -2121,7 +2154,7 @@
               <div className="text-xs sm:text-sm text-white/90 font-semibold">{tr('Visa endast RPE (dölj pulsmål)', 'Show RPE only (hide HR targets)')}</div>
               <div className="text-[10px] text-white/50 leading-snug">{tr('Bra om pulsen påverkas av läkemedel eller om du föredrar att styra efter upplevd ansträngning (RPE).', 'Helpful if medications affect your heart rate or if you prefer pacing by perceived effort (RPE).')}</div>
             </div>
-            <button type="button" role="switch" aria-checked={!!state.betaBlocker} onClick={() => actions.setBetaBlocker(!state.betaBlocker)} className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${state.betaBlocker ? 'bg-sky-500 border-sky-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]' : 'bg-white/10 border-white/10'}`}>
+            <button type="button" role="switch" aria-label={tr('Visa endast RPE (dölj pulsmål)', 'Show RPE only (hide HR targets)')} aria-checked={!!state.betaBlocker} onClick={() => actions.setBetaBlocker(!state.betaBlocker)} className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${state.betaBlocker ? 'bg-sky-500 border-sky-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]' : 'bg-white/10 border-white/10'}`}>
               <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${state.betaBlocker ? 'right-[1px]' : 'left-[1px]'}`}></span>
             </button>
           </div>
@@ -2150,6 +2183,7 @@
 
           <button
             type="button"
+            aria-expanded={showRpeGuide}
             onClick={() => setShowRpeGuide(v => !v)}
             className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/10 text-[10px] font-bold text-white/70 hover:bg-white/[0.08] transition-colors"
           >

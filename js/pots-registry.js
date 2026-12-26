@@ -909,5 +909,182 @@
     return out;
   };
 
+  // --- Säkerhets-/saneringshjälpare för SVG och media-URL:er ---
+  function sanitizeSvgStyleText(cssText) {
+    return String(cssText || '')
+      .replace(/@import[^;]*;?/gi, '')
+      .replace(/expression\s*\([^)]*\)/gi, 'none')
+      .replace(/behavior\s*:[^;"]*;?/gi, '')
+      .replace(/-moz-binding\s*:[^;"]*;?/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/vbscript:/gi, '')
+      .replace(/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:|javascript:|vbscript:)[^)]*\)/gi, 'none');
+  }
+
+  function sanitizeSvgMarkup(rawSvg) {
+    var s = String(rawSvg || '').trim();
+    var fence = /```(?:svg|xml|html)?\s*([\s\S]*?)```/i.exec(s);
+    if (fence && fence[1]) s = fence[1].trim();
+    var start = s.indexOf('<svg');
+    var end = s.lastIndexOf('</svg>');
+    if (start === -1 || end === -1 || end <= start) return '';
+    var svg = s.slice(start, end + 6);
+    if (!/<svg\b[^>]*\bxmlns\s*=/i.test(svg)) {
+      svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+
+    var ALLOWED_TAGS = {
+      svg: 1, g: 1, path: 1, circle: 1, ellipse: 1, rect: 1,
+      line: 1, polyline: 1, polygon: 1, defs: 1,
+      lineargradient: 1, radialgradient: 1, stop: 1, title: 1, style: 1
+    };
+
+    function cleanElementAttrs(el) {
+      var attrs = Array.prototype.slice.call(el.attributes || []);
+      for (var i = 0; i < attrs.length; i++) {
+        var attr = attrs[i];
+        var an = String(attr.name || '').toLowerCase();
+        var av = String(attr.value || '');
+        if (
+          an.indexOf('on') === 0 ||
+          an === 'href' || an === 'xlink:href' ||
+          an === 'src' || an === 'formaction' || an === 'action' ||
+          /javascript:|vbscript:|data:|https?:|@import|expression\s*\(/i.test(av)
+        ) {
+          el.removeAttribute(attr.name);
+        }
+      }
+    }
+
+    if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
+      try {
+        var doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
+        var rootEl = doc && doc.documentElement;
+        if (rootEl && rootEl.tagName && rootEl.tagName.toLowerCase() === 'svg' && !doc.getElementsByTagName('parsererror').length) {
+          cleanElementAttrs(rootEl);
+          var walk = function (node) {
+            var children = Array.prototype.slice.call(node.childNodes || []);
+            for (var i = 0; i < children.length; i++) {
+              var ch = children[i];
+              if (ch.nodeType === 1) {
+                var tag = String(ch.tagName || '').toLowerCase();
+                if (!ALLOWED_TAGS[tag]) {
+                  node.removeChild(ch);
+                  continue;
+                }
+                cleanElementAttrs(ch);
+                if (tag === 'style') {
+                  var cssText = sanitizeSvgStyleText(ch.textContent || '');
+                  while (ch.firstChild) ch.removeChild(ch.firstChild);
+                  ch.textContent = cssText;
+                  continue;
+                }
+                walk(ch);
+              }
+            }
+          };
+          walk(rootEl);
+          return new XMLSerializer().serializeToString(rootEl);
+        }
+      } catch (e) {}
+    }
+
+    // Regex-fallback (Node eller vid DOMParser-fel).
+    svg = svg
+      .replace(/<script[\s\S]*?<\/script\s*>/gi, '')
+      .replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, '')
+      .replace(/<a\b[\s\S]*?<\/a\s*>/gi, '')
+      .replace(/<animate\b[\s\S]*?(?:\/>|<\/animate\s*>)/gi, '')
+      .replace(/<set\b[\s\S]*?(?:\/>|<\/set\s*>)/gi, '')
+      .replace(/<feImage\b[\s\S]*?(?:\/>|<\/feImage\s*>)/gi, '')
+      .replace(/<handler\b[\s\S]*?(?:\/>|<\/handler\s*>)/gi, '')
+      .replace(/<(?:image|iframe|object|embed|use|a|animate|set|feImage|handler)\b[^>]*\/?>/gi, '')
+      .replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, function (_m, css) {
+        return '<style>' + sanitizeSvgStyleText(css) + '</style>';
+      })
+      .replace(/\s+(?:on[a-z]+|href|xlink:href|src|formaction|action)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript:/gi, '')
+      .replace(/vbscript:/gi, '')
+      .replace(/@import[^;]*;?/gi, '')
+      .replace(/expression\s*\([^)]*\)/gi, 'none')
+      .replace(/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:|javascript:|vbscript:)[^)]*\)/gi, 'none');
+
+    if (svg.indexOf('<svg') === -1 || svg.indexOf('</svg>') === -1) return '';
+    return svg;
+  }
+
+  function decodeBase64Utf8(b64) {
+    if (typeof atob === 'function') {
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(bytes);
+      return bin;
+    }
+    if (typeof Buffer === 'function') {
+      return Buffer.from(b64, 'base64').toString('utf8');
+    }
+    return '';
+  }
+
+  function sanitizeMediaUrl(raw, opts) {
+    if (typeof raw !== 'string') return '';
+    var allowHttps = !!(opts && opts.allowHttps === true);
+    var maxDataUrlLen = (opts && typeof opts.maxDataUrlLen === 'number') ? opts.maxDataUrlLen : (2 * 1024 * 1024);
+    var clean = raw.trim();
+    if (!clean) return '';
+    if (/[\u0000-\u001F\u007F]/.test(clean)) return '';
+
+    // Lokala assets-sökvägar (ingen path traversal)
+    if (/^assets\/[A-Za-z0-9._\/-]+$/.test(clean) && clean.indexOf('..') === -1) {
+      return clean;
+    }
+
+    // Raster data-URL:er
+    if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+\/=]+$/i.test(clean)) {
+      return clean.length <= maxDataUrlLen ? clean : '';
+    }
+
+    // SVG data-URL:er — avkoda och sanera alltid
+    if (/^data:image\/svg\+xml/i.test(clean)) {
+      if (clean.length > maxDataUrlLen) return '';
+      var commaIdx = clean.indexOf(',');
+      if (commaIdx === -1) return '';
+      var header = clean.slice(0, commaIdx);
+      var body = clean.slice(commaIdx + 1);
+      var decoded = '';
+      try {
+        if (/;base64$/i.test(header)) {
+          decoded = decodeBase64Utf8(body);
+        } else {
+          decoded = decodeURIComponent(body);
+        }
+      } catch (e) {
+        return '';
+      }
+      var safeSvg = sanitizeSvgMarkup(decoded);
+      if (!safeSvg) return '';
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(safeSvg);
+    }
+
+    // Externa https-URL:er (endast när uttryckligen tillåtet för användarens manuella fält)
+    if (allowHttps && /^https:\/\//i.test(clean)) {
+      try {
+        var u = new URL(clean);
+        if (u.protocol !== 'https:') return '';
+        if (u.username || u.password) return '';
+        if (!u.hostname || u.hostname.indexOf('.') === -1 && u.hostname !== 'localhost') return '';
+        return u.href;
+      } catch (e) {
+        return '';
+      }
+    }
+
+    return '';
+  }
+
+  POTS.sanitizeSvgMarkup = sanitizeSvgMarkup;
+  POTS.sanitizeMediaUrl = sanitizeMediaUrl;
+
   if (typeof module !== 'undefined' && module.exports) module.exports = POTS;
 })(typeof window !== 'undefined' ? window : globalThis);

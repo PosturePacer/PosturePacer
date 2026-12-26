@@ -111,7 +111,51 @@
     return prefix + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
   }
 
-  function normalizeExercise(raw, idx, passId) {
+  function sanitizeMediaUrlCompat(raw, opts) {
+    if (root && root.POTS && typeof root.POTS.sanitizeMediaUrl === 'function') {
+      return root.POTS.sanitizeMediaUrl(raw, opts);
+    }
+    if (typeof raw !== 'string') return '';
+    var allowHttps = !!(opts && opts.allowHttps === true);
+    var clean = raw.trim();
+    if (!clean || /[\u0000-\u001F\u007F]/.test(clean)) return '';
+    if (/^assets\/[A-Za-z0-9._\/-]+$/.test(clean) && clean.indexOf('..') === -1) return clean;
+    if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+\/=]+$/i.test(clean)) {
+      return clean.length <= 2 * 1024 * 1024 ? clean : '';
+    }
+    if (/^data:image\/svg\+xml/i.test(clean)) {
+      var commaIdx = clean.indexOf(',');
+      if (commaIdx === -1) return '';
+      var header = clean.slice(0, commaIdx);
+      var body = clean.slice(commaIdx + 1);
+      try {
+        var decoded = /;base64$/i.test(header)
+          ? (typeof atob === 'function' ? atob(body) : (typeof Buffer === 'function' ? Buffer.from(body, 'base64').toString('utf8') : ''))
+          : decodeURIComponent(body);
+        return sanitizeSvgToDataUrl(decoded);
+      } catch (e) {
+        return '';
+      }
+    }
+    if (allowHttps && /^https:\/\//i.test(clean)) {
+      try {
+        var u = new URL(clean);
+        if (u.protocol === 'https:' && !u.username && !u.password && u.hostname && (u.hostname.indexOf('.') !== -1 || u.hostname === 'localhost')) {
+          return u.href;
+        }
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  function redactErrText(errText, key) {
+    var out = String(errText || '').trim();
+    if (!out) return '';
+    if (key) out = out.split(key).join('[REDACTED]');
+    return out.length > 180 ? out.slice(0, 180) + '…' : out;
+  }
+
+  function normalizeExercise(raw, idx, passId, opts) {
     if (!raw || typeof raw !== 'object') return null;
     var name = String(raw.name || raw.namn || raw.title || raw.ovning || '').trim().slice(0, 80);
     if (!name) return null;
@@ -127,7 +171,7 @@
     var posture = normalizePosture(raw.posture != null ? raw.posture : raw.position);
     var instruction = String(raw.instruction || raw.instruktion || raw.description || raw.beskrivning || '').trim().slice(0, 220);
     var rawImg = typeof raw.image === 'string' ? raw.image.trim() : (typeof raw.gif === 'string' ? raw.gif.trim() : '');
-    var image = (/^(assets\/|data:image\/)/i.test(rawImg)) ? rawImg : '';
+    var image = sanitizeMediaUrlCompat(rawImg, { allowHttps: !!(opts && opts.allowHttps === true) });
     return {
       id: raw.id && typeof raw.id === 'string' ? raw.id : ('cpe_' + (passId || 'x') + '_' + idx),
       name: name,
@@ -148,7 +192,7 @@
     return (root && root.I18N && root.I18N.isEn && root.I18N.isEn()) ? en : sv;
   }
 
-  function normalizePass(raw) {
+  function normalizePass(raw, opts) {
     if (!raw || typeof raw !== 'object') throw new Error(tr('Ogiltigt passformat.', 'Invalid workout format.'));
     var list = Array.isArray(raw.exercises) ? raw.exercises : (Array.isArray(raw.ovningar) ? raw.ovningar : (Array.isArray(raw) ? raw : null));
     if (!list || !list.length) throw new Error(tr('Hittade inga övningar i svaret.', 'No exercises found in the response.'));
@@ -161,7 +205,7 @@
     var exRest = clampInt(raw.exRest, 5, 180, 45);
     var exercises = [];
     for (var i = 0; i < list.length && exercises.length < MAX_EXERCISES; i++) {
-      var ex = normalizeExercise(list[i], exercises.length, id);
+      var ex = normalizeExercise(list[i], exercises.length, id, opts);
       if (ex) exercises.push(ex);
     }
     if (!exercises.length) throw new Error(tr('Ingen av övningarna hade ett giltigt namn.', 'None of the exercises had a valid name.'));
@@ -207,11 +251,11 @@
       throw new Error(tr('Kunde inte läsa JSON-formatet. Be AI:n svara med enbart giltig JSON.', 'Could not parse the JSON format. Ask the AI to reply with valid JSON only.'));
     }
     if (Array.isArray(parsed)) parsed = { name: tr('Eget pass', 'Custom workout'), exercises: parsed };
-    return normalizePass(parsed);
+    return normalizePass(parsed, { allowHttps: false });
   }
 
   function toWorkoutSpec(customPass) {
-    var pass = normalizePass(customPass);
+    var pass = normalizePass(customPass, { allowHttps: true });
     var ids = [];
     var exercisesMap = {};
     pass.exercises.forEach(function (ex, idx) {
@@ -335,7 +379,7 @@
       errText = '';
       try {
         var errJson = await res.json();
-        errText = errJson && errJson.error && errJson.error.message ? errJson.error.message : '';
+        errText = redactErrText(errJson && errJson.error && errJson.error.message ? errJson.error.message : '', key);
       } catch (e) {}
       if ((res.status === 404 || res.status === 503 || res.status === 429) && i < GEMINI_MODELS.length - 1) continue;
       if (res.status === 400 || res.status === 401 || res.status === 403) {
@@ -430,6 +474,13 @@
   }
 
   function sanitizeSvgToDataUrl(rawText) {
+    if (root && root.POTS && typeof root.POTS.sanitizeSvgMarkup === 'function') {
+      var sharedClean = root.POTS.sanitizeSvgMarkup(rawText);
+      if (!sharedClean) {
+        throw new Error(tr('AI-svaret innehöll ingen giltig SVG-skiss.', 'The AI response did not contain a valid SVG sketch.'));
+      }
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sharedClean);
+    }
     var s = String(rawText || '').trim();
     var fence = /```(?:svg|xml|html)?\s*([\s\S]*?)```/i.exec(s);
     if (fence && fence[1]) s = fence[1].trim();
@@ -439,28 +490,48 @@
       throw new Error(tr('AI-svaret innehöll ingen giltig SVG-skiss.', 'The AI response did not contain a valid SVG sketch.'));
     }
     var svg = s.slice(start, end + 6);
-    if (!/xmlns\s*=/i.test(svg)) {
-      svg = svg.replace('<svg', '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (!/<svg\b[^>]*\bxmlns\s*=/i.test(svg)) {
+      svg = svg.replace(/<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
     }
+    var sanitizeCss = function (cssText) {
+      return String(cssText || '')
+        .replace(/@import[^;]*;?/gi, '')
+        .replace(/expression\s*\([^)]*\)/gi, 'none')
+        .replace(/behavior\s*:[^;"]*;?/gi, '')
+        .replace(/-moz-binding\s*:[^;"]*;?/gi, '')
+        .replace(/javascript:/gi, '')
+        .replace(/vbscript:/gi, '')
+        .replace(/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:|javascript:|vbscript:)[^)]*\)/gi, 'none');
+    };
     if (typeof DOMParser !== 'undefined' && typeof XMLSerializer !== 'undefined') {
       try {
         var doc = new DOMParser().parseFromString(svg, 'image/svg+xml');
         var rootEl = doc && doc.documentElement;
         if (rootEl && rootEl.tagName && rootEl.tagName.toLowerCase() === 'svg' && !doc.getElementsByTagName('parsererror').length) {
-          var ALLOWED_TAGS = { svg: 1, g: 1, path: 1, circle: 1, ellipse: 1, rect: 1, line: 1, polyline: 1, polygon: 1, defs: 1, lineargradient: 1, radialgradient: 1, stop: 1, title: 1 };
+          var ALLOWED_TAGS = { svg: 1, g: 1, path: 1, circle: 1, ellipse: 1, rect: 1, line: 1, polyline: 1, polygon: 1, defs: 1, lineargradient: 1, radialgradient: 1, stop: 1, title: 1, style: 1 };
+          var cleanAttrs = function (el) {
+            Array.prototype.slice.call(el.attributes || []).forEach(function (attr) {
+              var an = String(attr.name || '').toLowerCase();
+              var av = String(attr.value || '');
+              if (an.indexOf('on') === 0 || an === 'href' || an === 'xlink:href' || an === 'src' || an === 'formaction' || an === 'action' || /javascript:|vbscript:|data:|https?:|@import|expression\s*\(/i.test(av)) {
+                el.removeAttribute(attr.name);
+              }
+            });
+          };
+          cleanAttrs(rootEl);
           var walk = function (node) {
             var children = Array.prototype.slice.call(node.childNodes || []);
             children.forEach(function (ch) {
               if (ch.nodeType === 1) {
                 var tag = (ch.tagName || '').toLowerCase();
                 if (!ALLOWED_TAGS[tag]) { node.removeChild(ch); return; }
-                Array.prototype.slice.call(ch.attributes || []).forEach(function (attr) {
-                  var an = (attr.name || '').toLowerCase();
-                  var av = String(attr.value || '');
-                  if (an.indexOf('on') === 0 || an === 'href' || an === 'xlink:href' || /javascript:|data:|https?:|@import/i.test(av)) {
-                    ch.removeAttribute(attr.name);
-                  }
-                });
+                cleanAttrs(ch);
+                if (tag === 'style') {
+                  var css = sanitizeCss(ch.textContent || '');
+                  while (ch.firstChild) ch.removeChild(ch.firstChild);
+                  ch.textContent = css;
+                  return;
+                }
                 walk(ch);
               }
             });
@@ -474,11 +545,21 @@
     svg = svg
       .replace(/<script[\s\S]*?<\/script\s*>/gi, '')
       .replace(/<foreignObject[\s\S]*?<\/foreignObject\s*>/gi, '')
-      .replace(/<(?:image|iframe|object|embed|use)\b[^>]*\/?>/gi, '')
-      .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/<a\b[\s\S]*?<\/a\s*>/gi, '')
+      .replace(/<animate\b[\s\S]*?(?:\/>|<\/animate\s*>)/gi, '')
+      .replace(/<set\b[\s\S]*?(?:\/>|<\/set\s*>)/gi, '')
+      .replace(/<feImage\b[\s\S]*?(?:\/>|<\/feImage\s*>)/gi, '')
+      .replace(/<handler\b[\s\S]*?(?:\/>|<\/handler\s*>)/gi, '')
+      .replace(/<(?:image|iframe|object|embed|use|a|animate|set|feImage|handler)\b[^>]*\/?>/gi, '')
+      .replace(/<style\b[^>]*>([\s\S]*?)<\/style\s*>/gi, function (_m, css) {
+        return '<style>' + sanitizeCss(css) + '</style>';
+      })
+      .replace(/\s+(?:on[a-z]+|href|xlink:href|src|formaction|action)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
       .replace(/javascript:/gi, '')
+      .replace(/vbscript:/gi, '')
       .replace(/@import[^;]*;?/gi, '')
-      .replace(/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:)[^)]*\)/gi, 'none');
+      .replace(/expression\s*\([^)]*\)/gi, 'none')
+      .replace(/url\s*\(\s*['"]?\s*(?:https?:|\/\/|data:|javascript:|vbscript:)[^)]*\)/gi, 'none');
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   }
 
@@ -514,7 +595,7 @@
       errText = '';
       try {
         var errJson = await res.json();
-        errText = errJson && errJson.error && errJson.error.message ? errJson.error.message : '';
+        errText = redactErrText(errJson && errJson.error && errJson.error.message ? errJson.error.message : '', key);
       } catch (e) {}
       if ((res.status === 404 || res.status === 503 || res.status === 429) && i < GEMINI_IMAGE_MODELS.length - 1) continue;
       if (res.status === 400 || res.status === 401 || res.status === 403) {
@@ -538,7 +619,10 @@
     if (!inline || !inline.data) {
       throw new Error(tr('AI:n returnerade ingen bild. Prova AI-skiss (SVG) i stället.', 'The AI returned no image. Try AI sketch (SVG) instead.'));
     }
-    var mime = inline.mimeType || inline.mime_type || 'image/png';
+    var mime = String(inline.mimeType || inline.mime_type || 'image/png').trim().toLowerCase();
+    if (!/^image\/(png|jpeg|jpg|webp|gif)$/.test(mime)) {
+      throw new Error(tr('AI:n returnerade ett oväntat bildformat (' + mime + ').', 'The AI returned an unexpected image format (' + mime + ').'));
+    }
     return 'data:' + mime + ';base64,' + inline.data;
   }
 
@@ -580,7 +664,7 @@
       errText = '';
       try {
         var errJson = await res.json();
-        errText = errJson && errJson.error && errJson.error.message ? errJson.error.message : '';
+        errText = redactErrText(errJson && errJson.error && errJson.error.message ? errJson.error.message : '', key);
       } catch (e) {}
       if ((res.status === 404 || res.status === 503 || res.status === 429) && i < GEMINI_MODELS.length - 1) continue;
       if (res.status === 400 || res.status === 401 || res.status === 403) {
@@ -617,6 +701,8 @@
     parseImageWithGemini: parseImageWithGemini,
     generateExerciseImage: generateExerciseImage,
     generateExerciseSvg: generateExerciseSvg,
+    sanitizeSvgToDataUrl: sanitizeSvgToDataUrl,
+    sanitizeMediaUrl: sanitizeMediaUrlCompat,
     compressImageFile: compressImageFile,
     compressDataUrl: compressDataUrl
   };

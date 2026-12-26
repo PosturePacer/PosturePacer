@@ -2,26 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>PosturePacer</title>
     
     <meta name="theme-color" content="#131416">
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('pots_theme_v1');
-          var theme = saved === 'daylight' || saved === 'midnight' ? saved : 'nordic';
-          document.documentElement.setAttribute('data-theme', theme);
-          var meta = document.querySelector('meta[name="theme-color"]');
-          if (meta) {
-            meta.setAttribute('content', theme === 'daylight' ? '#F6F3EC' : theme === 'midnight' ? '#0F1621' : '#131416');
-          }
-          if (window.AndroidStorage && typeof window.AndroidStorage.setTheme === 'function') {
-            window.AndroidStorage.setTheme(theme);
-          }
-        } catch (e) {}
-      })();
-    </script>
+    <script src="js/theme-init.js?v=1"></script>
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -69,7 +54,7 @@
 
             --pt-ink: #F4F1EA;
             --pt-ink-2: #A6A198;
-            --pt-ink-3: #837F77;
+            --pt-ink-3: #938F86;
             --pt-wordmark: #E4C08E;
             --pt-coffee: #E8C08A;
             --pt-coffee-hover: #24221E;
@@ -157,7 +142,7 @@
             --pt-slider-dot-off: rgba(255, 248, 238, 0.18);
 
             --pt-day-empty-bg: #25262A;
-            --pt-day-empty-ink: #8E8A82;
+            --pt-day-empty-ink: #9B968D;
             --pt-day-cardio-bg: rgba(126, 183, 206, 0.25);
             --pt-day-cardio-ink: #D1E9F3;
             --pt-day-strength-bg: rgba(226, 174, 114, 0.25);
@@ -208,7 +193,7 @@
 
             --pt-ink: #1F1D19;
             --pt-ink-2: #5F5A51;
-            --pt-ink-3: #7A746A;
+            --pt-ink-3: #676158;
             --pt-wordmark: #A66524;
             --pt-coffee: #9A5B1A;
             --pt-coffee-hover: #FBF5EC;
@@ -236,8 +221,8 @@
             --pt-fjord-soft: rgba(33, 110, 140, 0.13);
             --pt-fjord-text: #175269;
 
-            --pt-sand: #C5782C;
-            --pt-sand-hover: #AE6722;
+            --pt-sand: #9E5918;
+            --pt-sand-hover: #894C13;
             --pt-sand-ink: #FFFFFF;
             --pt-sand-glow: rgba(197, 120, 44, 0.12);
             --pt-sand-shadow: 0 8px 18px -10px rgba(197, 120, 44, 0.45);
@@ -245,8 +230,8 @@
             --pt-sand-soft: rgba(197, 120, 44, 0.14);
             --pt-sand-text: #854C12;
 
-            --pt-coral: #C75250;
-            --pt-coral-hover: #B14543;
+            --pt-coral: #B84240;
+            --pt-coral-hover: #A03836;
             --pt-coral-ink: #FFFFFF;
             --pt-coral-shadow: 0 8px 18px -10px rgba(199, 82, 80, 0.45);
             --pt-coral-soft: rgba(199, 82, 80, 0.12);
@@ -347,7 +332,7 @@
 
             --pt-ink: #EEF3F8;
             --pt-ink-2: #98A6B8;
-            --pt-ink-3: #758498;
+            --pt-ink-3: #8494AA;
             --pt-wordmark: #7AC4EA;
             --pt-coffee: #A4C1ED;
             --pt-coffee-hover: #1D2838;
@@ -1318,8 +1303,13 @@
         .pt-splash-dots span:nth-child(1) { background-color: var(--pt-fjord); animation-delay: 0s; }
         .pt-splash-dots span:nth-child(2) { background-color: var(--pt-sand); animation-delay: 0.18s; }
         .pt-splash-dots span:nth-child(3) { background-color: var(--pt-sage); animation-delay: 0.36s; }
+        :where(button, a, input, select, textarea, summary, [tabindex]):focus-visible {
+            outline: 2px solid var(--pt-fjord);
+            outline-offset: 2px;
+        }
         @media (prefers-reduced-motion: reduce) {
             .pt-splash-halo, .pt-splash-logo, .pt-sweep, .pt-sweep-in, .pt-splash-dots span { animation: none; }
+            .animate-pulse, .animate-shimmer::after { animation: none; }
             .pt-splash-logo { opacity: 1; transform: none; }
             .pt-sweep, .pt-sweep-in { transform: none; }
         }
@@ -1372,7 +1362,7 @@
 
     <!-- Övningar och pass (se AGENTS.md). Ordning: i18n → register → övningar → pass → CHOP → huvudskript. -->
     <script defer src="js/i18n.js?v=20"></script>
-    <script defer src="js/pots-registry.js?v=20"></script>
+    <script defer src="js/pots-registry.js?v=21"></script>
     <script defer src="js/exercises-legacy.js?v=8"></script>
     <script defer src="js/exercises-groin.js?v=9"></script>
     <script defer src="js/exercises-chop-strength.js?v=24"></script>
@@ -1385,57 +1375,55 @@
     <script defer src="js/chop-program.js?v=8"></script>
     <script defer src="js/hr-bluetooth.js?v=8"></script>
     <script defer src="js/hr-analysis.js?v=9"></script>
-    <script defer src="js/hr-log.js?v=11"></script>
+    <script defer src="js/hr-log.js?v=12"></script>
     <script defer src="js/bike-ftms.js?v=2"></script>
     <script defer src="js/bike-hr-controller.js?v=1"></script>
-    <script defer src="js/backup.js?v=15"></script>
+    <script defer src="js/backup.js?v=16"></script>
     <script defer src="js/breathing-dsp.js?v=6"></script>
     <script defer src="js/breathing-protocols.js?v=13"></script>
     <script defer src="js/chop-engine.js?v=4"></script>
     <script defer src="js/adapt-engine.js?v=22"></script>
     <script defer src="js/base-engine.js?v=3"></script>
-    <script defer src="js/custom-passes.js?v=13"></script>
+    <script defer src="js/custom-passes.js?v=14"></script>
     <script defer src="js/jsx-loader.js?v=1"></script>
-    <script type="text/babel" src="js/ui-shared.jsx?v=37"></script>
-    <script type="text/babel" src="js/ui-hr.jsx?v=14"></script>
+    <script type="text/babel" src="js/ui-shared.jsx?v=38"></script>
+    <script type="text/babel" src="js/ui-hr.jsx?v=15"></script>
     <script type="text/babel" src="js/ui-bike.jsx?v=3"></script>
-    <script type="text/babel" src="js/ui-routines.jsx?v=41"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=39"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=64"></script>
+    <script type="text/babel" src="js/ui-routines.jsx?v=42"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=40"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=65"></script>
     <script type="text/babel" src="js/ui-base.jsx?v=5"></script>
-    <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
-    <script type="text/babel" src="js/ui-breathing.jsx?v=62"></script>
-
-    <script>
-      // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
-      (function () {
-        try {
-          if (!localStorage.getItem('pots_demo_seed_v1')) return;
-          var rawPots = localStorage.getItem('pots_v109');
-          if (rawPots) {
-            var p = JSON.parse(rawPots);
-            if (p && typeof p === 'object' && !Array.isArray(p) && p.settings && typeof p.settings === 'object' && Array.isArray(p.settings.workoutHistory)) {
-              p.settings.workoutHistory = p.settings.workoutHistory.filter(function (w) {
-                return !(w && String(w.id || '').indexOf('demo_') === 0);
-              });
-              localStorage.setItem('pots_v109', JSON.stringify(p));
-            }
-          }
-          var rawHr = localStorage.getItem('hr_log_v1');
-          if (rawHr) {
-            var hr = JSON.parse(rawHr);
-            if (Array.isArray(hr)) {
-              localStorage.setItem('hr_log_v1', JSON.stringify(hr.filter(function (e) {
-                return !(e && String(e.id || '').indexOf('demo_') === 0);
-              })));
-            }
-          }
-          localStorage.removeItem('pots_demo_seed_v1');
-        } catch (e) {}
-      })();
-    </script>
+    <script type="text/babel" src="js/ui-custom-passes.jsx?v=9"></script>
+    <script type="text/babel" src="js/ui-breathing.jsx?v=63"></script>
 
     <script type="text/babel">
+        // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
+        (function () {
+          try {
+            if (!localStorage.getItem('pots_demo_seed_v1')) return;
+            var rawPots = localStorage.getItem('pots_v109');
+            if (rawPots) {
+              var p = JSON.parse(rawPots);
+              if (p && typeof p === 'object' && !Array.isArray(p) && p.settings && typeof p.settings === 'object' && Array.isArray(p.settings.workoutHistory)) {
+                p.settings.workoutHistory = p.settings.workoutHistory.filter(function (w) {
+                  return !(w && String(w.id || '').indexOf('demo_') === 0);
+                });
+                localStorage.setItem('pots_v109', JSON.stringify(p));
+              }
+            }
+            var rawHr = localStorage.getItem('hr_log_v1');
+            if (rawHr) {
+              var hr = JSON.parse(rawHr);
+              if (Array.isArray(hr)) {
+                localStorage.setItem('hr_log_v1', JSON.stringify(hr.filter(function (e) {
+                  return !(e && String(e.id || '').indexOf('demo_') === 0);
+                })));
+              }
+            }
+            localStorage.removeItem('pots_demo_seed_v1');
+          } catch (e) {}
+        })();
+
         const { useState, useEffect, useRef, useCallback, useMemo } = React;
         const I18N = window.I18N;
         const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, useBase, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, OpenCardioSetupView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, BaseHomeCard, BaseSetupView, BaseProgramView, BaseSettingsSection, HrSettingsSection, BikeSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
@@ -2135,7 +2123,7 @@
 
         function WorkoutCard({ title, subtitle, duration, tagText, tagColorClass, dotClass = null, onClick, isRecommended, className = '' }) {
           return (
-            <div className={`nordic-card pt-card-interactive flex flex-col justify-between group p-3.5 sm:p-4 rounded-[22px] cursor-pointer transition-all active:scale-[0.98] min-h-[104px] ${isRecommended ? 'ring-1 ring-[#E2AE72]/50' : ''} ${className}`} onClick={onClick}>
+            <button type="button" className={`nordic-card pt-card-interactive w-full text-left flex flex-col justify-between group p-3.5 sm:p-4 rounded-[22px] cursor-pointer transition-all active:scale-[0.98] min-h-[104px] ${isRecommended ? 'ring-1 ring-[#E2AE72]/50' : ''} ${className}`} onClick={onClick}>
               <div className="min-w-0">
                 <h3 className="text-[14px] sm:text-[15px] font-semibold pt-ink leading-snug">{title}</h3>
                 <p className="pt-ink-2 text-[11px] mt-1 leading-snug line-clamp-2">{subtitle}</p>
@@ -2143,11 +2131,11 @@
               <div className="mt-3 pt-2.5 border-t border-white/[0.05] flex justify-between items-center gap-2">
                 <span className="text-[10px] font-medium pt-ink-3 uppercase tracking-wider tabular-nums">{duration}</span>
                 <div className={`inline-flex items-center gap-1.5 px-2.5 h-5 rounded-full text-[9px] font-bold uppercase tracking-wider shrink-0 ${tagColorClass}`}>
-                  {dotClass && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />}
+                  {dotClass && <span aria-hidden="true" className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />}
                   <span>{tagText}</span>
                 </div>
               </div>
-            </div>
+            </button>
           );
         }
 
@@ -2156,9 +2144,9 @@
             <section className={`${nested ? 'bg-white/[0.03] border border-white/8 p-3.5 sm:p-4 rounded-[16px]' : 'glass-card p-4 sm:p-5 rounded-[20px]'} flex justify-between items-center gap-3`}>
               <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/80">{label}</div>
               <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-                <button type="button" onClick={() => onChange(Math.max(min, value - step))} className="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all text-base sm:text-lg font-bold">−</button>
+                <button type="button" aria-label={tr(`Minska ${label}`, `Decrease ${label}`)} onClick={() => onChange(Math.max(min, value - step))} className="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all text-base sm:text-lg font-bold">−</button>
                 <span className="w-10 text-center text-sm sm:text-base font-bold tabular-nums text-white">{value}s</span>
-                <button type="button" onClick={() => onChange(value + step)} className="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all text-base sm:text-lg font-bold">+</button>
+                <button type="button" aria-label={tr(`Öka ${label}`, `Increase ${label}`)} onClick={() => onChange(value + step)} className="glass-btn w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-all text-base sm:text-lg font-bold">+</button>
               </div>
             </section>
           );
@@ -2554,7 +2542,8 @@
               Object.keys(saved.exercises).forEach(key => {
                 if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
                 if (Object.prototype.hasOwnProperty.call(merged, key) && isPlainObj(saved.exercises[key]) && typeof saved.exercises[key].gif === 'string' && saved.exercises[key].gif) {
-                  merged[key] = { ...merged[key], gif: saved.exercises[key].gif };
+                  const safeGif = POTS.sanitizeMediaUrl(saved.exercises[key].gif, { allowHttps: true });
+                  if (safeGif) merged[key] = { ...merged[key], gif: safeGif };
                 }
               });
               return merged;
@@ -3261,7 +3250,15 @@
           const updateGif = (id, url) => {
             const newExercises = { ...exercises, [id]: { ...exercises[id], gif: url } };
             setExercises(newExercises);
-            save(null, newExercises);
+            const cleanUrl = String(url || '').trim();
+            if (!cleanUrl) {
+              save(null, { ...exercises, [id]: { ...exercises[id], gif: '' } });
+              return;
+            }
+            const safeUrl = POTS.sanitizeMediaUrl(cleanUrl, { allowHttps: true });
+            if (safeUrl) {
+              save(null, { ...exercises, [id]: { ...exercises[id], gif: safeUrl } });
+            }
           };
 
           const submitFeedback = (text) => {
@@ -3562,7 +3559,7 @@
                 </button>
               )}
 
-              <div className="w-full h-full sm:max-w-lg sm:h-[90vh] sm:my-[5vh] sm:rounded-[40px] nordic-shell sm:border shadow-2xl relative flex flex-col overflow-hidden text-left mx-auto">
+              <main id="main-content" className="w-full h-full sm:max-w-lg sm:h-[90vh] sm:my-[5vh] sm:rounded-[40px] nordic-shell sm:border shadow-2xl relative flex flex-col overflow-hidden text-left mx-auto">
                 
                 {view === 'home' && (() => {
                   const weekWorkoutsCount = last7Days.reduce((acc, day) => acc + getDayHistory(day.dateObj, history).length, 0);
@@ -3638,7 +3635,7 @@
                             onClick={() => setView('info')}
                             className="h-9 w-9 pt-btn-soft rounded-full transition-colors flex items-center justify-center"
                           >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.85} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                            <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.85} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                           </button>
                           <button
                             type="button"
@@ -3646,7 +3643,7 @@
                             onClick={() => openSettingsSection(null)}
                             className="h-9 w-9 pt-btn-soft rounded-full transition-colors flex items-center justify-center"
                           >
-                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.85} d="M12 6V4m0 2a2 2 0 110 4m0-4a2 2 0 110-4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                            <svg aria-hidden="true" className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.85} d="M12 6V4m0 2a2 2 0 110 4m0-4a2 2 0 110-4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
                           </button>
                         </div>
                       </header>
@@ -4914,81 +4911,89 @@
                                     className="glass-input w-full rounded-[12px] px-3 py-2 text-xs outline-none pt-ink placeholder:opacity-45"
                                   />
                                   <div className="space-y-2.5 max-h-80 overflow-y-auto scrollbar-hide pr-0.5">
-                                    {filteredMediaIds.map(id => {
-                                      const ex = exercises[id]; if (!ex) return null;
-                                      const txEx = I18N ? I18N.txExercise(ex) : ex;
-                                      return (
-                                        <div key={ex.id} className="space-y-1">
-                                          <label className="text-[10.5px] pt-ink-2 ml-0.5 block">{txEx?.name} <span className="pt-ink-3 capitalize">({txEx.posture})</span></label>
-                                          <input
-                                            type="text"
-                                            value={ex.gif || ""}
-                                            onChange={(e) => updateGif(ex.id, e.target.value)}
-                                            className="glass-input w-full rounded-[11px] px-3 py-2 text-[11px] outline-none pt-ink focus:border-sky-400/50 transition-colors"
-                                            placeholder={tr("Klistra in URL...", "Paste URL...")}
-                                          />
-                                        </div>
-                                      );
-                                    })}
+                                      {filteredMediaIds.map(id => {
+                                        const ex = exercises[id]; if (!ex) return null;
+                                        const txEx = I18N ? I18N.txExercise(ex) : ex;
+                                        const isInvalidUrl = !!(ex.gif && String(ex.gif).trim() && !POTS.sanitizeMediaUrl(ex.gif, { allowHttps: true }));
+                                        return (
+                                          <div key={ex.id} className="space-y-1">
+                                            <label htmlFor={`media-url-${ex.id}`} className="text-[10.5px] pt-ink-2 ml-0.5 block">{txEx?.name} <span className="pt-ink-3 capitalize">({txEx.posture})</span></label>
+                                            <input
+                                              id={`media-url-${ex.id}`}
+                                              type="text"
+                                              value={ex.gif || ""}
+                                              onChange={(e) => updateGif(ex.id, e.target.value)}
+                                              aria-invalid={isInvalidUrl || undefined}
+                                              className="glass-input w-full rounded-[11px] px-3 py-2 text-[11px] outline-none pt-ink focus:border-sky-400/50 transition-colors"
+                                              placeholder={tr("Klistra in URL...", "Paste URL...")}
+                                            />
+                                            {isInvalidUrl && (
+                                              <p className="text-[10px] pt-text-sand ml-0.5">
+                                                {tr('Ogiltig URL (sparas inte) — använd https:// eller lokal assets/-sökväg.', 'Invalid URL (not saved) — use https:// or a local assets/ path.')}
+                                              </p>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
                                   </div>
-                                </div>
-                              </details>
-                            </section>
-                          </div>
-                        ) : null}
+                                </details>
+                              </section>
+                            </div>
+                          ) : null}
+                        </div>
                       </div>
-                    </div>
-                  );
-                })()}
+                    );
+                  })()}
 
-                {view === 'workout' && (() => {
-                  const isAdaptStr = activeProgram === 'adapt' && adapt.state.started && !!POTS.getPassByName(activePassName)?.countsAsChopStrength;
-                  const strHrCap = isAdaptStr && !adapt.state.useRpe ? window.AdaptEngine.targetFor(adapt.state).strengthMax : null;
-                  return (
-                  <WorkoutView
-                    passIds={activePassIds}
-                    passName={activePassName}
-                    exercises={activeExercises || exercises}
-                    settings={workoutSettings}
-                    exerciseLoads={settings.exerciseLoads || {}}
-                    isAdaptStrength={isAdaptStr}
-                    strengthHrCap={strHrCap}
-                    strengthHrAlert={adapt.state.strengthHrAlert !== false}
-                    onToggleStrengthHrAlert={(val) => adapt.actions.setStrengthHrAlert(val)}
-                    onRecordLoad={recordExerciseLoad}
-                    onClose={handleClose}
-                    onComplete={handleComplete}
-                    onRoundsChange={handleUpdateRounds}
-                    onUpdateSetting={updateSetting}
-                    onUpdateRest={(key, val) => {
-                      if (key === 'sideRest') {
-                        setActiveExercises(prev => {
-                          const base = prev || exercises;
-                          const next = { ...base };
-                          Object.keys(next).forEach(id => {
-                            if (next[id] && next[id].exitRest !== undefined) next[id] = { ...next[id], exitRest: val };
+                  {view === 'workout' && (() => {
+                    const isAdaptStr = activeProgram === 'adapt' && adapt.state.started && !!POTS.getPassByName(activePassName)?.countsAsChopStrength;
+                    const strHrCap = isAdaptStr && !adapt.state.useRpe ? window.AdaptEngine.targetFor(adapt.state).strengthMax : null;
+                    return (
+                    <WorkoutView
+                      passIds={activePassIds}
+                      passName={activePassName}
+                      exercises={activeExercises || exercises}
+                      settings={workoutSettings}
+                      exerciseLoads={settings.exerciseLoads || {}}
+                      isAdaptStrength={isAdaptStr}
+                      strengthHrCap={strHrCap}
+                      strengthHrAlert={adapt.state.strengthHrAlert !== false}
+                      onToggleStrengthHrAlert={(val) => adapt.actions.setStrengthHrAlert(val)}
+                      onRecordLoad={recordExerciseLoad}
+                      onClose={handleClose}
+                      onComplete={handleComplete}
+                      onRoundsChange={handleUpdateRounds}
+                      onUpdateSetting={updateSetting}
+                      onUpdateRest={(key, val) => {
+                        if (key === 'sideRest') {
+                          setActiveExercises(prev => {
+                            const base = prev || exercises;
+                            const next = { ...base };
+                            Object.keys(next).forEach(id => {
+                              if (next[id] && next[id].exitRest !== undefined) next[id] = { ...next[id], exitRest: val };
+                            });
+                            return next;
                           });
-                          return next;
-                        });
-                        if (activeRest) setActiveRest(prev => ({ ...prev, sideRest: val }));
-                        if (POTS.getPassByName(activePassName)?.chopStrength) {
-                          updateSetting('chopRest', { ...settings.chopRest, sideRest: val });
+                          if (activeRest) setActiveRest(prev => ({ ...prev, sideRest: val }));
+                          if (POTS.getPassByName(activePassName)?.chopStrength) {
+                            updateSetting('chopRest', { ...settings.chopRest, sideRest: val });
+                          }
+                          return;
                         }
-                        return;
-                      }
-                      if (activeRest) {
-                        setActiveRest(prev => ({ ...prev, [key]: val }));
-                        if (POTS.getPassByName(activePassName)?.chopStrength) {
-                          updateSetting('chopRest', { ...settings.chopRest, [key]: val });
+                        if (activeRest) {
+                          setActiveRest(prev => ({ ...prev, [key]: val }));
+                          if (POTS.getPassByName(activePassName)?.chopStrength) {
+                            updateSetting('chopRest', { ...settings.chopRest, [key]: val });
+                          }
+                        } else {
+                          updateSetting(key, val);
                         }
-                      } else {
-                        updateSetting(key, val);
-                      }
-                    }}
-                  />
-                  );
-                })()}
-              </div>
+                      }}
+                    />
+                    );
+                  })()}
+              </main>
             </div>
           );
         }
@@ -5464,29 +5469,88 @@
             setIsHolding(false);
           };
 
+          const handleNextExercise = () => {
+            if (state.exIdx < passIds.length - 1) {
+              controls.setExIdx(e => e + 1);
+              controls.setSetIdx(1);
+              controls.setRepIdx(1);
+              controls.setPhase(PHASES.PREPARE);
+              controls.setTimeLeft(5);
+              setShowDetails(false);
+            } else {
+              controls.setPhase(PHASES.FINISHED);
+            }
+          };
+
+          const workoutKeyRef = useRef(null);
+          workoutKeyRef.current = {
+            finished: state.phase === PHASES.FINISHED,
+            notStarted: state.phase === PHASES.NOT_STARTED,
+            paused: !!state.paused,
+            start: handleCenterClick,
+            togglePause: () => controls.setPaused(p => !p),
+            prev: handlePrev,
+            next: handleNextExercise
+          };
+          useEffect(() => {
+            const onKey = (e) => {
+              const cur = workoutKeyRef.current;
+              if (!cur || cur.finished) return;
+              if (e.altKey || e.ctrlKey || e.metaKey) return;
+              const t = e.target;
+              const tag = t && t.tagName ? t.tagName.toUpperCase() : '';
+              if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+              if (document.querySelector('[role="dialog"]')) return;
+              if (e.key === ' ') {
+                if (tag === 'BUTTON' || tag === 'A' || (t && t.getAttribute && t.getAttribute('role') === 'button')) return;
+                e.preventDefault();
+                if (cur.notStarted) cur.start();
+                else cur.togglePause();
+              } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                cur.prev();
+              } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                cur.next();
+              }
+            };
+            window.addEventListener('keydown', onKey);
+            return () => window.removeEventListener('keydown', onKey);
+          }, []);
+
+          const safeGif = displayEx?.gif ? POTS.sanitizeMediaUrl(displayEx.gif, { allowHttps: true }) : '';
+          const workoutLiveAnnouncement = state.phase === PHASES.FINISHED
+            ? tr('Passet är genomfört.', 'Workout complete.')
+            : state.phase === PHASES.NOT_STARTED
+              ? `${displayEx?.name || ''}. ${tr('Redo att starta.', 'Ready to start.')}`
+              : state.paused
+                ? tr('Pausad', 'Paused')
+                : `${isExRest ? tr('Nästa', 'Next') + ': ' : ''}${displayEx?.name || ''}, Set ${displaySetIdx} / ${displayEx?.sets || 1}. ${workText}`;
+
           if (state.phase === PHASES.FINISHED) {
             const elapsedSec = startedAtRef.current ? Math.max(1, Math.round(((finishedAtRef.current || Date.now()) - startedAtRef.current) / 1000)) : 0;
             const finalHrSummary = hrRecRef.current && hrRecRef.current.count() >= 6 ? hrRecRef.current.result(elapsedSec) : null;
             return (
               <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden relative text-left w-full mx-auto">
+                <div className="sr-only" aria-live="polite" aria-atomic="true">{workoutLiveAnnouncement}</div>
                 <header className="flex justify-between items-center mb-3 sm:mb-4 shrink-0">
-                  <button onClick={() => { releaseWakeLock(); onClose(); }} className="text-[9px] sm:text-[10px] uppercase font-black text-white/30 hover:text-white/70 transition-colors p-2 -ml-2">{tr('Avbryt', 'Cancel')}</button>
-                  <div className="text-center font-mono text-[10px] sm:text-[11px] text-white/40 tracking-widest">{passIds.length} / {passIds.length}</div>
+                  <button type="button" onClick={() => { releaseWakeLock(); onClose(); }} className="text-[9px] sm:text-[10px] uppercase font-black text-white/65 hover:text-white transition-colors p-2 -ml-2">{tr('Avbryt', 'Cancel')}</button>
+                  <div className="text-center font-mono text-[10px] sm:text-[11px] text-white/60 tracking-widest">{passIds.length} / {passIds.length}</div>
                   <div className="flex items-center gap-1.5 sm:gap-2"><div className="w-12 sm:w-16 h-1.5 opacity-0"></div></div>
                 </header>
 
                 <div className="flex-1 flex flex-col items-center justify-center pb-2 text-center w-full gap-4 overflow-y-auto scrollbar-hide">
                   <div className="flex flex-col items-center">
-                    <div className="w-24 h-24 sm:w-28 sm:h-28 bg-emerald-500/20 rounded-full flex items-center justify-center mb-5 sm:mb-6"><svg className="w-12 h-12 sm:w-14 sm:h-14 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg></div>
+                    <div className="w-24 h-24 sm:w-28 sm:h-28 bg-emerald-500/20 rounded-full flex items-center justify-center mb-5 sm:mb-6"><svg aria-hidden="true" className="w-12 h-12 sm:w-14 sm:h-14 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7"/></svg></div>
                     <h1 className="text-3xl sm:text-4xl font-light italic mb-1.5">{tr('Bra jobbat!', 'Great job!')}</h1>
-                    <p className="text-white/40 text-[12px] sm:text-sm">{tr('Passet är genomfört.', 'Workout complete.')}</p>
+                    <p className="text-white/65 text-[12px] sm:text-sm">{tr('Passet är genomfört.', 'Workout complete.')}</p>
                   </div>
                   {finalHrSummary && <HrSummary summary={finalHrSummary} />}
                   {isAdaptStrength && AdaptSymptomPicker && (
                     <div className="w-full max-w-sm glass-card rounded-[18px] p-3.5 text-left space-y-2">
                       <div className="text-[11px] font-bold text-white/85">{tr('Hur kändes symtomen?', 'How did symptoms feel?')}</div>
                       <AdaptSymptomPicker value={adaptSymptom} onChange={setAdaptSymptom} showHints />
-                      <p className="text-[10px] text-white/45 leading-snug">
+                      <p className="text-[10px] text-white/55 leading-snug">
                         {tr('Valfritt — kan uppdateras i efterhand vid fördröjda symtom.', 'Optional — can be updated later for delayed symptoms.')}
                       </p>
                     </div>
@@ -5495,9 +5559,9 @@
 
                 <div className="w-full shrink-0 mt-auto">
                   <div className="flex gap-2 min-[400px]:gap-3 mb-3 sm:mb-4">
-                    <button onClick={handlePrev} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{"<"}</button>
+                    <button type="button" aria-label={tr('Föregående övning', 'Previous exercise')} onClick={handlePrev} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/75 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{"<"}</button>
                     
-                    <button onClick={() => {
+                    <button type="button" onClick={() => {
                       releaseWakeLock();
                       const minutes = startedAtRef.current ? Math.max(1, Math.round(((finishedAtRef.current || Date.now()) - startedAtRef.current) / 60000)) : null;
                       let hrLogId = null, avgHr = null, maxHr = null;
@@ -5525,10 +5589,24 @@
             );
           }
 
-          if (!displayEx) return <div className="h-full flex items-center justify-center text-white/50">{tr('Laddar pass...', 'Loading workout...')}</div>;
+          if (!displayEx) return <div className="h-full flex items-center justify-center text-white/60">{tr('Laddar pass...', 'Loading workout...')}</div>;
+
+          const ringAriaLabel = state.phase === PHASES.NOT_STARTED
+            ? tr('Starta passet', 'Start workout')
+            : state.paused
+              ? tr('Pausad. Tryck Fortsätt för att återuppta.', 'Paused. Press Resume to continue.')
+              : state.phase === PHASES.PREPARE
+                ? tr('Starta övningen direkt (Enter). Skift+Enter hoppar över set.', 'Start exercise now (Enter). Shift+Enter skips set.')
+                : (state.phase === PHASES.SET_REST || state.phase === PHASES.EX_REST) && state.timeLeft > 3
+                  ? tr('Hoppa till nedräkning (Enter). Skift+Enter hoppar över set.', 'Skip to countdown (Enter). Shift+Enter skips set.')
+                  : tr('Hoppa över steg (Enter). Skift+Enter hoppar över set.', 'Skip step (Enter). Shift+Enter skips set.');
+
+          const masterVolVal = settings?.masterVolume ?? 1;
+          const cirkelVal = settings?.cirkelRounds || 5;
 
           return (
             <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden relative text-left w-full mx-auto">
+              <div className="sr-only" aria-live="polite" aria-atomic="true">{workoutLiveAnnouncement}</div>
               <LoadLogModal
                 open={showLoadModal}
                 exercise={displayEx}
@@ -5539,7 +5617,7 @@
               <QuickSettingsModal open={showQuickSettings} title={tr('Passinställningar', 'Workout settings')} onClose={() => setShowQuickSettings(false)}>
                 {!state.isCardioPass && onUpdateRest && (
                   <div className="space-y-2.5">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Vilotider', 'Rest times')}</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">{tr('Vilotider', 'Rest times')}</div>
                     <StepperRow
                       label={tr('Vila mellan set', 'Rest between sets')}
                       hint="5–120 s"
@@ -5578,11 +5656,12 @@
                   <div className={`flex items-center justify-between gap-3 ${!state.isCardioPass && onUpdateRest ? 'border-t border-white/10 pt-3' : ''}`}>
                     <div>
                       <div className="text-xs font-bold text-white/90">{tr('Röstguide', 'Voice guide')}</div>
-                      <div className="text-[10px] text-white/45">{tr('Läser upp övning och byte', 'Reads exercises and transitions aloud')}</div>
+                      <div className="text-[10px] text-white/55">{tr('Läser upp övning och byte', 'Reads exercises and transitions aloud')}</div>
                     </div>
                     <button
                       type="button"
                       role="switch"
+                      aria-label={tr('Röstguide', 'Voice guide')}
                       aria-checked={!!settings?.voiceEnabled}
                       onClick={() => onUpdateSetting('voiceEnabled', !settings?.voiceEnabled)}
                       className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${settings?.voiceEnabled ? 'bg-sky-500 border-sky-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]' : 'bg-white/10 border-white/10'}`}
@@ -5596,11 +5675,12 @@
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <div className="text-xs font-bold text-white/90">{tr('Systemavisering', 'System notification')}</div>
-                        <div className="text-[10px] text-white/45">{tr('Visar aktuell övning och byte utanför appen', 'Shows current exercise and transitions outside the app')}</div>
+                        <div className="text-[10px] text-white/55">{tr('Visar aktuell övning och byte utanför appen', 'Shows current exercise and transitions outside the app')}</div>
                       </div>
                       <button
                         type="button"
                         role="switch"
+                        aria-label={tr('Systemavisering', 'System notification')}
                         aria-checked={notificationsOn}
                         disabled={notificationBusy}
                         onClick={toggleWorkoutNotifications}
@@ -5609,14 +5689,14 @@
                         <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${notificationsOn ? 'right-[1px]' : 'left-[1px]'}`}></span>
                       </button>
                     </div>
-                    {notificationError && <div className="text-[10px] text-amber-300/90 leading-snug">{notificationError}</div>}
+                    {notificationError && <div role="alert" className="text-[10px] text-amber-300/90 leading-snug">{notificationError}</div>}
                   </div>
                 )}
                 {strengthHrCap != null && strengthHrAlert && (
                   <div className="border-t border-white/10 pt-3 flex items-center justify-between gap-3">
                     <div>
                       <div className="text-xs font-bold text-white/90">{tr('Pulsvarning (detta pass)', 'HR cap alert (this session)')}</div>
-                      <div className="text-[10px] text-white/45">
+                      <div className="text-[10px] text-white/55">
                         {hrCapAlertMuted
                           ? tr('Tystad i detta pass · på igen nästa pass', 'Muted for this session · back on next session')
                           : tr(`Diskret ton om pulsen når ${strengthHrCap} bpm`, `Gentle cue if HR reaches ${strengthHrCap} bpm`)}
@@ -5625,6 +5705,7 @@
                     <button
                       type="button"
                       role="switch"
+                      aria-label={tr('Pulsvarning (detta pass)', 'HR cap alert (this session)')}
                       aria-checked={!hrCapAlertMuted}
                       onClick={() => setHrCapAlertMuted(m => !m)}
                       className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${!hrCapAlertMuted ? 'bg-sky-500 border-sky-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]' : 'bg-white/10 border-white/10'}`}
@@ -5635,7 +5716,7 @@
                 )}
                 {hr.status !== 'unsupported' && (
                   <div className="border-t border-white/10 pt-3 space-y-2">
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Pulsmätare', 'Heart rate monitor')}</div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">{tr('Pulsmätare', 'Heart rate monitor')}</div>
                     <HrConnect hr={hr} />
                   </div>
                 )}
@@ -5643,17 +5724,19 @@
 
               <header className="relative flex justify-between items-center mb-3 sm:mb-4 shrink-0">
                 <div className="flex items-center gap-1.5">
-                  <button onClick={() => { releaseWakeLock(); onClose(); }} className="text-[9px] sm:text-[10px] uppercase font-black text-white/50 hover:text-white/85 transition-colors p-2 -ml-2">{tr('Avbryt', 'Cancel')}</button>
+                  <button type="button" onClick={() => { releaseWakeLock(); onClose(); }} className="text-[9px] sm:text-[10px] uppercase font-black text-white/65 hover:text-white transition-colors p-2 -ml-2">{tr('Avbryt', 'Cancel')}</button>
                   <HrHeaderButton compact />
                 </div>
-                <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center font-mono text-[10px] sm:text-[11px] text-white/55 tracking-widest">{(isExRest && passIds[state.exIdx+1] ? state.exIdx + 2 : state.exIdx + 1)} / {passIds.length}</div>
+                <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center font-mono text-[10px] sm:text-[11px] text-white/60 tracking-widest">{(isExRest && passIds[state.exIdx+1] ? state.exIdx + 2 : state.exIdx + 1)} / {passIds.length}</div>
                 
                 {/* --- MASTER VOLYM SLIDER + SNABBINSTÄLLNINGAR --- */}
                 <div className="flex items-center gap-1.5 sm:gap-2">
-                  <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/45" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" /></svg>
+                  <svg aria-hidden="true" className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white/55" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" /></svg>
                   <input 
-                    type="range" min="0" max="1" step="0.05" 
-                    value={settings?.masterVolume ?? 1} 
+                    type="range" min="0" max="1" step="0.05"
+                    aria-label={tr('Huvudvolym', 'Master volume')}
+                    aria-valuetext={`${Math.round(masterVolVal * 100)}%`}
+                    value={masterVolVal} 
                     onChange={(e) => { 
                       const val = parseFloat(e.target.value); 
                       if (onUpdateSetting) onUpdateSetting('masterVolume', val);
@@ -5670,7 +5753,7 @@
                 
                 <div className="w-full flex flex-col items-center shrink-0">
                   {state.isCardioPass && (
-                    <div className="w-full max-w-[420px] mb-2 px-3 py-1 rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-400 text-[10px] font-bold uppercase tracking-widest text-center animate-pulse">
+                    <div className="w-full max-w-[420px] mb-2 px-3 py-1 rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-300 text-[10px] font-bold uppercase tracking-widest text-center animate-pulse">
                         {tr('Z-Cirkel: 7s bytestid', 'Z-Circuit: 7s switch')}
                     </div>
                   )}
@@ -5679,7 +5762,7 @@
                     const overCap = liveBpm != null && liveBpm >= strengthHrCap;
                     return (
                       <div className={`mb-2 pl-3 ${strengthHrAlert ? 'pr-1.5' : 'pr-3'} py-1 rounded-full border text-[10.5px] font-semibold inline-flex items-center gap-1.5 tabular-nums transition-colors ${overCap ? 'border-amber-400/45 bg-amber-500/15 text-amber-200' : 'border-emerald-400/25 bg-emerald-500/10 text-emerald-100'}`}>
-                        <span className={overCap ? 'text-amber-300' : 'text-rose-400'}>♥</span>
+                        <span aria-hidden="true" className={overCap ? 'text-amber-300' : 'text-rose-400'}>♥</span>
                         <span className="font-mono font-bold">{liveBpm != null ? liveBpm : '–'}</span>
                         <span className="opacity-65">/</span>
                         <span className="font-mono">&lt;{strengthHrCap} bpm</span>
@@ -5696,9 +5779,9 @@
                             className={`ml-0.5 px-1.5 py-0.5 rounded-full inline-flex items-center gap-1 text-[9.5px] font-bold transition-colors ${hrCapAlertMuted ? 'bg-white/15 text-white/75' : 'bg-white/10 text-current hover:bg-white/20'}`}
                           >
                             {hrCapAlertMuted ? (
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" /></svg>
+                              <svg aria-hidden="true" className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" /><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" /></svg>
                             ) : (
-                              <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z" /></svg>
+                              <svg aria-hidden="true" className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M11 5L6 9H2v6h4l5 4V5z" /></svg>
                             )}
                           </button>
                         )}
@@ -5706,24 +5789,24 @@
                     );
                   })()}
                   <div className={`glass-media w-full max-w-[420px] aspect-[21/9] bg-white/5 rounded-[20px] min-[400px]:rounded-[24px] overflow-hidden mb-3 sm:mb-4 flex items-center justify-center transition-all ${state.phase.includes('REST') || state.phase === PHASES.NOT_STARTED ? 'opacity-55 grayscale-[45%]' : ''}`}>
-                    {displayEx?.gif ? <img src={displayEx.gif} alt={displayEx?.name} className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'%3E%3Crect width='600' height='400' fill='%231e293b'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='22'%3EMedia unavailable%3C/text%3E%3C/svg%3E"; }} /> : <div className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-white/10">{tr('Bildfält', 'No image')}</div>}
+                    {safeGif ? <img src={safeGif} alt={displayEx?.name || ''} className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'%3E%3Crect width='600' height='400' fill='%231e293b'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='22'%3EMedia unavailable%3C/text%3E%3C/svg%3E"; }} /> : <div className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-white/45">{tr('Bildfält', 'No image')}</div>}
                   </div>
                   <h2 className={`text-[15px] min-[400px]:text-[17px] sm:text-xl font-bold uppercase tracking-wide leading-snug [text-wrap:balance] mb-1 sm:mb-1.5 ${isExRest ? 'text-sky-300' : 'text-white/95'}`}>{isExRest && passIds[state.exIdx + 1] ? `${tr('NÄSTA', 'NEXT')}: ${displayEx?.name}` : displayEx?.name}</h2>
                   <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10px] sm:text-[11px] uppercase tracking-[0.14em] mb-1">
                     <span className={`font-black text-sky-300 relative overflow-hidden ${animateSet ? 'animate-shimmer' : ''}`}>Set {displaySetIdx} / {displayEx?.sets || 1}</span>
                     {displayEx?.posture && <>
-                      <span className="text-white/25" aria-hidden="true">·</span>
-                      <span className="font-semibold text-white/50">{displayEx.posture}</span>
+                      <span className="text-white/35" aria-hidden="true">·</span>
+                      <span className="font-semibold text-white/60">{displayEx.posture}</span>
                     </>}
                     {displayEx?.equipment && <>
-                      <span className="text-white/25" aria-hidden="true">·</span>
-                      <span className={`font-semibold ${displayEx.equipment.color === 'blue' ? 'text-sky-300/80' : 'text-emerald-300/80'}`}>{displayEx.equipment.name}</span>
+                      <span className="text-white/35" aria-hidden="true">·</span>
+                      <span className={`font-semibold ${displayEx.equipment.color === 'blue' ? 'text-sky-300/85' : 'text-emerald-300/85'}`}>{displayEx.equipment.name}</span>
                     </>}
                   </div>
                   {passHasLoadSlot && (
                     <div className="h-8 mt-0.5 flex items-center justify-center gap-2">
                       {requiresEquipment && !displayEx?.equipment && (
-                        <div className="bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full flex items-center gap-1.5"><svg className="w-3 h-3 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg><span className="text-[9px] font-bold uppercase text-amber-300/90 tracking-wider">{tr('Yttre vikt / tungt band', 'External weight / heavy band')}</span></div>
+                        <div className="bg-amber-500/10 border border-amber-500/20 px-3 py-1 rounded-full flex items-center gap-1.5"><svg aria-hidden="true" className="w-3 h-3 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg><span className="text-[9px] font-bold uppercase text-amber-300/90 tracking-wider">{tr('Yttre vikt / tungt band', 'External weight / heavy band')}</span></div>
                       )}
                       {displayLoadMode && onRecordLoad && (
                         <button
@@ -5732,15 +5815,15 @@
                             if (state.phase === PHASES.WORK && !state.paused) controls.setPaused(true);
                             setShowLoadModal(true);
                           }}
-                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-bold transition-all active:scale-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${displayLoadLoggedToday ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/20' : displayLatestLoad ? 'bg-sky-500/12 border-sky-400/30 text-sky-200 hover:bg-sky-500/20' : 'bg-white/[0.06] border-white/12 text-white/60 hover:bg-white/10 hover:text-white/85'}`}
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[10px] font-bold transition-all active:scale-95 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)] ${displayLoadLoggedToday ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200 hover:bg-emerald-500/20' : displayLatestLoad ? 'bg-sky-500/12 border-sky-400/30 text-sky-200 hover:bg-sky-500/20' : 'bg-white/[0.06] border-white/12 text-white/65 hover:bg-white/10 hover:text-white/90'}`}
                         >
-                          {displayLoadBand && <span className={`w-2.5 h-2.5 rounded-full ring-1 ring-white/30 ${displayLoadBand.dot}`} />}
+                          {displayLoadBand && <span aria-hidden="true" className={`w-2.5 h-2.5 rounded-full ring-1 ring-white/30 ${displayLoadBand.dot}`} />}
                           {displayLatestLoad ? (
                             <span>{displayLoadLoggedToday ? tr('Idag', 'Today') : tr('Senast', 'Last')}: {POTS.formatLoad(displayLatestLoad)}</span>
                           ) : (
                             <span>+ {tr('Logga', 'Log')} {displayLoadMode === 'band' ? tr('träningsband', 'band') : displayLoadMode === 'both' ? tr('vikt / band', 'weight / band') : tr('vikt', 'weight')}</span>
                           )}
-                          {displayLatestLoad && <span className="text-white/45 text-[9px] uppercase tracking-wider">{displayLoadLoggedToday ? '✓' : `· ${tr('Ändra', 'Edit')}`}</span>}
+                          {displayLatestLoad && <span className="text-white/55 text-[9px] uppercase tracking-wider">{displayLoadLoggedToday ? '✓' : `· ${tr('Ändra', 'Edit')}`}</span>}
                         </button>
                       )}
                     </div>
@@ -5749,6 +5832,19 @@
 
                 <div ref={timerUiRef} className="flex flex-col items-center justify-center shrink-0 my-2 sm:my-6 flex-1 w-full">
                   <ExerciseRing
+                    role="button"
+                    tabIndex={0}
+                    aria-label={ringAriaLabel}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (e.shiftKey && e.key === 'Enter' && state.phase !== PHASES.NOT_STARTED && !state.paused) {
+                          handleSkipSet();
+                        } else {
+                          handleCenterClick();
+                        }
+                      }
+                    }}
                     onPointerDown={handlePointerDown}
                     onPointerUp={handlePointerUp}
                     onPointerLeave={handlePointerLeave}
@@ -5757,12 +5853,12 @@
                     idle={state.phase === PHASES.NOT_STARTED}
                     label={state.paused ? tr("PAUSAD", "PAUSED") : workText}
                     value={state.timeLeft}
-                    footer={state.paused ? <span className="text-[min(3vw,0.75rem)] font-bold text-white/50 uppercase tracking-widest">{state.phase === PHASES.WORK && displayEx?.baseReps > 1 ? `Rep ${state.repIdx} / ${state.effReps}` : tr("Tryck Fortsätt", "Tap Resume")}</span> : state.phase === PHASES.WORK ? <span className="text-[min(3vw,0.8rem)] font-bold text-white/60 uppercase tracking-widest">{displayEx?.baseReps > 1 ? `Rep ${state.repIdx} / ${state.effReps}` : tr("Håll ut", "Hold")}</span> : <span className="text-[min(2.5vw,0.7rem)] text-white/65 animate-pulse font-bold uppercase tracking-wider">{state.phase === PHASES.PREPARE ? tr("Starta direkt", "Start now") : (state.phase === PHASES.SET_REST || state.phase === PHASES.EX_REST) && state.timeLeft > 3 ? tr("Hoppa till nedräkning", "Skip to countdown") : tr("Hoppa över vila", "Skip rest")}</span>}
+                    footer={state.paused ? <span className="text-[min(3vw,0.75rem)] font-bold text-white/60 uppercase tracking-widest">{state.phase === PHASES.WORK && displayEx?.baseReps > 1 ? `Rep ${state.repIdx} / ${state.effReps}` : tr("Tryck Fortsätt", "Tap Resume")}</span> : state.phase === PHASES.WORK ? <span className="text-[min(3vw,0.8rem)] font-bold text-white/65 uppercase tracking-widest">{displayEx?.baseReps > 1 ? `Rep ${state.repIdx} / ${state.effReps}` : tr("Håll ut", "Hold")}</span> : <span className="text-[min(2.5vw,0.7rem)] text-white/65 animate-pulse font-bold uppercase tracking-wider">{state.phase === PHASES.PREPARE ? tr("Starta direkt", "Start now") : (state.phase === PHASES.SET_REST || state.phase === PHASES.EX_REST) && state.timeLeft > 3 ? tr("Hoppa till nedräkning", "Skip to countdown") : tr("Hoppa över vila", "Skip rest")}</span>}
                   />
 
                   {state.phase === PHASES.NOT_STARTED && (
                     <div className="glass-card w-full max-w-[320px] mt-3.5 px-3.5 py-2.5 rounded-[18px] text-left">
-                      <div className="text-[9px] font-bold uppercase tracking-widest text-white/45 mb-1.5">
+                      <div className="text-[9px] font-bold uppercase tracking-widest text-white/55 mb-1.5">
                         {tr('Redskap för passet', 'Equipment needed')}
                       </div>
                       {passEquipment.length > 0 ? (
@@ -5781,7 +5877,7 @@
                           ))}
                         </div>
                       ) : (
-                        <div className="text-[11px] text-white/55">{tr('Inga redskap behövs', 'No equipment needed')}</div>
+                        <div className="text-[11px] text-white/60">{tr('Inga redskap behövs', 'No equipment needed')}</div>
                       )}
                     </div>
                   )}
@@ -5796,22 +5892,23 @@
                   {state.isCardioPass && state.phase === PHASES.NOT_STARTED && (
                     <div className="glass-card w-full max-w-[260px] mt-6 p-4 rounded-[20px] transition-opacity duration-300">
                       <div className="flex justify-between items-center mb-3">
-                          <span className="text-[10px] uppercase font-bold text-white/50 tracking-widest">{tr('Antal Varv', 'Rounds')}</span>
-                          <span className="text-[14px] font-black text-blue-400">{settings.cirkelRounds || 5}</span>
+                          <span className="text-[10px] uppercase font-bold text-white/60 tracking-widest">{tr('Antal Varv', 'Rounds')}</span>
+                          <span className="text-[14px] font-black text-blue-400">{cirkelVal}</span>
                       </div>
                       <input
                           type="range"
+                          aria-label={tr('Antal varv', 'Number of rounds')}
                           min="3"
                           max="6"
                           step="1"
-                          value={settings.cirkelRounds || 5}
+                          value={cirkelVal}
                           onChange={(e) => {
                               if(navigator.vibrate) navigator.vibrate(10);
                               onRoundsChange(parseInt(e.target.value));
                           }}
                           className="w-full bg-white/10 rounded-lg appearance-none cursor-pointer h-1.5 accent-blue-500"
                       />
-                      <div className="flex justify-between text-[9px] text-white/30 uppercase font-bold mt-2 px-1">
+                      <div className="flex justify-between text-[9px] text-white/55 uppercase font-bold mt-2 px-1" aria-hidden="true">
                           <span>3</span><span>4</span><span>5</span><span>6</span>
                       </div>
                     </div>
@@ -5821,21 +5918,34 @@
 
                 <div ref={detailsUiRef} className="w-full shrink-0 mt-auto">
                   <div className="flex gap-2 min-[400px]:gap-3 mb-3 sm:mb-4">
-                    <button onClick={handlePrev} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{"<"}</button>
+                    <button type="button" aria-label={tr('Föregående övning', 'Previous exercise')} onClick={handlePrev} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/75 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{"<"}</button>
                     {state.phase !== PHASES.NOT_STARTED && (
-                      <button onClick={() => controls.setPaused(!state.paused)} className={`p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-[2] text-[10px] min-[400px]:text-[11px] sm:text-[12px] font-black uppercase tracking-widest transition-all active:scale-95 text-center ${state.paused ? 'bg-blue-500 text-white border border-blue-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_24px_-8px_rgba(59,130,246,0.55)]' : 'glass-btn text-white/75 hover:bg-white/10 hover:text-white'}`}>
+                      <button type="button" onClick={() => controls.setPaused(!state.paused)} className={`p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-[2] text-[10px] min-[400px]:text-[11px] sm:text-[12px] font-black uppercase tracking-widest transition-all active:scale-95 text-center ${state.paused ? 'bg-blue-500 text-white border border-blue-300/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_10px_24px_-8px_rgba(59,130,246,0.55)]' : 'glass-btn text-white/80 hover:bg-white/10 hover:text-white'}`}>
                         {state.paused ? tr("▶ Fortsätt", "▶ Resume") : tr("II Pausa", "II Pause")}
                       </button>
                     )}
-                    <button onClick={() => { if (state.exIdx < passIds.length - 1) { controls.setExIdx(e => e + 1); controls.setSetIdx(1); controls.setRepIdx(1); controls.setPhase(PHASES.PREPARE); controls.setTimeLeft(5); setShowDetails(false); } else controls.setPhase(PHASES.FINISHED); }} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{">"}</button>
+                    <button type="button" aria-label={tr('Nästa övning', 'Next exercise')} onClick={handleNextExercise} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/75 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{">"}</button>
                   </div>
 
-                  <div className={`glass-card relative px-4 pt-3.5 sm:px-6 sm:pt-4 rounded-[22px] sm:rounded-[26px] text-left transition-colors ${showDetails ? 'pb-3 sm:pb-4' : 'h-[96px] sm:h-[110px] pb-5 sm:pb-6'} ${canExpandCard ? 'cursor-pointer hover:bg-white/10 active:scale-[0.98]' : ''}`} onClick={() => canExpandCard && setShowDetails(!showDetails)}>
-                    <p className={`text-[13px] min-[400px]:text-[14px] sm:text-base text-white/80 leading-[1.45] font-medium ${showDetails ? '' : 'line-clamp-3'}`}>{displayEx?.instruction}</p>
-                    {displayEx?.details && showDetails && <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-white/10 text-[11px] sm:text-[14px] text-white/60 whitespace-pre-wrap leading-relaxed">{displayEx.details}</div>}
+                  <div
+                    role={canExpandCard ? 'button' : undefined}
+                    tabIndex={canExpandCard ? 0 : undefined}
+                    aria-expanded={canExpandCard ? showDetails : undefined}
+                    aria-label={canExpandCard ? tr('Visa eller dölj övningsdetaljer', 'Show or hide exercise details') : undefined}
+                    className={`glass-card relative px-4 pt-3.5 sm:px-6 sm:pt-4 rounded-[22px] sm:rounded-[26px] text-left transition-colors ${showDetails ? 'pb-3 sm:pb-4' : 'h-[96px] sm:h-[110px] pb-5 sm:pb-6'} ${canExpandCard ? 'cursor-pointer hover:bg-white/10 active:scale-[0.98]' : ''}`}
+                    onClick={() => canExpandCard && setShowDetails(!showDetails)}
+                    onKeyDown={(e) => {
+                      if (canExpandCard && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        setShowDetails(v => !v);
+                      }
+                    }}
+                  >
+                    <p className={`text-[13px] min-[400px]:text-[14px] sm:text-base text-white/85 leading-[1.45] font-medium ${showDetails ? '' : 'line-clamp-3'}`}>{displayEx?.instruction}</p>
+                    {displayEx?.details && showDetails && <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-white/10 text-[11px] sm:text-[14px] text-white/65 whitespace-pre-wrap leading-relaxed">{displayEx.details}</div>}
                     {canExpandCard && (
                       <div className={`flex justify-center w-full pointer-events-none ${showDetails ? 'mt-2' : 'absolute bottom-1.5 left-0 right-0'}`}>
-                        <svg className={`w-4 h-4 text-white/40 transition-transform duration-300 ${showDetails ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 9l-7 7-7-7" /></svg>
+                        <svg aria-hidden="true" className={`w-4 h-4 text-white/55 transition-transform duration-300 ${showDetails ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 9l-7 7-7-7" /></svg>
                       </div>
                     )}
                   </div>

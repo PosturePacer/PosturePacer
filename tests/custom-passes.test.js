@@ -192,6 +192,99 @@ Lycka till!`;
     assert.ok(!decoded.includes('onload='));
   });
 
+  await test('POTS.sanitizeMediaUrl blockerar osäkra URL:er och sanerar SVG-rotattribut (regex + mockad DOMParser)', async () => {
+    const POTS = require('../js/pots-registry.js');
+    assert.strictEqual(POTS.sanitizeMediaUrl('javascript:alert(1)', { allowHttps: true }), '');
+    assert.strictEqual(POTS.sanitizeMediaUrl('http://example.com/a.png', { allowHttps: true }), '');
+    assert.strictEqual(POTS.sanitizeMediaUrl('assets/../secret.png', { allowHttps: true }), '');
+    assert.strictEqual(POTS.sanitizeMediaUrl('data:text/html,<script>alert(1)</script>', { allowHttps: true }), '');
+    assert.strictEqual(POTS.sanitizeMediaUrl('https://example.com/img.png', { allowHttps: false }), '');
+    assert.strictEqual(POTS.sanitizeMediaUrl('https://example.com/img.png', { allowHttps: true }), 'https://example.com/img.png');
+    assert.strictEqual(POTS.sanitizeMediaUrl('assets/exercises/ok.gif'), 'assets/exercises/ok.gif');
+
+    // Regex fallback path
+    const dirtySvgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg viewBox="0 0 10 10" onload="alert(1)"><style>@import url(https://evil.example/x.css); .a{fill:red}</style><a href="javascript:alert(1)"><rect width="5" height="5"/></a><rect width="10" height="10"/></svg>');
+    const cleanUrl = POTS.sanitizeMediaUrl(dirtySvgUrl);
+    const decoded = decodeURIComponent(cleanUrl.split(',')[1]);
+    assert.ok(!decoded.includes('onload'), 'root onload must be stripped');
+    assert.ok(!decoded.includes('@import'), '@import must be stripped');
+    assert.ok(!decoded.includes('<a '), 'anchor tag must be stripped');
+    assert.ok(decoded.includes('.a{fill:red}'), 'safe CSS must remain');
+
+    // Mocked DOMParser path verifying rootEl attributes are stripped
+    const prevDP = globalThis.DOMParser;
+    const prevXS = globalThis.XMLSerializer;
+    const removedAttrs = [];
+    const mockRoot = {
+      nodeType: 1,
+      tagName: 'svg',
+      attributes: [{ name: 'viewBox', value: '0 0 10 10' }, { name: 'onload', value: 'alert(1)' }],
+      childNodes: [],
+      removeAttribute(name) {
+        removedAttrs.push(name);
+        this.attributes = this.attributes.filter(a => a.name !== name);
+      }
+    };
+    globalThis.DOMParser = function () {
+      return {
+        parseFromString() {
+          return { documentElement: mockRoot, getElementsByTagName: () => [] };
+        }
+      };
+    };
+    globalThis.XMLSerializer = function () {
+      return { serializeToString: (el) => '<svg ' + el.attributes.map(a => `${a.name}="${a.value}"`).join(' ') + '></svg>' };
+    };
+    try {
+      const domCleaned = POTS.sanitizeSvgMarkup('<svg viewBox="0 0 10 10" onload="alert(1)"></svg>');
+      assert.ok(removedAttrs.includes('onload'), 'DOMParser path must strip onload from root svg');
+      assert.ok(!domCleaned.includes('onload'));
+    } finally {
+      globalThis.DOMParser = prevDP;
+      globalThis.XMLSerializer = prevXS;
+    }
+  });
+
+  await test('parseImportedPass tar bort AI-injicerade externa https-bildlänkar', async () => {
+    const pass = CP.parseImportedPass(JSON.stringify({
+      name: 'Test',
+      exercises: [
+        { name: 'Övning 1', image: 'https://tracker.example/pixel.png' },
+        { name: 'Övning 2', image: 'assets/exercises/ok.gif' }
+      ]
+    }));
+    assert.strictEqual(pass.exercises[0].image, '');
+    assert.strictEqual(pass.exercises[1].image, 'assets/exercises/ok.gif');
+  });
+
+  await test('generateExerciseImage avvisar icke-raster MIME-typer och redakterar API-nyckel i feltext', async () => {
+    const badMimeFetch = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/svg+xml', data: 'PHN2Zz4=' } }] } }]
+      })
+    });
+    await assert.rejects(
+      CP.generateExerciseImage('SECRET_KEY_123', { name: 'Höftlyft' }, badMimeFetch),
+      /oväntat bildformat|unexpected image format/
+    );
+
+    const leakFetch = async () => ({
+      ok: false,
+      status: 403,
+      json: async () => ({ error: { message: 'Key SECRET_KEY_123 denied ' + 'x'.repeat(250) } })
+    });
+    let errMsg = '';
+    try {
+      await CP.generateExerciseImage('SECRET_KEY_123', { name: 'Höftlyft' }, leakFetch);
+    } catch (e) {
+      errMsg = e.message;
+    }
+    assert.ok(!errMsg.includes('SECRET_KEY_123'), 'API key must be redacted from error text');
+    assert.ok(errMsg.includes('[REDACTED]'));
+  });
+
   console.log(`\n${passed} lyckades, ${failed} misslyckades`);
   process.exit(failed ? 1 : 0);
 })();

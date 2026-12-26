@@ -61,6 +61,15 @@
   "web": [
     {
       "date": "2026-12-26",
+      "title": "Security, privacy & accessibility hardening",
+      "notes": [
+        "Tightened Content Security Policy (strict script-src 'self' with zero inline scripts) and HTTP security headers, and hardened SVG, media URL, CSV export, and backup import sanitization with atomic rollback.",
+        "Strengthened AI custom-workout privacy flows with sensitive-text warnings before visual generation, clearer consent revocation, and a one-tap AI privacy data clear option in Settings → Data.",
+        "Improved keyboard navigation (workout Space/Arrow shortcuts, modal Escape & focus trapping, visible focus rings, pinch-zoom enabled), screen-reader labels/live announcements, and WCAG text/button contrast across all three themes."
+      ]
+    },
+    {
+      "date": "2026-12-26",
       "title": "English translation fixes across workout UI and history",
       "notes": [
         "Translated remaining Swedish strings in the workout view (ACTIVE ring label, quick settings modal, loading state, system notification messages, and pass remove/restore dialogs).",

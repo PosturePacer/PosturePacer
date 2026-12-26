@@ -10,7 +10,7 @@
   const {
     COLORS, BTN_PRIMARY, BTN_SECONDARY, BTN_GHOST,
     BackIcon, FlowHeader, Notice,
-    fmt, fmtDate, tr, useScreenWakeLock, useHrMonitor, HrConnect, HrHeaderButton, askConfirm
+    fmt, fmtDate, tr, useScreenWakeLock, useHrMonitor, HrConnect, HrHeaderButton, useDialogA11y, askConfirm
   } = window.ChopUI;
 
   const POSTURE_OPTS = [
@@ -69,6 +69,8 @@
 
   function AudioModePicker({ value, onChange, breathingVolume, onChangeVolume, onPreviewVolume, variant = 'card', pillClassName = '' }) {
     const [open, setOpen] = useState(false);
+    const audioDialogRef = useRef(null);
+    useDialogA11y(open, () => setOpen(false), audioDialogRef);
     const activeMode = AUDIO_MODES.find(m => m.id === value) || AUDIO_MODES[0];
     const hasVol = typeof onChangeVolume === 'function';
     const volVal = typeof breathingVolume === 'number' && isFinite(breathingVolume) ? breathingVolume : 1;
@@ -121,20 +123,25 @@
             onClick={() => setOpen(false)}
           >
             <div
-              className="w-full max-w-sm rounded-[24px] bg-[#16181c] border border-white/10 p-4 sm:p-5 space-y-3.5 shadow-2xl"
+              ref={audioDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-label={tr('Andningsljud & volym', 'Breathing sound & volume')}
+              className="w-full max-w-sm rounded-[24px] bg-[#16181c] border border-white/10 p-4 sm:p-5 space-y-3.5 shadow-2xl outline-none"
               onClick={e => e.stopPropagation()}
             >
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-white">{tr('Andningsljud & volym', 'Breathing sound & volume')}</h3>
-                  <p className="text-[11px] text-white/45 mt-0.5">
+                  <p className="text-[11px] text-white/55 mt-0.5">
                     {tr('Tryck på ett ljud för att provlyssna.', 'Tap a sound to preview.')}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-white/70 hover:text-white"
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.06] border border-white/10 text-[11px] font-bold text-white/75 hover:text-white"
                 >
                   {tr('Klar', 'Done')}
                 </button>
@@ -144,7 +151,7 @@
                 <div className="rounded-xl bg-white/[0.04] border border-white/10 px-3.5 py-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-white/85">
-                      <svg className="w-3.5 h-3.5 text-sky-300/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <svg aria-hidden="true" className="w-3.5 h-3.5 text-sky-300/80" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.536 8.464a5 5 0 010 7.072M18.364 5.636a9 9 0 010 12.728M11 5L6 9H2v6h4l5 4V5z" />
                       </svg>
                       <span>{tr('Volym', 'Volume')}</span>
@@ -153,6 +160,8 @@
                   </div>
                   <input
                     type="range"
+                    aria-label={tr('Andningsvolym', 'Breathing volume')}
+                    aria-valuetext={`${volPct}%`}
                     min="0"
                     max="5"
                     step="0.1"
@@ -3068,17 +3077,18 @@
 
               {/* Position — egen tydlig sektion */}
               <div className="space-y-1.5">
-                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/40 px-0.5">{tr('Position', 'Posture')}</div>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/55 px-0.5">{tr('Position', 'Posture')}</div>
+                <div role="group" aria-label={tr('Position', 'Posture')} className="grid grid-cols-4 gap-1.5">
                   {POSTURE_OPTS.map(o => (
                     <button
                       key={o.value}
                       type="button"
+                      aria-pressed={posture === o.value}
                       onClick={() => setPosture(o.value)}
                       className={`py-2.5 px-1 rounded-xl text-[11.5px] font-semibold border transition-all active:scale-[0.98] ${
                         posture === o.value
                           ? 'bg-[#88BC9E]/20 border-[#88BC9E]/45 text-[#E8F5ED]'
-                          : 'bg-white/[0.04] border-white/10 text-white/55 hover:bg-white/10'
+                          : 'bg-white/[0.04] border-white/10 text-white/65 hover:bg-white/10'
                       }`}
                     >{tr(o.sv, o.en)}</button>
                   ))}
@@ -3087,17 +3097,18 @@
 
               {/* Längd (min) — egen tydlig sektion precis ovanför Start */}
               <div className="space-y-1.5">
-                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/40 px-0.5">{tr('Längd', 'Duration')}</div>
-                <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(durationChoices.length, 6)}, minmax(0, 1fr))` }}>
+                <div className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/55 px-0.5">{tr('Längd', 'Duration')}</div>
+                <div role="group" aria-label={tr('Längd', 'Duration')} className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(durationChoices.length, 6)}, minmax(0, 1fr))` }}>
                   {durationChoices.map(m => (
                     <button
                       key={m}
                       type="button"
+                      aria-pressed={minutes === m}
                       onClick={() => setMinutes(m)}
                       className={`py-2.5 rounded-xl text-xs font-bold tabular-nums border transition-all active:scale-[0.98] ${
                         minutes === m
                           ? 'bg-sky-500/25 border-sky-400/55 text-white'
-                          : 'bg-white/[0.04] border-white/10 text-white/55 hover:bg-white/10'
+                          : 'bg-white/[0.04] border-white/10 text-white/65 hover:bg-white/10'
                       }`}
                     >{m}m</button>
                   ))}
@@ -3111,6 +3122,15 @@
               </div>
             </div>
           )}
+          <div className="sr-only" aria-live="polite" aria-atomic="true">
+            {stage === 'running'
+              ? tr('Andningspass pågår', 'Breathing session running')
+              : stage === 'paused'
+                ? tr('Andningspass pausat', 'Breathing session paused')
+                : stage === 'done'
+                  ? tr('Andningspass klart', 'Breathing session complete')
+                  : ''}
+          </div>
           {(stage === 'running' || stage === 'paused') && (
             <>
               <button type="button" onClick={togglePause} className={`${BTN_SECONDARY} flex-1`}>
@@ -6572,6 +6592,8 @@
     const [rfaInitMode, setRfaInitMode] = useState(null);
     const [rfaInitPosture, setRfaInitPosture] = useState(null);
     const [infoPreset, setInfoPreset] = useState(null);
+    const presetDialogRef = useRef(null);
+    useDialogA11y(!!infoPreset, () => setInfoPreset(null), presetDialogRef);
     const [pacerConfig, setPacerConfig] = useState(() => {
       const st = BP.load();
       if (initialAction === 'post_workout') {
@@ -7005,7 +7027,12 @@
                 onClick={() => setInfoPreset(null)}
               >
                 <div
-                  className="nordic-card w-full max-w-md rounded-[26px] border border-white/15 p-5 space-y-3.5 max-h-[85vh] overflow-y-auto shadow-2xl"
+                  ref={presetDialogRef}
+                  tabIndex={-1}
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label={tr(p.titleSv, p.titleEn)}
+                  className="nordic-card w-full max-w-md rounded-[26px] border border-white/15 p-5 space-y-3.5 max-h-[85vh] overflow-y-auto shadow-2xl outline-none"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="flex items-start justify-between gap-3">

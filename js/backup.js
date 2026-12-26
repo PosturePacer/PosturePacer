@@ -58,16 +58,131 @@
     return { app: APP, version: 1, exportedAt: nowIso || new Date().toISOString(), data: data };
   }
 
+  var MAX_BACKUP_CHARS = 10 * 1024 * 1024;
+  var MAX_HR_LOG_ENTRIES = 2000;
+  var JSON_KEY_TYPES = {
+    pots_v109: 'object',
+    chop_v1: 'object',
+    adapt_v1: 'object',
+    base_v1: 'object',
+    hr_log_v1: 'array',
+    hr_prefs_v1: 'object',
+    hr_last_device_v1: 'object',
+    bike_prefs_v1: 'object',
+    breathing_v1: 'object'
+  };
+  var UNSAFE_OBJ_KEYS = { __proto__: 1, constructor: 1, prototype: 1 };
+
+  function stripUnsafeKeys(val) {
+    if (Array.isArray(val)) {
+      var outArr = [];
+      for (var i = 0; i < val.length; i++) outArr.push(stripUnsafeKeys(val[i]));
+      return outArr;
+    }
+    if (val && typeof val === 'object') {
+      var out = {};
+      var keys = Object.keys(val);
+      for (var j = 0; j < keys.length; j++) {
+        var k = keys[j];
+        if (UNSAFE_OBJ_KEYS[k]) continue;
+        out[k] = stripUnsafeKeys(val[k]);
+      }
+      return out;
+    }
+    return val;
+  }
+
+  function sanitizeBackupMediaUrl(url) {
+    if (typeof url !== 'string') return '';
+    if (root && root.POTS && typeof root.POTS.sanitizeMediaUrl === 'function') {
+      return root.POTS.sanitizeMediaUrl(url, { allowHttps: true });
+    }
+    var clean = url.trim();
+    if (!clean || /[\u0000-\u001F\u007F]/.test(clean)) return '';
+    if (/^(?:javascript:|vbscript:|data:text\/html)/i.test(clean)) return '';
+    if (/^data:image\/svg\+xml/i.test(clean)) return '';
+    if (/^assets\/[A-Za-z0-9._\/-]+$/.test(clean) && clean.indexOf('..') === -1) return clean;
+    if (/^data:image\/(?:png|jpeg|jpg|gif|webp|avif);base64,[A-Za-z0-9+\/=]+$/i.test(clean)) return clean;
+    if (/^https:\/\//i.test(clean)) {
+      try {
+        var u = new URL(clean);
+        if (u.protocol === 'https:' && !u.username && !u.password && u.hostname) return u.href;
+      } catch (e) {}
+    }
+    return '';
+  }
+
+  function sanitizePotsPayload(parsed) {
+    if (!parsed || typeof parsed !== 'object') return parsed;
+    if (parsed.exercises && typeof parsed.exercises === 'object' && !Array.isArray(parsed.exercises)) {
+      Object.keys(parsed.exercises).forEach(function (id) {
+        var ex = parsed.exercises[id];
+        if (ex && typeof ex === 'object' && typeof ex.gif === 'string') {
+          ex.gif = sanitizeBackupMediaUrl(ex.gif);
+        }
+      });
+    }
+    if (parsed.settings && typeof parsed.settings === 'object' && Array.isArray(parsed.settings.customPasses)) {
+      parsed.settings.customPasses.forEach(function (cp) {
+        if (cp && typeof cp === 'object' && Array.isArray(cp.exercises)) {
+          cp.exercises.forEach(function (ex) {
+            if (ex && typeof ex === 'object' && typeof ex.image === 'string') {
+              ex.image = sanitizeBackupMediaUrl(ex.image);
+            }
+          });
+        }
+      });
+    }
+    return parsed;
+  }
+
+  function validateAndSanitizeEntry(k, rawVal) {
+    if (typeof rawVal !== 'string' || rawVal.length > MAX_BACKUP_CHARS) {
+      return { ok: false, error: tr('Skadad data i ' + k + '.', 'Corrupted data in ' + k + '.') };
+    }
+    if (PLAIN_KEYS[k]) {
+      if (!PLAIN_KEYS[k](rawVal)) return { ok: false, error: tr('Skadad data i ' + k + '.', 'Corrupted data in ' + k + '.') };
+      return { ok: true, value: rawVal };
+    }
+    var parsed;
+    try { parsed = JSON.parse(rawVal); } catch (e) {
+      return { ok: false, error: tr('Skadad data i ' + k + '.', 'Corrupted data in ' + k + '.') };
+    }
+    var expected = JSON_KEY_TYPES[k];
+    if (expected === 'array') {
+      if (!Array.isArray(parsed) || (k === 'hr_log_v1' && parsed.length > MAX_HR_LOG_ENTRIES)) {
+        return { ok: false, error: tr('Skadad data i ' + k + '.', 'Corrupted data in ' + k + '.') };
+      }
+    } else if (expected === 'object') {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, error: tr('Skadad data i ' + k + '.', 'Corrupted data in ' + k + '.') };
+      }
+    }
+    var clean = stripUnsafeKeys(parsed);
+    if (k === 'pots_v109') clean = sanitizePotsPayload(clean);
+    return { ok: true, value: JSON.stringify(clean) };
+  }
+
   function tr(sv, en) { return (root.I18N && root.I18N.isEn && root.I18N.isEn()) ? en : sv; }
 
   // Returnerar { ok, error, restored }. Skriver inget om något är ogiltigt.
   function importAll(s, obj) {
     if (!obj || !isBackupApp(obj.app) || !isPlainObject(obj.data)) return { ok: false, error: tr('Filen är inte en PosturePacer-backup.', 'This file is not a PosturePacer backup.') };
-    var keys = Object.keys(obj.data).filter(function (k) { return KEYS.indexOf(k) !== -1; });
+    var keys = Object.keys(obj.data).filter(function (k) {
+      return KEYS.indexOf(k) !== -1 && Object.prototype.hasOwnProperty.call(obj.data, k);
+    });
     if (!keys.length) return { ok: false, error: tr('Backupen innehåller ingen data.', 'The backup contains no data.') };
+    var prepared = {};
+    var totalChars = 0;
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      if (!validateKeyValue(k, obj.data[k])) return { ok: false, error: tr('Skadad data i ' + k + '.', 'Corrupted data in ' + k + '.') };
+      var res = validateAndSanitizeEntry(k, obj.data[k]);
+      if (!res.ok) return { ok: false, error: res.error };
+      totalChars += res.value.length;
+      if (totalChars > MAX_BACKUP_CHARS) {
+        return { ok: false, error: tr('Backupfilen är för stor för att importeras säkert.', 'The backup file is too large to import safely.') };
+      }
+      prepared[k] = res.value;
     }
     var st = store(s);
     var routineKeys = listRoutineKeys(st);
@@ -86,9 +201,9 @@
       }
     });
     try {
-      keys.forEach(function (k) { st.setItem(k, obj.data[k]); });
+      keys.forEach(function (k) { st.setItem(k, prepared[k]); });
     } catch (e) {
-      KEYS.concat(EPHEMERAL_SESSION_KEYS).forEach(function (rk) {
+      KEYS.concat(EPHEMERAL_SESSION_KEYS).concat(routineKeys).forEach(function (rk) {
         try { st.removeItem(rk); } catch (err) {}
       });
       Object.keys(snapshot).forEach(function (rk) {
@@ -102,7 +217,7 @@
     if (keySet.pots_theme_v1) {
       var ns = nativeStorage();
       if (ns && typeof ns.setTheme === 'function') {
-        try { ns.setTheme(obj.data.pots_theme_v1); } catch (e) {}
+        try { ns.setTheme(prepared.pots_theme_v1); } catch (e) {}
       }
     }
     return { ok: true, restored: keys };
@@ -179,13 +294,21 @@
       if (!isPlainObject(snap)) return false;
       var restored = false, restoredTheme = null;
       KEYS.concat([META_KEY]).forEach(function (k) {
-        var valid = k === META_KEY
-          ? (typeof snap[k] === 'string' && isPlainObject(safeParse(snap[k])))
-          : validateKeyValue(k, snap[k]);
-        if (valid && (k !== 'pots_lang_v1' || st.getItem(k) == null)) {
-          st.setItem(k, snap[k]);
+        if (!Object.prototype.hasOwnProperty.call(snap, k) || typeof snap[k] !== 'string') return;
+        if (k === 'pots_lang_v1' && st.getItem(k) != null) return;
+        if (k === META_KEY) {
+          var metaObj = safeParse(snap[k]);
+          if (isPlainObject(metaObj)) {
+            st.setItem(k, JSON.stringify(stripUnsafeKeys(metaObj)));
+            restored = true;
+          }
+          return;
+        }
+        var checked = validateAndSanitizeEntry(k, snap[k]);
+        if (checked.ok) {
+          st.setItem(k, checked.value);
           restored = true;
-          if (k === 'pots_theme_v1') restoredTheme = snap[k];
+          if (k === 'pots_theme_v1') restoredTheme = checked.value;
         }
       });
       if (restoredTheme && typeof ns.setTheme === 'function') {

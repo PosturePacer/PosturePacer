@@ -97,10 +97,11 @@
   }
 
   function csvCell(v) {
-    var t = v == null ? '' : String(v);
-    // Hindrar att kalkylprogram tolkar text (t.ex. Bluetooth-namn) som formel.
-    if (typeof v !== 'number' && /^[=+\-@\t\r]/.test(t)) t = "'" + t;
-    return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+    if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '';
+    var t = v == null ? '' : String(v).replace(/\u0000/g, '');
+    // Hindrar att kalkylprogram tolkar text (t.ex. Bluetooth-namn) som formel, även efter inledande blanksteg.
+    if (/^[\s\u0000]*[=+\-@]|^[\t\r]/.test(t)) t = "'" + t;
+    return /[",\r\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
   }
   function csv(rows) { return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n') + '\n'; }
 

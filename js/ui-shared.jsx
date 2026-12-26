@@ -37,6 +37,7 @@
           <button
             key={item.code}
             type="button"
+            aria-pressed={lang === item.code}
             onClick={() => setLang(item.code)}
             className={`${compact ? 'px-2.5 py-1 text-[10px]' : 'px-3.5 py-1.5 text-[11px]'} rounded-[9px] font-bold transition-all ${
               lang === item.code
@@ -196,7 +197,7 @@
               role="radio"
               aria-checked={active}
               onClick={() => pick(item.id)}
-              className={`pt-theme-option w-full text-left rounded-[22px] ${compact ? 'p-3' : 'p-3.5 sm:p-4'} flex items-center gap-3.5 transition-all active:scale-[0.99] focus:outline-none ${
+              className={`pt-theme-option w-full text-left rounded-[22px] ${compact ? 'p-3' : 'p-3.5 sm:p-4'} flex items-center gap-3.5 transition-all active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-[var(--pt-fjord)] ${
                 active ? 'pt-theme-option-active' : 'nordic-card hover:opacity-95'
               }`}
             >
@@ -285,8 +286,75 @@
   );
 
   const BackIcon = () => (
-    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
+    <svg aria-hidden="true" className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg>
   );
+
+  // ---------- MODAL FOCUS TRAP & ESCAPE ----------
+  const DIALOG_FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+  function useDialogA11y(open, onClose, containerRef, initialFocusRef) {
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
+
+    useEffect(() => {
+      if (!open) return;
+      const prevFocused = document.activeElement;
+      const focusTarget = (initialFocusRef && initialFocusRef.current) || null;
+      const container = (containerRef && containerRef.current) || null;
+      const getFocusable = () => {
+        const el = containerRef && containerRef.current;
+        if (!el) return [];
+        return Array.from(el.querySelectorAll(DIALOG_FOCUSABLE)).filter(node => (
+          node.offsetParent !== null || node.getClientRects().length > 0
+        ));
+      };
+      if (focusTarget && typeof focusTarget.focus === 'function') {
+        focusTarget.focus();
+      } else if (container) {
+        const list = getFocusable();
+        if (list.length) list[0].focus();
+        else if (typeof container.focus === 'function') container.focus();
+      }
+
+      const onKey = (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (onCloseRef.current) onCloseRef.current();
+          return;
+        }
+        if (e.key !== 'Tab') return;
+        const list = getFocusable();
+        if (!list.length) {
+          e.preventDefault();
+          if (containerRef && containerRef.current) containerRef.current.focus();
+          return;
+        }
+        const first = list[0];
+        const last = list[list.length - 1];
+        const activeEl = document.activeElement;
+        const inside = containerRef && containerRef.current && containerRef.current.contains(activeEl);
+        if (e.shiftKey) {
+          if (!inside || activeEl === first) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (!inside || activeEl === last) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      };
+      window.addEventListener('keydown', onKey, true);
+      return () => {
+        window.removeEventListener('keydown', onKey, true);
+        if (prevFocused && prevFocused.isConnected && typeof prevFocused.focus === 'function') {
+          try { prevFocused.focus(); } catch (err) {}
+        }
+      };
+    }, [open, containerRef, initialFocusRef]);
+  }
 
   // ---------- INTERN BEKRÄFTELSEDIALOG ----------
   const CONFIRM_TONES = {
@@ -315,6 +383,7 @@
 
   function ConfirmHost() {
     const [queue, setQueue] = useState([]);
+    const dialogRef = useRef(null);
     const cancelBtnRef = useRef(null);
     const active = queue[0] || null;
     const activeRef = useRef(null);
@@ -333,18 +402,7 @@
       cur.resolve(result);
     }, []);
 
-    useEffect(() => {
-      if (!active) return;
-      cancelBtnRef.current && cancelBtnRef.current.focus();
-      const onKey = (e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          closeWith(false);
-        }
-      };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
-    }, [active, closeWith]);
+    useDialogA11y(!!active, () => closeWith(false), dialogRef, cancelBtnRef);
 
     if (!active) return null;
     const confirmCls = CONFIRM_TONES[active.tone] || CONFIRM_TONES.primary;
@@ -355,12 +413,14 @@
         onClick={() => closeWith(false)}
       >
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-labelledby="pots-confirm-title"
           aria-describedby={active.message ? 'pots-confirm-msg' : undefined}
           onClick={(e) => e.stopPropagation()}
-          className="nordic-hero w-full max-w-sm rounded-[24px] shadow-2xl p-6 text-left"
+          className="nordic-hero w-full max-w-sm rounded-[24px] shadow-2xl p-6 text-left outline-none"
         >
           <h2 id="pots-confirm-title" className="text-base font-bold pt-ink leading-snug">
             {active.title}
@@ -421,7 +481,7 @@
       <div className="flex items-center justify-between gap-3 py-1">
         <div className="min-w-0">
           <div className="text-xs font-bold text-white/90">{label}</div>
-          {hint && <div className="text-[10px] text-white/45 leading-snug">{hint}</div>}
+          {hint && <div className="text-[10px] text-white/55 leading-snug">{hint}</div>}
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <button
@@ -445,14 +505,8 @@
   }
 
   function QuickSettingsModal({ open, title, onClose, onReset, children }) {
-    useEffect(() => {
-      if (!open) return;
-      const onKey = (e) => {
-        if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-      };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
-    }, [open, onClose]);
+    const dialogRef = useRef(null);
+    useDialogA11y(open, onClose, dialogRef);
 
     if (!open) return null;
     return (
@@ -461,17 +515,19 @@
         onClick={onClose}
       >
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={title}
           onClick={(e) => e.stopPropagation()}
-          className="nordic-hero w-full max-w-sm max-h-[85vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left"
+          className="nordic-hero w-full max-w-sm max-h-[85vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left outline-none"
         >
           <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-3 border-b border-white/10 shrink-0">
             <h2 className="text-sm font-bold uppercase tracking-wider text-white/90">{title}</h2>
             <div className="flex items-center gap-2">
               {onReset && (
-                <button type="button" onClick={onReset} className="text-[10px] font-bold uppercase tracking-wider text-white/40 hover:text-white/80 transition-colors">
+                <button type="button" onClick={onReset} className="text-[10px] font-bold uppercase tracking-wider text-white/65 hover:text-white transition-colors">
                   {tr('Återställ', 'Reset')}
                 </button>
               )}
@@ -479,7 +535,7 @@
                 type="button"
                 aria-label={tr('Stäng', 'Close')}
                 onClick={onClose}
-                className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center text-xs transition-colors"
+                className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/15 text-white/65 hover:text-white flex items-center justify-center text-xs transition-colors"
               >✕</button>
             </div>
           </div>
@@ -542,12 +598,8 @@
       setNote(l && l.note ? l.note : '');
     }, [open, exercise && exercise.id]);
 
-    useEffect(() => {
-      if (!open) return;
-      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
-    }, [open, onClose]);
+    const dialogRef = useRef(null);
+    useDialogA11y(open, onClose, dialogRef);
 
     if (!open || !exercise || !mode) return null;
 
@@ -588,25 +640,27 @@
     return (
       <div className="pt-modal-scrim fixed inset-0 z-[95] flex items-center justify-center p-4 backdrop-blur-sm" onClick={onClose}>
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={tr(`Logga motstånd för ${cleanTitle}`, `Log resistance for ${cleanTitle}`)}
           onClick={(e) => e.stopPropagation()}
-          className="nordic-hero w-full max-w-sm max-h-[88vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left"
+          className="nordic-hero w-full max-w-sm max-h-[88vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left outline-none"
         >
           <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-3 border-b border-white/10 shrink-0">
             <div className="min-w-0">
               <div className="text-[10px] font-bold uppercase tracking-widest text-cyan-300/75">{tr('Logga vikt / motstånd', 'Log weight / resistance')}</div>
               <h2 className="text-sm font-bold text-white truncate">{cleanTitle}</h2>
             </div>
-            <button type="button" aria-label={tr('Stäng', 'Close')} onClick={onClose} className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/15 text-white/60 hover:text-white flex items-center justify-center text-xs transition-colors shrink-0">✕</button>
+            <button type="button" aria-label={tr('Stäng', 'Close')} onClick={onClose} className="w-7 h-7 rounded-full bg-white/5 hover:bg-white/15 text-white/65 hover:text-white flex items-center justify-center text-xs transition-colors shrink-0">✕</button>
           </div>
 
           <div className="p-5 overflow-y-auto scrollbar-hide space-y-4">
             {latest && (
               <div className="rounded-[16px] bg-white/5 border border-white/10 p-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Senast', 'Last')} ({formatShortDate(latest.date)})</div>
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">{tr('Senast', 'Last')} ({formatShortDate(latest.date)})</div>
                   <div className="text-sm font-bold text-white truncate">{POTS.formatLoad(latest, { includeNote: true })}</div>
                 </div>
                 {!latestIsToday && (
@@ -620,9 +674,9 @@
             )}
 
             {mode === 'both' && (
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-[14px] bg-white/5 border border-white/10">
-                <button type="button" onClick={() => setTab('weight')} className={`py-2 rounded-[10px] text-[11px] font-bold uppercase tracking-wider transition-colors ${tab === 'weight' ? 'bg-blue-500 text-white' : 'text-white/55 hover:text-white'}`}>{tr('Vikt (kg)', 'Weight (kg)')}</button>
-                <button type="button" onClick={() => setTab('band')} className={`py-2 rounded-[10px] text-[11px] font-bold uppercase tracking-wider transition-colors ${tab === 'band' ? 'bg-blue-500 text-white' : 'text-white/55 hover:text-white'}`}>{tr('Gummiband', 'Band')}</button>
+              <div role="group" aria-label={tr('Typ av motstånd', 'Resistance type')} className="grid grid-cols-2 gap-1.5 p-1 rounded-[14px] bg-white/5 border border-white/10">
+                <button type="button" aria-pressed={tab === 'weight'} onClick={() => setTab('weight')} className={`py-2 rounded-[10px] text-[11px] font-bold uppercase tracking-wider transition-colors ${tab === 'weight' ? 'bg-blue-500 text-white' : 'text-white/65 hover:text-white'}`}>{tr('Vikt (kg)', 'Weight (kg)')}</button>
+                <button type="button" aria-pressed={tab === 'band'} onClick={() => setTab('band')} className={`py-2 rounded-[10px] text-[11px] font-bold uppercase tracking-wider transition-colors ${tab === 'band' ? 'bg-blue-500 text-white' : 'text-white/65 hover:text-white'}`}>{tr('Gummiband', 'Band')}</button>
               </div>
             )}
 
@@ -640,7 +694,7 @@
                       onChange={e => setKgStr(e.target.value.replace(/[^0-9.,]/g, ''))}
                       className="w-full h-11 bg-white/5 border border-white/15 rounded-xl px-3 pr-9 text-center text-base font-bold text-white outline-none focus:border-cyan-400/60"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-white/40 font-bold pointer-events-none">kg</span>
+                    <span aria-hidden="true" className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-white/55 font-bold pointer-events-none">kg</span>
                   </div>
                   <button type="button" onClick={() => bumpKg(0.5)} className="px-2.5 h-11 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white active:scale-95">+0.5</button>
                   <button type="button" onClick={() => bumpKg(1)} className="px-2.5 h-11 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white active:scale-95">+1</button>
@@ -654,6 +708,7 @@
                         <button
                           key={v}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => setKgStr(String(v).replace('.', ','))}
                           className={`py-2 rounded-xl border text-xs font-bold transition-colors ${active ? 'bg-cyan-500/20 border-cyan-400/50 text-cyan-200' : 'bg-white/5 border-white/10 text-white/65 hover:bg-white/10'}`}
                         >{String(v).replace('.', ',')} kg</button>
@@ -662,21 +717,23 @@
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-2">
+                <div role="group" aria-label={tr('Viktangivelse', 'Weight basis')} className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
+                    aria-pressed={perSide}
                     onClick={() => setPerSide(true)}
-                    className={`py-2.5 rounded-xl border text-[11px] font-bold transition-colors ${perSide ? 'bg-blue-500/20 border-blue-400/40 text-blue-200' : 'bg-white/5 border-white/10 text-white/50'}`}
+                    className={`py-2.5 rounded-xl border text-[11px] font-bold transition-colors ${perSide ? 'bg-blue-500/20 border-blue-400/40 text-blue-200' : 'bg-white/5 border-white/10 text-white/65'}`}
                   >Per {sideUnitLabel}</button>
                   <button
                     type="button"
+                    aria-pressed={!perSide}
                     onClick={() => setPerSide(false)}
-                    className={`py-2.5 rounded-xl border text-[11px] font-bold transition-colors ${!perSide ? 'bg-blue-500/20 border-blue-400/40 text-blue-200' : 'bg-white/5 border-white/10 text-white/50'}`}
+                    className={`py-2.5 rounded-xl border text-[11px] font-bold transition-colors ${!perSide ? 'bg-blue-500/20 border-blue-400/40 text-blue-200' : 'bg-white/5 border-white/10 text-white/65'}`}
                   >{tr('Totalt', 'Total')}</button>
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
+              <div role="group" aria-label={tr('Välj gummiband', 'Choose resistance band')} className="grid grid-cols-2 gap-2">
                 {POTS.THERABAND_COLORS.map(c => {
                   const selected = band === c.id;
                   const bandText = I18N ? I18N.txBandColor(c) : c.label;
@@ -684,13 +741,14 @@
                     <button
                       key={c.id}
                       type="button"
+                      aria-pressed={selected}
                       onClick={() => setBand(c.id)}
                       className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[14px] border text-left transition-all active:scale-[0.98] ${selected ? 'bg-cyan-500/20 border-cyan-400/60 text-white' : 'bg-white/5 border-white/10 text-white/75 hover:bg-white/10'}`}
                     >
-                      <span className={`w-3.5 h-3.5 rounded-full shrink-0 ring-1 ring-white/25 ${c.dot}`} />
+                      <span aria-hidden="true" className={`w-3.5 h-3.5 rounded-full shrink-0 ring-1 ring-white/25 ${c.dot}`} />
                       <span className="min-w-0">
                         <span className="block text-xs font-bold leading-tight">{bandText}</span>
-                        {!(I18N && I18N.isEn()) && <span className="block text-[10px] text-white/45 leading-tight">{c.hint}</span>}
+                        {!(I18N && I18N.isEn()) && <span className="block text-[10px] text-white/55 leading-tight">{c.hint}</span>}
                       </span>
                     </button>
                   );
@@ -699,25 +757,26 @@
             )}
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-white/45 mb-1">{tr('Anteckning (valfri)', 'Note (optional)')}</label>
+              <label htmlFor="load-log-note" className="block text-[10px] font-bold uppercase tracking-wider text-white/55 mb-1">{tr('Anteckning (valfri)', 'Note (optional)')}</label>
               <input
+                id="load-log-note"
                 type="text"
                 maxLength={60}
                 placeholder={tab === 'band' ? tr('t.ex. dubbelt band, kort grepp…', 'e.g. doubled band, short grip…') : isAnkle ? tr('t.ex. ankelvikter…', 'e.g. ankle weights…') : tr('t.ex. kändes lätt…', 'e.g. felt easy…')}
                 value={note}
                 onChange={e => setNote(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white placeholder-white/25 outline-none focus:border-cyan-400/50"
+                className="w-full bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white placeholder-white/35 outline-none focus:border-cyan-400/50"
               />
             </div>
 
             {history.length > 0 && (
               <div className="border-t border-white/10 pt-3">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-white/40 mb-1.5">{tr('Tidigare loggar', 'Previous logs')}</div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-white/55 mb-1.5">{tr('Tidigare loggar', 'Previous logs')}</div>
                 <div className="space-y-1">
                   {history.slice(0, 4).map((h, i) => (
-                    <div key={i} className="flex justify-between items-center text-[11px] text-white/60">
+                    <div key={i} className="flex justify-between items-center text-[11px] text-white/65">
                       <span className="truncate">{POTS.formatLoad(h, { includeNote: true })}</span>
-                      <span className="text-[10px] font-mono text-white/35 shrink-0 ml-2">{formatShortDate(h.date)}</span>
+                      <span className="text-[10px] font-mono text-white/55 shrink-0 ml-2">{formatShortDate(h.date)}</span>
                     </div>
                   ))}
                 </div>
@@ -738,7 +797,7 @@
   // Samma formspråk som WorkoutView: mörka glaskort, blå primärknapp, diskreta sekundärknappar.
   const BTN_PRIMARY = 'glass-primary w-full p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] text-white text-[11px] sm:text-[12px] font-black uppercase tracking-widest transition-all active:scale-[0.98] text-center';
   const BTN_SECONDARY = 'glass-btn w-full p-3.5 sm:p-4 rounded-[16px] sm:rounded-[20px] text-white/80 hover:bg-white/10 hover:text-white text-[11px] sm:text-[12px] font-black uppercase tracking-widest transition-all active:scale-[0.98] text-center';
-  const BTN_GHOST = 'w-full py-3 text-[10px] font-black uppercase tracking-widest text-white/40 hover:text-white/75 transition-colors text-center';
+  const BTN_GHOST = 'w-full py-3 text-[10px] font-black uppercase tracking-widest text-white/65 hover:text-white transition-colors text-center';
   const ICONS = {
     check: 'M5 13l4 4L19 7',
     bolt: 'M13 10V3L4 14h7v7l9-11h-7z',
@@ -761,10 +820,10 @@
     return (
       <header className="flex justify-between items-center mb-3 sm:mb-4 shrink-0 gap-2">
         <div className="flex-1 min-w-0 flex items-center justify-start gap-1.5">
-          {onBack && <button onClick={onBack} className="text-[9px] sm:text-[10px] uppercase font-black text-white/30 hover:text-white/70 transition-colors p-2 -ml-2 truncate">{label}</button>}
+          {onBack && <button type="button" onClick={onBack} className="text-[9px] sm:text-[10px] uppercase font-black text-white/65 hover:text-white transition-colors p-2 -ml-2 truncate">{label}</button>}
         </div>
-        <div className="text-center font-mono text-[10px] sm:text-[11px] text-white/40 tracking-widest truncate shrink-0 max-w-[45%]">{center}</div>
-        <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5 text-[9px] sm:text-[10px] uppercase font-bold text-white/30 tracking-wider text-right">{right}</div>
+        <div className="text-center font-mono text-[10px] sm:text-[11px] text-white/60 tracking-widest truncate shrink-0 max-w-[45%]">{center}</div>
+        <div className="flex-1 min-w-0 flex items-center justify-end gap-1.5 text-[9px] sm:text-[10px] uppercase font-bold text-white/60 tracking-wider text-right">{right}</div>
       </header>
     );
   }
@@ -772,9 +831,9 @@
   function FlowHero({ icon, tone = 'blue', kicker, title, subtitle, light = false, compact = false }) {
     if (compact) return (
       <div className="flex flex-col items-center text-center">
-        {kicker && <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-0.5">{kicker}</div>}
+        {kicker && <div className="text-[10px] font-bold uppercase tracking-widest text-white/55 mb-0.5">{kicker}</div>}
         <h1 className="text-lg font-bold uppercase tracking-widest text-white/95">{title}</h1>
-        {subtitle && <p className="text-white/40 text-[11px] leading-snug max-w-xs mt-0.5">{subtitle}</p>}
+        {subtitle && <p className="text-white/60 text-[11px] leading-snug max-w-xs mt-0.5">{subtitle}</p>}
       </div>
     );
     return (
@@ -782,9 +841,9 @@
         <div className={`w-16 h-16 sm:w-20 sm:h-20 rounded-full flex items-center justify-center mb-4 sm:mb-5 ${HERO_TONES[tone]}`}>
           <Icon name={icon} className="w-8 h-8 sm:w-9 sm:h-9" />
         </div>
-        {kicker && <div className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-1.5">{kicker}</div>}
+        {kicker && <div className="text-[10px] font-bold uppercase tracking-widest text-white/55 mb-1.5">{kicker}</div>}
         <h1 className={light ? 'text-3xl sm:text-4xl font-light italic text-white mb-1' : 'text-xl min-[400px]:text-2xl font-bold uppercase tracking-widest text-white/95 mb-1'}>{title}</h1>
-        {subtitle && <p className="text-white/40 text-[12px] sm:text-sm max-w-xs">{subtitle}</p>}
+        {subtitle && <p className="text-white/60 text-[12px] sm:text-sm max-w-xs">{subtitle}</p>}
       </div>
     );
   }
@@ -792,7 +851,7 @@
   function Notice({ children, role, tone = 'amber' }) {
     const cls = tone === 'amber'
       ? 'pt-tint-sand'
-      : 'bg-white/[0.03] border-white/5 text-white/50';
+      : 'bg-white/[0.03] border-white/5 text-white/60';
     return (
       <div role={role} className={`flex gap-2.5 items-start border rounded-[16px] px-3.5 py-3 text-[11px] sm:text-[12px] leading-relaxed ${cls}`}>
         {tone === 'amber' && <Icon name="alert" className="w-4 h-4 shrink-0 mt-px pt-text-sand" />}
@@ -804,15 +863,15 @@
   function ChoiceGroup({ label, value, options, onChange, compact = false }) {
     return (
       <div>
-        <div className={`text-[10px] font-bold uppercase tracking-widest text-white/40 ${compact ? 'mb-1' : 'mb-2'} px-1`}>{label}</div>
+        <div className={`text-[10px] font-bold uppercase tracking-widest text-white/55 ${compact ? 'mb-1' : 'mb-2'} px-1`}>{label}</div>
         <div role="radiogroup" aria-label={label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length === 4 ? 2 : options.length}, minmax(0, 1fr))` }}>
           {options.map(o => {
             const on = o.value === value;
             return (
               <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-                className={`rounded-[16px] border px-2 ${compact ? 'py-2' : 'py-3'} text-center transition-all active:scale-[0.98] ${on ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/50 hover:bg-white/10'}`}>
+                className={`rounded-[16px] border px-2 ${compact ? 'py-2' : 'py-3'} text-center transition-all active:scale-[0.98] ${on ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/65 hover:bg-white/10'}`}>
                 <div className={`text-[12px] sm:text-[13px] font-bold ${on ? 'pt-ink' : ''}`}>{o.label}</div>
-                {o.hint && <div className={`text-[10px] mt-0.5 leading-snug ${on ? 'pt-text-fjord opacity-85' : 'text-white/30'}`}>{o.hint}</div>}
+                {o.hint && <div className={`text-[10px] mt-0.5 leading-snug ${on ? 'pt-text-fjord opacity-85' : 'text-white/50'}`}>{o.hint}</div>}
               </button>
             );
           })}
@@ -823,17 +882,17 @@
 
   function SourcesDisclosure() {
     return (
-      <details className="group bg-white/[0.03] border border-white/5 rounded-[16px] px-3.5 py-3 text-[11px] text-white/50">
-        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex justify-between items-center font-bold uppercase tracking-widest text-[10px] text-white/40">
+      <details className="group bg-white/[0.03] border border-white/5 rounded-[16px] px-3.5 py-3 text-[11px] text-white/60">
+        <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden flex justify-between items-center font-bold uppercase tracking-widest text-[10px] text-white/60">
           {tr('Källor och begränsningar', 'Sources & limitations')}
-          <svg className="w-3.5 h-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
+          <svg aria-hidden="true" className="w-3.5 h-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
         </summary>
         <div className="mt-2.5 space-y-1.5 leading-relaxed">
           <p>{tr('Urval och stödda anpassningar är appens förslag, inte ett kliniskt validerat CHOP-stretchprogram.', 'Selection and supported adaptations are app suggestions, not a clinically validated CHOP stretching protocol.')}</p>
-          <a className="underline block" href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/" target="_blank" rel="noreferrer">{tr('NHS: stretch', 'NHS: stretching')}</a>
-          <a className="underline block" href="https://www.potsuk.org/managingpots/pots-and-exercise/" target="_blank" rel="noreferrer">{tr('PoTS UK: träning och återhämtning', 'PoTS UK: exercise & recovery')}</a>
-          <a className="underline block" href="https://www.cochrane.org/evidence/CD004577_stretching-prevent-or-reduce-muscle-soreness-after-exercise" target="_blank" rel="noreferrer">{tr('Cochrane: träningsvärk', 'Cochrane: muscle soreness')}</a>
-          <a className="underline block" href="https://doi.org/10.1136/bjsports-2013-092538" target="_blank" rel="noreferrer">{tr('Systematisk översikt: skadeprevention', 'Systematic review: injury prevention')}</a>
+          <a className="underline block" href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/" target="_blank" rel="noopener noreferrer">{tr('NHS: stretch', 'NHS: stretching')}</a>
+          <a className="underline block" href="https://www.potsuk.org/managingpots/pots-and-exercise/" target="_blank" rel="noopener noreferrer">{tr('PoTS UK: träning och återhämtning', 'PoTS UK: exercise & recovery')}</a>
+          <a className="underline block" href="https://www.cochrane.org/evidence/CD004577_stretching-prevent-or-reduce-muscle-soreness-after-exercise" target="_blank" rel="noopener noreferrer">{tr('Cochrane: träningsvärk', 'Cochrane: muscle soreness')}</a>
+          <a className="underline block" href="https://doi.org/10.1136/bjsports-2013-092538" target="_blank" rel="noopener noreferrer">{tr('Systematisk översikt: skadeprevention', 'Systematic review: injury prevention')}</a>
         </div>
       </details>
     );
@@ -943,7 +1002,7 @@
       <div className="mb-3.5 px-3.5 py-3 rounded-[20px] bg-[#24211C] border border-[#E2AE72]/20 flex items-center gap-3">
         <div className="text-[11px] text-[#EFE3CE] leading-snug flex-1">{tr('Det var länge sedan du säkerhetskopierade. Datan finns bara i den här webbläsaren.', 'It has been a while since your last backup. Data is stored only on this device.')}</div>
         <button type="button" onClick={() => { if (doBackup().ok) setHidden(true); }} className="px-3 py-2 rounded-xl bg-[#E2AE72] hover:bg-[#EBC08A] text-[#171410] text-[10px] font-bold tracking-wide shrink-0 transition-colors">{tr('Spara', 'Save')}</button>
-        <button type="button" onClick={() => setHidden(true)} className="text-[11px] text-[#9E978D] hover:text-[#F4F1EA] shrink-0 transition-colors">{tr('Senare', 'Later')}</button>
+        <button type="button" onClick={() => setHidden(true)} className="text-[11px] text-[#B8B0A4] hover:text-[#F4F1EA] shrink-0 transition-colors">{tr('Senare', 'Later')}</button>
       </div>
     );
   }
@@ -955,12 +1014,22 @@
     useEffect(() => { PB.requestPersist().then(setPersist); }, []);
     const days = PB.daysSinceBackup();
     const last = (() => { try { return JSON.parse(localStorage.getItem('pots_backup_meta') || '{}').lastBackupAt; } catch (e) { return null; } })();
+    const hasGeminiKey = (() => { try { return !!localStorage.getItem('pots_gemini_key_v1'); } catch (e) { return false; } })();
+    const hasAiConsent = (() => { try { return localStorage.getItem('pots_ai_privacy_ack_v1') === '1'; } catch (e) { return false; } })();
     const included = summarizeBackupContents();
+    const MAX_FILE_BYTES = 10 * 1024 * 1024;
     const onFile = (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
       if (!f) return;
+      if (f.size > MAX_FILE_BYTES) {
+        setMsg(tr('Backupfilen är för stor (max 10 MB).', 'The backup file is too large (max 10 MB).'));
+        return;
+      }
       const r = new FileReader();
+      r.onerror = () => {
+        setMsg(tr('Kunde inte läsa backupfilen. Försök igen.', 'Could not read the backup file. Please try again.'));
+      };
       r.onload = async () => {
         let obj = null;
         try { obj = JSON.parse(r.result); } catch (err) {}
@@ -979,19 +1048,20 @@
     };
     return (
       <section className="glass-card p-5 sm:p-6 rounded-[22px] sm:rounded-[24px] flex flex-col gap-3">
-        <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/55">{tr('Säkerhetskopia', 'Backup & Restore')}</div>
-        <p className="text-[11px] text-white/55 leading-snug">{tr('All data sparas bara lokalt på enheten. Rensas webbplatsdata eller byter du telefon försvinner den – spara en backupfil (t.ex. i Drive) så kan du återställa. (Hemlig Gemini API-nyckel inkluderas medvetet inte i backupfilen.)', 'All data is stored locally on your device only. If site data is cleared or you switch phones it will be lost — save a backup file (e.g. to Drive) so you can restore anytime. (Your private Gemini API key is intentionally excluded from backup files.)')}</p>
+        <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-white/60">{tr('Säkerhetskopia', 'Backup & Restore')}</div>
+        <p className="text-[11px] text-white/60 leading-snug">{tr('All data sparas bara lokalt på enheten. Rensas webbplatsdata eller byter du telefon försvinner den – spara en backupfil (t.ex. i Drive) så kan du återställa. (Hemlig Gemini API-nyckel inkluderas medvetet inte i backupfilen.)', 'All data is stored locally on your device only. If site data is cleared or you switch phones it will be lost — save a backup file (e.g. to Drive) so you can restore anytime. (Your private Gemini API key is intentionally excluded from backup files.)')}</p>
         {included.length > 0 && (
-          <div className="text-[11px] text-white/65 leading-snug">
-            <span className="text-white/50">{tr('Ingår i backupen:', 'Included in backup:')}</span> {included.join(' · ')}
+          <div className="text-[11px] text-white/70 leading-snug">
+            <span className="text-white/55">{tr('Ingår i backupen:', 'Included in backup:')}</span> {included.join(' · ')}
           </div>
         )}
-        <div className="text-[11px] text-white/65">
+        <div className="text-[11px] text-white/70">
           {tr('Lagringsskydd:', 'Storage persistence:')} {persist === null ? '…' : !persist.supported ? tr('stöds ej', 'not supported') : persist.persisted ? <span className="text-emerald-300">{tr('aktivt (skyddar mot automatisk rensning)', 'active (protects against automatic clearing)')}</span> : <span className="text-amber-300">{tr('ej beviljat – installera appen på hemskärmen och använd den regelbundet', 'not granted — add the app to your home screen and use it regularly')}</span>}
         </div>
-        <div className="text-[11px] text-white/65">{tr('Senaste backup:', 'Last backup:')} {last ? `${new Date(last).toLocaleDateString(I18N ? I18N.locale() : 'sv-SE')} (${days} ${tr('dagar sedan', 'days ago')})` : tr('aldrig', 'never')}</div>
+        <div className="text-[11px] text-white/70">{tr('Senaste backup:', 'Last backup:')} {last ? `${new Date(last).toLocaleDateString(I18N ? I18N.locale() : 'sv-SE')} (${days} ${tr('dagar sedan', 'days ago')})` : tr('aldrig', 'never')}</div>
         <div className="flex gap-2 pt-1">
           <button
+            type="button"
             onClick={() => {
               const r = doBackup();
               bump(x => x + 1);
@@ -1003,12 +1073,40 @@
           >
             {tr('⬇ Spara backup', '⬇ Save backup')}
           </button>
-          <label className="glass-btn flex-1 py-3 rounded-[14px] text-white/85 hover:text-white hover:bg-white/10 text-[11px] font-bold uppercase tracking-widest text-center cursor-pointer active:scale-[0.98] transition-all">
+          <label className="glass-btn flex-1 py-3 rounded-[14px] text-white/85 hover:text-white hover:bg-white/10 text-[11px] font-bold uppercase tracking-widest text-center cursor-pointer active:scale-[0.98] transition-all focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--pt-fjord)]">
             {tr('⬆ Återställ', '⬆ Restore')}
-            <input type="file" accept="application/json,.json" onChange={onFile} className="hidden" />
+            <input type="file" accept="application/json,.json" onChange={onFile} className="sr-only" />
           </label>
         </div>
-        {msg && <div className="text-[11px] text-white/65">{msg}</div>}
+        {msg && <div role="status" className="text-[11px] text-white/75">{msg}</div>}
+        {(hasGeminiKey || hasAiConsent) && (
+          <div className="pt-2.5 mt-1 border-t border-white/10 flex items-center justify-between gap-3">
+            <div className="text-[11px] text-white/65 leading-snug">
+              <div className="font-semibold text-white/85">{tr('AI-integritet', 'AI privacy')}</div>
+              <div>
+                {hasGeminiKey && hasAiConsent
+                  ? tr('Lokal Gemini-nyckel och AI-samtycke sparade.', 'Local Gemini key and AI consent stored.')
+                  : hasGeminiKey
+                    ? tr('Lokal Gemini-nyckel sparad.', 'Local Gemini key stored.')
+                    : tr('AI-samtycke sparat.', 'AI consent stored.')}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  localStorage.removeItem('pots_gemini_key_v1');
+                  localStorage.removeItem('pots_ai_privacy_ack_v1');
+                } catch (err) {}
+                bump(x => x + 1);
+                setMsg(tr('Gemini-nyckel och AI-samtycke rensades.', 'Gemini key and AI consent cleared.'));
+              }}
+              className="glass-btn px-3 py-2 rounded-[12px] text-[10px] font-bold uppercase tracking-wider pt-text-coral shrink-0 active:scale-95 transition-all"
+            >
+              {tr('Rensa AI-data', 'Clear AI data')}
+            </button>
+          </div>
+        )}
         <div className="pt-2 mt-1 border-t border-white/10">
           <button
             type="button"
@@ -1105,15 +1203,38 @@
           aria-label={tr('Sänk träningsnivå', 'Decrease strength level')}
           disabled={level <= 1}
           onClick={() => onChange && onChange(level - 1)}
-          className="pt-btn-soft w-10 shrink-0 rounded-2xl text-lg font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus:outline-none focus-visible:ring-2"
+          className="pt-btn-soft w-10 shrink-0 rounded-2xl text-lg font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus-visible:ring-2"
         >−</button>
         <div
           ref={trackRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={tr('Nivå styrka', 'Strength level')}
+          aria-valuemin={1}
+          aria-valuemax={maxLevel}
+          aria-valuenow={level}
+          aria-valuetext={`${level} / ${maxLevel}${levelName ? ` — ${levelName}` : ''}`}
+          onKeyDown={(e) => {
+            if (!onChange) return;
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (level > 1) onChange(level - 1);
+            } else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (level < maxLevel) onChange(level + 1);
+            } else if (e.key === 'Home') {
+              e.preventDefault();
+              onChange(1);
+            } else if (e.key === 'End') {
+              e.preventDefault();
+              onChange(maxLevel);
+            }
+          }}
           onPointerDown={(e) => { draggingRef.current = true; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} setFromEvent(e); }}
           onPointerMove={(e) => { if (draggingRef.current) setFromEvent(e); }}
           onPointerUp={(e) => { draggingRef.current = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) {} }}
           onPointerCancel={(e) => { draggingRef.current = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) {} }}
-          className="pt-slider-well relative flex-1 min-w-0 h-[68px] rounded-2xl overflow-hidden cursor-pointer touch-none select-none"
+          className="pt-slider-well relative flex-1 min-w-0 h-[68px] rounded-2xl overflow-hidden cursor-pointer touch-none select-none focus-visible:ring-2"
         >
           <div
             className="pt-slider-fill absolute left-0 top-0 h-full transition-all duration-150 ease-out"
@@ -1165,7 +1286,7 @@
           aria-label={tr('Höj träningsnivå', 'Increase strength level')}
           disabled={level >= maxLevel}
           onClick={() => onChange && onChange(level + 1)}
-          className="pt-btn-soft w-10 shrink-0 rounded-2xl text-lg font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus:outline-none focus-visible:ring-2"
+          className="pt-btn-soft w-10 shrink-0 rounded-2xl text-lg font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus-visible:ring-2"
         >+</button>
       </div>
     );
@@ -1467,6 +1588,8 @@
   function AndroidAppCard({ variant = 'settings', onContinueWeb }) {
     const [showGuide, setShowGuide] = useState(false);
     const [showChangelog, setShowChangelog] = useState(false);
+    const guideDialogRef = useRef(null);
+    useDialogA11y(showGuide, () => setShowGuide(false), guideDialogRef);
     const isAndroidApp = typeof window !== 'undefined' && !!(window.AndroidStorage || window.AndroidCardio);
     const isOnboarding = variant === 'onboarding';
 
@@ -1646,7 +1769,12 @@
             onClick={() => setShowGuide(false)}
           >
             <div
-              className="nordic-card w-full max-w-md rounded-[24px] p-5 space-y-4 max-h-[88vh] overflow-y-auto scrollbar-hide text-left shadow-2xl border border-white/10"
+              ref={guideDialogRef}
+              tabIndex={-1}
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="android-guide-title"
+              className="nordic-card w-full max-w-md rounded-[24px] p-5 space-y-4 max-h-[88vh] overflow-y-auto scrollbar-hide text-left shadow-2xl border border-white/10 outline-none"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-3">
@@ -1654,7 +1782,7 @@
                   <div className="text-[10px] font-bold uppercase tracking-[0.12em] pt-eyebrow-cardio">
                     {tr('Installationsguide · Android', 'Install guide · Android')}
                   </div>
-                  <h2 className="text-base font-bold pt-ink mt-0.5">
+                  <h2 id="android-guide-title" className="text-base font-bold pt-ink mt-0.5">
                     {tr('Så installerar du APK-appen', 'How to install the APK app')}
                   </h2>
                 </div>
@@ -1883,14 +2011,8 @@
   ];
 
   function RpeInfoModal({ open, onClose, lo = null, hi = null, color = 'emerald' }) {
-    useEffect(() => {
-      if (!open) return;
-      const onKey = (e) => {
-        if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-      };
-      window.addEventListener('keydown', onKey);
-      return () => window.removeEventListener('keydown', onKey);
-    }, [open, onClose]);
+    const dialogRef = useRef(null);
+    useDialogA11y(open, onClose, dialogRef);
 
     if (!open) return null;
     const isEn = !!(window.I18N && window.I18N.isEn());
@@ -1904,11 +2026,13 @@
         onClick={onClose}
       >
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={tr('Vad betyder RPE (0–10)?', 'What does RPE (0–10) mean?')}
           onClick={(e) => e.stopPropagation()}
-          className="nordic-hero w-full max-w-sm max-h-[86vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left"
+          className="nordic-hero w-full max-w-sm max-h-[86vh] rounded-[24px] shadow-2xl flex flex-col overflow-hidden text-left outline-none"
         >
           <div className="flex items-start justify-between gap-2 px-5 pt-5 pb-3 border-b border-white/10 shrink-0">
             <div className="min-w-0">
@@ -1985,7 +2109,7 @@
     COLORS, BTN_PRIMARY, BTN_SECONDARY, BTN_GHOST, ICONS, HERO_TONES,
     CARDIO_TIMING_BOUNDS, RING_TONES, TIMER_KEY, ROUTINE_PLAYER_KEY,
     fmt, fmtDate, posLabel, BackIcon, Icon, formatShortDate, downloadText, useScreenWakeLock,
-    askConfirm, ConfirmHost, GearButton, StepperRow, QuickSettingsModal, LoadLogModal,
+    useDialogA11y, askConfirm, ConfirmHost, GearButton, StepperRow, QuickSettingsModal, LoadLogModal,
     FlowHeader, FlowHero, Notice, ChoiceGroup, SourcesDisclosure, ExerciseRing,
     StrengthLevelSlider, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard,
     PROTOCOL_LINKS, ProtocolReferencesCard, RPE_INFO_LEVELS, RpeInfoModal

@@ -130,6 +130,12 @@ function build({ rootDir, outDir, quiet } = {}) {
   if (/babel-standalone/.test(html)) {
     throw new Error('Build error: babel-standalone reference remains in dist/index.html');
   }
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)>/gi)];
+  for (const [, attrs] of scriptTags) {
+    if (!/\bsrc\s*=/.test(attrs)) {
+      throw new Error('Build error: inline <script> tag remains in dist/index.html (violates script-src \'self\')');
+    }
+  }
 
   fs.writeFileSync(path.join(dist, 'index.html'), html, 'utf8');
 

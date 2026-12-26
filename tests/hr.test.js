@@ -381,6 +381,15 @@ test('CSV-export neutraliserar formler men inte tal', () => {
   assert.ok(out.includes(",'+Pass,'-A,30,"));
   assert.ok(!/(^|,)[=+\-@]/m.test(out));
 });
+test('CSV-export neutraliserar inledande blanksteg före formel, ensamt CR och NaN/Infinity', () => {
+  const s = memStore();
+  L.save(s, { code: '  =CMD|x', kind: 'base', label: 'A\rB', minutes: NaN, device: '\t@evil' }, { avg: Infinity, max: 140, min: 90, inZonePct: 80, coveragePct: 100 }, '2026-01-01T10:00:00Z');
+  const out = L.summaryCsv(L.list(s));
+  assert.ok(out.includes("'  =CMD|x"), 'leading whitespace formula must be prefixed');
+  assert.ok(out.includes('"A\rB"'), 'lone CR must be quoted');
+  assert.ok(out.includes("'\t@evil"), 'tab-prefixed formula must be neutralized');
+  assert.ok(!out.includes('NaN') && !out.includes('Infinity'), 'non-finite numbers must become empty cells');
+});
 test('jämförelser blandar inte aktivitet eller känd cykelställning', () => {
   const s = memStore();
   L.save(s, { code: 'A', kind: 'base', activity: 'cycling', position: 'reclined' }, summ(130, 140, 80), '2026-01-01T10:00:00Z');

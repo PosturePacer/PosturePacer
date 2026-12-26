@@ -1759,7 +1759,7 @@
     return (
       <div className="h-full flex flex-col p-5 sm:p-7 overflow-y-auto scrollbar-hide text-left">
         <header className="flex items-center mb-4 shrink-0">
-          <button type="button" onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
+          <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
           <div>
             <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest">{tr('Starta Stegplan (kroppsställning)', 'Start Posture-Step Plan')}</h1>
             <p className="text-[10px] text-white/40">{tr('Valfri stegmall inspirerad av Utah ADaPT · ej exakt kopia', 'Optional step template inspired by Utah ADaPT · not an exact copy')}</p>
@@ -2046,7 +2046,7 @@
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide text-left">
         <header className="flex items-center justify-between mb-4 shrink-0">
           <div className="flex items-center min-w-0">
-            <button type="button" onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/10 transition-colors"><BackIcon /></button>
+            <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/10 transition-colors"><BackIcon /></button>
             <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest truncate">{tr('ADaPT · Steg & puls', 'ADaPT · Stages & HR')}</h1>
           </div>
           {onStartCardio && (

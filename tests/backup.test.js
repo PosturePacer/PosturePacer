@@ -76,7 +76,6 @@ test('clearAll rensar all lokal appdata inkl. hemlig Gemini-nyckel, bike_exp_ack
   assert.strictEqual(s.getItem('chop_routine_player_v1:stretch-1'), null);
   assert.strictEqual(s.getItem('other'), 'keep');
 });
-
 test('repo-wide localStorage key audit: alla nycklar täcks av KEYS, meta, EXTRA_CLEAR_KEYS eller rutinprefix', () => {
   const fs = require('fs');
   const rootDir = path.join(__dirname, '..');
@@ -132,6 +131,33 @@ test('importAll avvisar felaktiga typer, JSON-primitiver och fel rotcontainer ut
   assert.strictEqual(t.m.chop_timer_v1, '{"id":"t1"}');
 });
 
+test('import avvisar icke-strängvärden, fel JSON-typ, för stor backup och raderar osäkra nycklar/URL:er', () => {
+  const t = mem({ pots_v109: '{"orig":true}' });
+  assert.strictEqual(B.importAll(t, { app: 'posturepacer-backup', data: { pots_v109: 123 } }).ok, false);
+  assert.strictEqual(B.importAll(t, { app: 'posturepacer-backup', data: { pots_v109: '[1,2]' } }).ok, false);
+  assert.strictEqual(B.importAll(t, { app: 'posturepacer-backup', data: { hr_log_v1: '{"not":"array"}' } }).ok, false);
+  assert.strictEqual(B.importAll(t, { app: 'posturepacer-backup', data: { chop_v1: '"primitive"' } }).ok, false);
+  assert.strictEqual(B.importAll(t, { app: 'posturepacer-backup', data: [] }).ok, false);
+  assert.strictEqual(t.m.pots_v109, '{"orig":true}');
+
+  const huge = '{"x":"' + 'a'.repeat(10 * 1024 * 1024 + 5) + '"}';
+  assert.strictEqual(B.importAll(t, { app: 'posturepacer-backup', data: { chop_v1: huge } }).ok, false);
+  assert.strictEqual(t.m.pots_v109, '{"orig":true}');
+
+  const polluted = '{"__proto__":{"p":1},"constructor":{"c":2},"prototype":{"r":3},"exercises":{"e1":{"gif":"javascript:alert(1)"},"e2":{"gif":"data:image/svg+xml;utf8,<svg onload=alert(1)></svg>"},"e3":{"gif":"assets/ok.gif"}},"settings":{"customPasses":[{"exercises":[{"image":"data:text/html,<script>1</script>"},{"image":"https://example.com/ok.png"}]}]}}';
+  const r = B.importAll(t, { app: 'posturepacer-backup', data: { pots_v109: polluted } });
+  assert.strictEqual(r.ok, true);
+  assert.ok(!t.m.pots_v109.includes('__proto__'));
+  assert.ok(!t.m.pots_v109.includes('constructor'));
+  assert.ok(!t.m.pots_v109.includes('prototype'));
+  const clean = JSON.parse(t.m.pots_v109);
+  assert.strictEqual(clean.exercises.e1.gif, '');
+  assert.strictEqual(clean.exercises.e2.gif, '');
+  assert.strictEqual(clean.exercises.e3.gif, 'assets/ok.gif');
+  assert.strictEqual(clean.settings.customPasses[0].exercises[0].image, '');
+  assert.strictEqual(clean.settings.customPasses[0].exercises[1].image, 'https://example.com/ok.png');
+});
+
 test('importAll rensar gamla permanenta/ephemerala nycklar men behåller språk & tema om backupen saknar dem', () => {
   const t = mem({
     pots_v109: '{"old":1}',
@@ -167,10 +193,11 @@ test('importAll återställer tidigare lagring atomiskt vid QuotaExceededError',
     },
     removeItem: (k) => { delete m[k]; }
   };
-  const r = B.importAll(st, { app: 'posturepacer-backup', data: { pots_v109: '{"new":1}', chop_v1: '{"new":2}' } });
+  const r = B.importAll(st, { app: 'posturepacer-backup', data: { pots_v109: '{"new":1}', chop_v1: '{"new":2}', adapt_v1: '{"new":3}' } });
   assert.strictEqual(r.ok, false);
   assert.strictEqual(m.pots_v109, '{"orig":1}');
   assert.strictEqual(m.chop_v1, '{"orig":2}');
+  assert.strictEqual(m.adapt_v1, undefined);
   assert.strictEqual(m.chop_timer_v1, '{"id":"keep"}');
 });
 
@@ -246,6 +273,5 @@ test('pruneRoutineSnapshots rensar övergivna rutinnycklar men behåller aktiva 
   assert.strictEqual(st.getItem('chop_routine_player_v1:old-2'), null);
   assert.strictEqual(st.getItem('pots_v109'), '{}');
 });
-
 setTimeout(() => { console.log(`\n${passed} lyckades, ${failed} misslyckades`); process.exit(failed ? 1 : 0); }, 200);
 (function () { const B = require('../js/backup.js'); const t = { getItem(){return null;}, setItem(){}, removeItem(){} }; const r = B.importAll(t, { app: 'pots-pro-backup', data: { chop_v1: '{}' } }); require('assert').strictEqual(r.ok, true); require('assert').strictEqual(B.exportAll(t).app, 'posturepacer-backup'); console.log('legacy backup accepted'); })();

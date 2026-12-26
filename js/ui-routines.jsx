@@ -301,6 +301,33 @@
       onDone(skipped.current ? 'partial' : 'done');
     };
     const done = index >= routine.stages.length && index !== -1;
+    const isRoutineActive = index !== -1 && !done;
+    const prevMoveTarget = isRoutineActive ? window.ChopStretch.playerMove(routine, index, -1) : null;
+    useEffect(() => {
+      if (!isRoutineActive) return;
+      const onKey = (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const t = e.target;
+        const tag = t && t.tagName ? t.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+        if (document.querySelector('[role="dialog"]')) return;
+        if (e.key === ' ') {
+          if (tag === 'BUTTON' || tag === 'A' || (t && t.getAttribute && t.getAttribute('role') === 'button')) return;
+          e.preventDefault();
+          audio.unlock();
+          if (running) { stopCue(); setRemaining(Math.max(0, (deadline.current - Date.now()) / 1000)); setRunning(false); }
+          else { deadline.current = Date.now() + remaining * 1000; setRunning(true); }
+        } else if (e.key === 'ArrowLeft') {
+          if (prevMoveTarget != null) { e.preventDefault(); enter(prevMoveTarget); }
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          skipped.current = skipped.current || index < step.end;
+          enter(step.end);
+        }
+      };
+      window.addEventListener('keydown', onKey);
+      return () => window.removeEventListener('keydown', onKey);
+    });
     const timingDefs = window.ChopStretch.TIMING_DEFAULTS || { holdSec: 20, transitionSec: 10 };
     const timingBounds = window.ChopStretch.TIMING_BOUNDS || {
       holdSec: { min: 10, max: 60, step: 5 },
@@ -334,7 +361,7 @@
           step={timingBounds.transitionSec.step}
           onChange={v => updateStretchTiming({ transitionSec: v })}
         />
-        <p className="text-[11px] text-white/45 leading-relaxed">
+        <p className="text-[11px] text-white/55 leading-relaxed">
           {tr(
             'Öka bytestiden om du behöver mer tid för att lugnt byta position eller sida. Ändringar gäller direkt för kommande steg.',
             'Increase transition time if you need more time to calmly change position or side. Changes apply immediately to upcoming steps.'
@@ -346,21 +373,25 @@
     if (index !== -1 && !done) {
       const showMedia = stage.name !== 'Avsluta lugnt';
       const stepLabel = I18N ? I18N.txStepLabel(step.label) : step.label;
+      const liveAnnouncement = !running
+        ? tr('Pausad', 'Paused')
+        : `${stage.transition ? tr('Nästa', 'Next') + ': ' : ''}${displayStepName}. ${stepLabel}`;
       return (
         <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden relative text-left w-full mx-auto">
+          <div className="sr-only" aria-live="polite" aria-atomic="true">{liveAnnouncement}</div>
           {stretchSettingsModal}
           <header className="relative flex justify-between items-center mb-3 sm:mb-4 shrink-0">
             <div className="flex items-center gap-1.5">
-              <button onClick={close} className="text-[9px] sm:text-[10px] uppercase font-black text-white/50 hover:text-white/85 transition-colors p-2 -ml-2">
+              <button type="button" onClick={close} className="text-[9px] sm:text-[10px] uppercase font-black text-white/65 hover:text-white transition-colors p-2 -ml-2">
                 {stretching ? tr('Tillbaka', 'Back') : tr('Hoppa över', 'Skip')}
               </button>
               {HrHeaderButton && <HrHeaderButton compact />}
             </div>
-            <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center font-mono text-[10px] sm:text-[11px] text-white/55 tracking-widest">
+            <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-center font-mono text-[10px] sm:text-[11px] text-white/60 tracking-widest">
               {step.exerciseIndex + 1} / {step.exerciseCount}
             </div>
             <div className="flex items-center justify-end gap-2">
-              <span className="text-[9px] sm:text-[10px] uppercase font-bold text-white/45 tracking-wider truncate max-w-[110px] text-right">
+              <span className="text-[9px] sm:text-[10px] uppercase font-bold text-white/55 tracking-wider truncate max-w-[110px] text-right">
                 {stretching ? tr('Stretch', 'Stretch') : tr('Förberedelse', 'Preparation')}
               </span>
               {stretching && onStretchTiming && <GearButton onClick={() => setShowSettings(true)} label={tr('Stretchinställningar', 'Stretch settings')} />}
@@ -374,7 +405,7 @@
                 <div className={`glass-media w-full max-w-[420px] aspect-[21/9] bg-white/5 rounded-[20px] min-[400px]:rounded-[24px] overflow-hidden mb-3 sm:mb-4 flex items-center justify-center transition-all ${step.phase !== 'work' || !running ? 'opacity-55 grayscale-[45%]' : ''}`}>
                   {gifUrl
                     ? <img src={gifUrl} alt={displayStepName} className="w-full h-full object-cover" onError={(e) => { e.target.onerror = null; e.target.src = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 400'%3E%3Crect width='600' height='400' fill='%231e293b'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='22'%3EMedia unavailable%3C/text%3E%3C/svg%3E"; }} />
-                    : <div className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-white/10">{tr('Bildfält', 'Media')}</div>}
+                    : <div className="text-[9px] sm:text-[10px] font-bold tracking-widest uppercase text-white/45">{tr('Bildfält', 'Media')}</div>}
                 </div>
               )}
               <h2 className={`text-[15px] min-[400px]:text-[17px] sm:text-xl font-bold uppercase tracking-wide leading-snug [text-wrap:balance] mb-1 sm:mb-1.5 ${stage.transition ? 'text-sky-300' : 'text-white/95'}`}>
@@ -383,13 +414,13 @@
               <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-[10px] sm:text-[11px] uppercase tracking-[0.14em] mb-1">
                 {step.repetition && <>
                   <span className="font-black text-sky-300">{step.repetition}</span>
-                  <span className="text-white/25" aria-hidden="true">·</span>
+                  <span className="text-white/35" aria-hidden="true">·</span>
                 </>}
                 {displayStage.posture && <>
-                  <span className="font-semibold text-white/55">{displayStage.posture}</span>
-                  <span className="text-white/25" aria-hidden="true">·</span>
+                  <span className="font-semibold text-white/60">{displayStage.posture}</span>
+                  <span className="text-white/35" aria-hidden="true">·</span>
                 </>}
-                <span className={`font-semibold ${stretching ? 'text-emerald-300/80' : 'text-violet-300/80'}`}>{stretching ? tr('Stretch', 'Stretch') : (routine.title && routine.title.startsWith('Ljumske') ? tr('Ljumske', 'Groin') : tr('Uppvärmning', 'Warm-up'))}</span>
+                <span className={`font-semibold ${stretching ? 'text-emerald-300/85' : 'text-violet-300/85'}`}>{stretching ? tr('Stretch', 'Stretch') : (routine.title && routine.title.startsWith('Ljumske') ? tr('Ljumske', 'Groin') : tr('Uppvärmning', 'Warm-up'))}</span>
               </div>
             </div>
 
@@ -400,23 +431,24 @@
                 onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); skipped.current = true; enter(index + 1); } }}
                 tone={!running ? 'paused' : step.phase !== 'work' ? 'rest' : step.label === 'DRA IN' ? 'brake' : 'push'}
                 label={!running ? tr('PAUSAD', 'PAUSED') : stepLabel} value={Math.ceil(remaining)}
-                footer={<span className="text-[min(3vw,0.8rem)] font-bold text-white/60 uppercase tracking-widest">{step.repetition || (step.phase === 'work' ? tr('Håll ut', 'Hold steady') : step.phase === 'prepare' ? tr('Starta direkt', 'Start now') : stage.name === 'Avsluta lugnt' ? tr('Avsluta', 'Finish') : tr('Hoppa över vila', 'Skip rest'))}</span>}
+                footer={<span className="text-[min(3vw,0.8rem)] font-bold text-white/65 uppercase tracking-widest">{step.repetition || (step.phase === 'work' ? tr('Håll ut', 'Hold steady') : step.phase === 'prepare' ? tr('Starta direkt', 'Start now') : stage.name === 'Avsluta lugnt' ? tr('Avsluta', 'Finish') : tr('Hoppa över vila', 'Skip rest'))}</span>}
               />
             </div>
 
             <div className="w-full shrink-0 mt-auto">
               <div className="flex gap-2 min-[400px]:gap-3 mb-3 sm:mb-4">
                 <button
+                  type="button"
                   aria-label={tr('Föregående övning', 'Previous exercise')}
-                  disabled={window.ChopStretch.playerMove(routine, index, -1) == null}
-                  className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold disabled:opacity-20"
+                  disabled={prevMoveTarget == null}
+                  className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/75 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold disabled:opacity-20"
                   onClick={() => {
-                    const target = window.ChopStretch.playerMove(routine, index, -1);
-                    if (target != null) enter(target);
+                    if (prevMoveTarget != null) enter(prevMoveTarget);
                   }}
                 >{"<"}</button>
                 <button
-                  className={`p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-[2] text-[10px] min-[400px]:text-[11px] sm:text-[12px] font-black uppercase tracking-widest transition-all active:scale-95 text-center ${!running ? 'glass-primary text-white' : 'glass-btn text-white/75 hover:bg-white/10 hover:text-white'}`}
+                  type="button"
+                  className={`p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-[2] text-[10px] min-[400px]:text-[11px] sm:text-[12px] font-black uppercase tracking-widest transition-all active:scale-95 text-center ${!running ? 'glass-primary text-white' : 'glass-btn text-white/80 hover:bg-white/10 hover:text-white'}`}
                   onClick={() => {
                     audio.unlock();
                     if (running) { stopCue(); setRemaining(Math.max(0, (deadline.current - Date.now()) / 1000)); setRunning(false); }
@@ -424,8 +456,9 @@
                   }}
                 >{running ? tr('II Pausa', 'II Pause') : tr('▶ Fortsätt', '▶ Resume')}</button>
                 <button
+                  type="button"
                   aria-label={tr('Nästa övning', 'Next exercise')}
-                  className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold"
+                  className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/75 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold"
                   onClick={() => {
                     skipped.current = skipped.current || index < step.end;
                     enter(step.end);
@@ -434,25 +467,33 @@
               </div>
 
               <div
+                role="button"
+                tabIndex={0}
+                aria-expanded={showDetails}
+                aria-label={tr('Visa eller dölj instruktionsdetaljer', 'Show or hide instruction details')}
                 className={`glass-card relative px-4 pt-3.5 sm:px-6 sm:pt-4 rounded-[22px] sm:rounded-[26px] text-left cursor-pointer hover:bg-white/10 active:scale-[0.98] transition-colors ${showDetails ? 'pb-3 sm:pb-4' : 'h-[96px] sm:h-[110px] pb-5 sm:pb-6'}`}
                 onClick={() => setShowDetails(v => !v)}
+                onKeyDown={e => {
+                  if (e.target && e.target.closest && e.target.closest('a')) return;
+                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowDetails(v => !v); }
+                }}
               >
-                <p className={`text-[13px] min-[400px]:text-[14px] sm:text-base text-white/80 leading-[1.45] font-medium ${showDetails ? '' : 'line-clamp-3'}`}>{displayStage.instruction}</p>
+                <p className={`text-[13px] min-[400px]:text-[14px] sm:text-base text-white/85 leading-[1.45] font-medium ${showDetails ? '' : 'line-clamp-3'}`}>{displayStage.instruction}</p>
                 {showDetails && (
                   <div className="mt-2.5 sm:mt-3 pt-2.5 sm:pt-3 border-t border-white/10 text-[11px] sm:text-[13px] space-y-2 leading-relaxed">
                     <p className="text-amber-200">{tr('Avbryt vid smärta eller yrsel. Andas normalt och undvik ytterlägen.', 'Stop if you feel pain or dizziness. Breathe normally and avoid end-range.')}</p>
-                    {stage.source && <p className="text-white/40">{tr('Underlag', 'Source')}: {stage.source}</p>}
+                    {stage.source && <p className="text-white/55">{tr('Underlag', 'Source')}: {stage.source}</p>}
                     {stretching && (
-                      <div className="text-white/50 space-y-1 pt-1" onClick={e => e.stopPropagation()}>
+                      <div className="text-white/60 space-y-1 pt-1" onClick={e => e.stopPropagation()}>
                         <p>{tr('Urval och stödda anpassningar är appens förslag, inte ett kliniskt validerat CHOP-stretchprogram.', 'Selection and supported adaptations are app suggestions, not a clinically validated CHOP stretch program.')}</p>
-                        <a className="underline block" href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/" target="_blank" rel="noreferrer">{tr('NHS: stretch', 'NHS: stretching')}</a>
-                        <a className="underline block" href="https://www.potsuk.org/managingpots/pots-and-exercise/" target="_blank" rel="noreferrer">{tr('PoTS UK: träning och återhämtning', 'PoTS UK: exercise & recovery')}</a>
+                        <a className="underline block" href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/" target="_blank" rel="noopener noreferrer">{tr('NHS: stretch', 'NHS: stretching')}</a>
+                        <a className="underline block" href="https://www.potsuk.org/managingpots/pots-and-exercise/" target="_blank" rel="noopener noreferrer">{tr('PoTS UK: träning och återhämtning', 'PoTS UK: exercise & recovery')}</a>
                       </div>
                     )}
                   </div>
                 )}
                 <div className={`flex justify-center w-full pointer-events-none ${showDetails ? 'mt-2' : 'absolute bottom-1.5 left-0 right-0'}`}>
-                  <svg className={`w-4 h-4 text-white/40 transition-transform duration-300 ${showDetails ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg aria-hidden="true" className={`w-4 h-4 text-white/55 transition-transform duration-300 ${showDetails ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.2} d="M19 9l-7 7-7-7" />
                   </svg>
                 </div>

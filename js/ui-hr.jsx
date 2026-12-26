@@ -1158,7 +1158,7 @@
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide text-left">
         <header className="flex items-center justify-between mb-4 shrink-0">
           <div className="flex items-center">
-            <button onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
+            <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/5"><BackIcon /></button>
             <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest">{tr('Träningshistorik', 'Workout history')}</h1>
           </div>
           {allSessions.length > 0 && (
