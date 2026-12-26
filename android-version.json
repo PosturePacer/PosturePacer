@@ -1,14 +1,13 @@
 {
-  "versionCode": 43,
-  "versionName": "2.0.42",
+  "versionCode": 44,
+  "versionName": "2.0.43",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "65deaacae77105ca61524c0bc084ed58c77882373ccdb1f34d17ebc4269913cc",
+  "apkSha256": "d58d76c0caac08bdb90108bc881e6ff222c7fcd18d2d4c44a2649984bac15a6a",
   "notes": {
-    "sv": [
-      "Lagt till experimentellt Bluetooth FTMS-stöd (0x1826) för smarta träningscyklar (t.ex. Tunturi Signature E50) parallellt med pulsmätaren, inklusive butikstest och GATT-diagnostik."
-    ],
     "en": [
-      "Added experimental Bluetooth FTMS (0x1826) smart-bike BLE bridge alongside the heart rate monitor, including store test scanning and GATT diagnostics."
+      "Fixed Android notification localization for English and Swedish, including segment and workout alert banners.",
+      "Automatically dismiss stale alert banners when returning to the app or stopping a session, and refresh notification permission status on resume.",
+      "Guarded native notification posts against runtime permission revocation."
     ]
   }
 }
