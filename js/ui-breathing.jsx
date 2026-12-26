@@ -10,7 +10,7 @@
   const {
     COLORS, BTN_PRIMARY, BTN_SECONDARY, BTN_GHOST,
     BackIcon, FlowHeader, Notice,
-    fmt, fmtDate, tr, useScreenWakeLock, useHrMonitor, HrConnect, HrHeaderButton, useDialogA11y, askConfirm
+    fmt, fmtDate, tr, useScreenWakeLock, useHrMonitor, useHrStatus, HrConnect, HrHeaderButton, useDialogA11y, askConfirm
   } = window.ChopUI;
 
   const POSTURE_OPTS = [
@@ -248,6 +248,16 @@
     let ocMaster = null;
 
     let limiter = null;
+    const stopTimers = new Set();
+
+    function scheduleStop(fn, ms) {
+      const id = setTimeout(() => {
+        stopTimers.delete(id);
+        try { fn(); } catch (e) {}
+      }, ms);
+      stopTimers.add(id);
+      return id;
+    }
 
     function getCtx() {
       if (typeof window === 'undefined') return null;
@@ -364,17 +374,18 @@
         gain.gain.setTargetAtTime(targetGain, t, Math.max(0.04, fadeInSec / 3));
         src.connect(gain);
         gain.connect(getOutputNode(c));
-        src.start(t);
+        src.onended = () => {
+          try { src.disconnect(); gain.disconnect(); } catch (e) {}
+          if (asContinuous && contSampleSrc === src) {
+            contSampleSrc = null;
+            contSampleGain = null;
+          }
+        };
         if (asContinuous) {
           contSampleSrc = src;
           contSampleGain = gain;
-          src.onended = () => {
-            if (contSampleSrc === src) {
-              contSampleSrc = null;
-              contSampleGain = null;
-            }
-          };
         }
+        src.start(t);
         return true;
       } catch (e) {
         return false;
@@ -415,14 +426,18 @@
 
     function stopSineTone() {
       try {
-        if (toneGain && ctx) {
+        const oldGain = toneGain;
+        const oldOsc = toneOsc;
+        if (oldGain && ctx) {
           const t = ctx.currentTime;
-          toneGain.gain.cancelScheduledValues(t);
-          toneGain.gain.setTargetAtTime(0.0001, t, 0.06);
+          oldGain.gain.cancelScheduledValues(t);
+          oldGain.gain.setTargetAtTime(0.0001, t, 0.06);
         }
-        if (toneOsc) {
-          const oldOsc = toneOsc;
-          setTimeout(() => { try { oldOsc.stop(); oldOsc.disconnect(); } catch (e) {} }, 220);
+        if (oldOsc || oldGain) {
+          scheduleStop(() => {
+            try { if (oldOsc) { oldOsc.stop(); oldOsc.disconnect(); } } catch (e) {}
+            try { if (oldGain) oldGain.disconnect(); } catch (e) {}
+          }, 220);
         }
       } catch (e) {}
       toneOsc = null;
@@ -431,14 +446,18 @@
 
     function stopHumanBreath() {
       try {
-        if (hbMaster && ctx) {
+        const oldMaster = hbMaster;
+        const oldSrc = hbSrc;
+        if (oldMaster && ctx) {
           const t = ctx.currentTime;
-          hbMaster.gain.cancelScheduledValues(t);
-          hbMaster.gain.setTargetAtTime(0.0001, t, 0.07);
+          oldMaster.gain.cancelScheduledValues(t);
+          oldMaster.gain.setTargetAtTime(0.0001, t, 0.07);
         }
-        if (hbSrc) {
-          const oldSrc = hbSrc;
-          setTimeout(() => { try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) {} }, 260);
+        if (oldSrc || oldMaster) {
+          scheduleStop(() => {
+            try { if (oldSrc) { oldSrc.stop(); oldSrc.disconnect(); } } catch (e) {}
+            try { if (oldMaster) oldMaster.disconnect(); } catch (e) {}
+          }, 260);
         }
       } catch (e) {}
       hbSrc = null; hbF1 = null; hbF2 = null; hbF3 = null;
@@ -447,14 +466,18 @@
 
     function stopOcean() {
       try {
-        if (ocMaster && ctx) {
+        const oldMaster = ocMaster;
+        const oldSrc = ocSrc;
+        if (oldMaster && ctx) {
           const t = ctx.currentTime;
-          ocMaster.gain.cancelScheduledValues(t);
-          ocMaster.gain.setTargetAtTime(0.0001, t, 0.12);
+          oldMaster.gain.cancelScheduledValues(t);
+          oldMaster.gain.setTargetAtTime(0.0001, t, 0.12);
         }
-        if (ocSrc) {
-          const oldSrc = ocSrc;
-          setTimeout(() => { try { oldSrc.stop(); oldSrc.disconnect(); } catch (e) {} }, 340);
+        if (oldSrc || oldMaster) {
+          scheduleStop(() => {
+            try { if (oldSrc) { oldSrc.stop(); oldSrc.disconnect(); } } catch (e) {}
+            try { if (oldMaster) oldMaster.disconnect(); } catch (e) {}
+          }, 340);
         }
       } catch (e) {}
       ocSrc = null; ocDeep = null; ocDeepGain = null;
@@ -462,6 +485,7 @@
     }
 
     function stopTone() {
+      if (!activeContMode && !contSampleSrc && !toneOsc && !hbSrc && !ocSrc) return;
       stopContSample(0.20, true);
       stopSineTone();
       stopHumanBreath();
@@ -495,6 +519,7 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
           gain.connect(out);
+          osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.04);
         } catch (e) {}
@@ -540,6 +565,7 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
           gain.connect(out);
+          osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.06);
         } catch (e) {}
@@ -834,6 +860,7 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
           gain.connect(out);
+          osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.04);
         } catch (e) {}
@@ -858,6 +885,7 @@
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
           gain.connect(out);
+          osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
           osc.start(now + delay);
           osc.stop(now + delay + dur + 0.05);
         } catch (e) {}
@@ -879,14 +907,18 @@
         previewRaf = null;
       }
       try {
-        if (previewGain && ctx) {
+        const oldGain = previewGain;
+        const oldOsc = previewOsc;
+        if (oldGain && ctx) {
           const t = ctx.currentTime;
-          previewGain.gain.cancelScheduledValues(t);
-          previewGain.gain.setTargetAtTime(0.0001, t, 0.04);
+          oldGain.gain.cancelScheduledValues(t);
+          oldGain.gain.setTargetAtTime(0.0001, t, 0.04);
         }
-        if (previewOsc) {
-          const oldOsc = previewOsc;
-          setTimeout(() => { try { oldOsc.stop(); oldOsc.disconnect(); } catch (e) {} }, 160);
+        if (oldOsc || oldGain) {
+          scheduleStop(() => {
+            try { if (oldOsc) { oldOsc.stop(); oldOsc.disconnect(); } } catch (e) {}
+            try { if (oldGain) oldGain.disconnect(); } catch (e) {}
+          }, 160);
         }
       } catch (e) {}
       previewOsc = null;
@@ -953,8 +985,18 @@
     }
 
     function dispose() {
+      const hadActive = !!(activeContMode || contSampleSrc || toneOsc || hbSrc || ocSrc || previewOsc);
       stopPreview();
       stopTone();
+      stopTimers.forEach(id => clearTimeout(id));
+      stopTimers.clear();
+      pinkBuffer = null;
+      limiter = null;
+      const c = ctx;
+      ctx = null;
+      if (c && c.state !== 'closed' && typeof c.close === 'function') {
+        setTimeout(() => { try { c.close(); } catch (e) {} }, hadActive ? 380 : 0);
+      }
     }
 
     return { playChime, playBowl, playPhaseCue, playTransitionChime, playCompleteChord, updateContinuous, previewMode, stopPreview, stopTone, dispose };
@@ -1259,11 +1301,11 @@
       if (notifRef.current.updateCustom) notifRef.current.updateCustom(payload);
     }, []);
 
-    const completed = useCallback((activity, isMuted) => {
+    const completed = useCallback((activity, isMuted, opts) => {
       if (!enabledPrefRef.current || !notifRef.current || !activeRef.current) return;
       hasSyncedRef.current = false;
       if (notifRef.current.completed) {
-        notifRef.current.completed(activity, () => !!isMuted, () => typeof document !== 'undefined' && document.hidden);
+        notifRef.current.completed(activity, () => !!isMuted, () => typeof document !== 'undefined' && document.hidden, opts);
       }
     }, []);
 
@@ -1316,18 +1358,6 @@
 
     const isNativeActive = !!(active && notifRef.current && notifRef.current.isNative && notifRef.current.isNative());
     return { active, isNativeActive, isNativeActiveRef, ensureEnabled, syncPlan, update, completed, stop };
-  }
-
-  function syncNativeBreathingPlan(plan) {
-    const bridge = getNativeCardioBridge();
-    if (!bridge) return;
-    try { bridge.syncWorkout(JSON.stringify(plan)); } catch (e) {}
-  }
-
-  function stopNativeBreathing() {
-    const bridge = getNativeCardioBridge();
-    if (!bridge || typeof bridge.stopWorkout !== 'function') return;
-    try { bridge.stopWorkout(); } catch (e) {}
   }
 
   function clearNativeBlePackets() {
@@ -1883,7 +1913,7 @@
   function BreathingPacerView({
     title, subtitle, mode, preset, initialPace, initialMinutes, initialPosture,
     autoStart = false, prefs, onUpdatePrefs, onApplyActivePace, onEditPace = null, volume, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, onComplete, onBack,
-    notificationsEnabled = true, mechanicsDone = true, onOpenMechanics = null
+    notificationsEnabled = true, vibrateAlerts = false, mechanicsDone = true, onOpenMechanics = null
   }) {
     const hr = useHrMonitor();
     const breathNotif = useBreathingNotifications(notificationsEnabled);
@@ -1973,7 +2003,6 @@
       return () => {
         if (audioRef.current) audioRef.current.dispose();
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        stopNativeBreathing();
       };
     }, []);
 
@@ -2061,6 +2090,7 @@
           audioMode: 'off',
           volume,
           haptics: false,
+          vibrateAlerts: !!vibrateAlerts,
           pace: null,
           segments: [{
             start: 0,
@@ -2115,6 +2145,7 @@
         audioMode,
         volume,
         haptics,
+        vibrateAlerts: !!vibrateAlerts,
         rhythmLabel: formatPaceRhythmCompact(p),
         posture: postureLabel(posture),
         breathOffset: isRamp ? 0 : breathCountRef.current,
@@ -2130,7 +2161,7 @@
         } : null,
         segments: segs
       });
-    }, [stage, isRamp, preset, totalSec, prefs, title, posture, audioMode, volume, haptics, breathNotif.syncPlan]);
+    }, [stage, isRamp, preset, totalSec, prefs, title, posture, audioMode, volume, haptics, vibrateAlerts, breathNotif.syncPlan]);
 
     useEffect(() => {
       if (stage === 'running' || stage === 'baseline') {
@@ -2138,14 +2169,21 @@
       } else {
         breathNotif.stop();
       }
-    }, [stage, pace, altRatioOn, audioMode, haptics, volume, pushNativeBreathing, breathNotif.stop]);
+    }, [stage, pace, altRatioOn, audioMode, haptics, volume, vibrateAlerts, pushNativeBreathing, breathNotif.stop]);
+
+    useEffect(() => {
+      if (stage !== 'done') return;
+      const onVis = () => { if (typeof document !== 'undefined' && !document.hidden) breathNotif.stop(); };
+      document.addEventListener('visibilitychange', onVis);
+      return () => document.removeEventListener('visibilitychange', onVis);
+    }, [stage, breathNotif.stop]);
 
     const finishSession = useCallback((actualDurationSec) => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (audioRef.current) audioRef.current.stopTone();
       drainBackgroundBle();
       if (typeof document !== 'undefined' && document.hidden) {
-        breathNotif.completed(title || tr('Andning', 'Breathing'), audioMode === 'off' || volume <= 0.005);
+        breathNotif.completed(title || tr('Andning', 'Breathing'), audioMode === 'off' || volume <= 0.005, { vibrate: !!vibrateAlerts });
       } else {
         breathNotif.stop();
       }
@@ -2209,6 +2247,7 @@
         if (audioRef.current) audioRef.current.stopTone();
         return;
       }
+      let lastNotifKey = '';
       const tick = () => {
         const nowMs = Date.now();
         const el = (nowMs - startTsRef.current - pausedAccumRef.current) / 1000;
@@ -2267,18 +2306,22 @@
           audioRef.current.stopTone();
         }
         const remSec = Math.max(0, totalSec - el);
-        const curBpmPace = activePaceRef.current && activePaceRef.current.bpm ? `${formatBpmNum(activePaceRef.current.bpm)} /min` : '';
         const pulseVal = hrPulseRef.current;
-        const curBreathIdx = isRamp ? (ev.cycleIndex + 1) : (breathCountRef.current + 1);
-        const phaseArrow = breathNotifPhaseArrow(ev.phase);
-        const waveDots = breathWaveDots(ev.orbScale);
         const phaseSecLeft = Math.max(1, Math.ceil(ev.phaseRemainingSec || 0));
-        breathNotif.update({
-          key: `${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ? 'hr' : 'nohr'}`,
-          title: `${phaseArrow} ${breathNotifPhaseLabel(ev.phase)} (${phaseSecLeft}s) · ${title || tr('Andning', 'Breathing')}`,
-          body: `${waveDots} · ${curBpmPace ? curBpmPace + ' · ' : ''}${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}\n${tr('Andetag', 'Breath')} #${curBreathIdx}` + (pulseVal ? ` · ♥ ${pulseVal} bpm` : ''),
-          pulse: pulseVal
-        });
+        const notifKey = `${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ?? 'none'}`;
+        if (notifKey !== lastNotifKey) {
+          lastNotifKey = notifKey;
+          const curBpmPace = activePaceRef.current && activePaceRef.current.bpm ? `${formatBpmNum(activePaceRef.current.bpm)} /min` : '';
+          const curBreathIdx = isRamp ? (ev.cycleIndex + 1) : (breathCountRef.current + 1);
+          const phaseArrow = breathNotifPhaseArrow(ev.phase);
+          const waveDots = breathWaveDots(ev.orbScale);
+          breathNotif.update({
+            key: notifKey,
+            title: `${phaseArrow} ${breathNotifPhaseLabel(ev.phase)} (${phaseSecLeft}s) · ${title || tr('Andning', 'Breathing')}`,
+            body: `${waveDots} · ${curBpmPace ? curBpmPace + ' · ' : ''}${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}\n${tr('Andetag', 'Breath')} #${curBreathIdx}` + (pulseVal ? ` · ♥ ${pulseVal} bpm` : ''),
+            pulse: pulseVal
+          });
+        }
 
         // Räkna live-biofeedback + Auto-Resonans varje 1.0 s (själva vågen rullar i 60 fps)
         if (nowMs - liveEvalTimerRef.current >= 1000) {
@@ -3657,7 +3700,7 @@
   // ---------- 5-MINUTERS FLÖDANDE MEKANIKGUIDE MED LUGN RÖST ----------
   function BreathingMechanicsView({
     prefs, onUpdatePrefs, volume = 0.85, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, lastGentlePauseSec = null,
-    onDone, onStartRfa, onStartBeginnerRamp, onBack, notificationsEnabled = true
+    onDone, onStartRfa, onStartBeginnerRamp, onBack, notificationsEnabled = true, vibrateAlerts = false
   }) {
     const breathNotif = useBreathingNotifications(notificationsEnabled);
     const steps = BP.MECHANICS_STEPS;
@@ -3743,7 +3786,7 @@
       }
       if (voiceRef.current) voiceRef.current.stop();
       if (typeof document !== 'undefined' && document.hidden) {
-        breathNotif.completed(tr('Andningsmekanik', 'Breathing mechanics'), audioMode === 'off' || volume <= 0.005);
+        breathNotif.completed(tr('Andningsmekanik', 'Breathing mechanics'), audioMode === 'off' || volume <= 0.005, { vibrate: !!vibrateAlerts });
       } else {
         breathNotif.stop();
       }
@@ -3752,7 +3795,14 @@
         completedSavedRef.current = true;
         if (onDone) onDone(gpSec);
       }
-    }, [volume, onDone, gpSec, audioMode, breathNotif.completed, breathNotif.stop]);
+    }, [volume, onDone, gpSec, audioMode, vibrateAlerts, breathNotif.completed, breathNotif.stop]);
+
+    useEffect(() => {
+      if (stage !== 'done') return;
+      const onVis = () => { if (typeof document !== 'undefined' && !document.hidden) breathNotif.stop(); };
+      document.addEventListener('visibilitychange', onVis);
+      return () => document.removeEventListener('visibilitychange', onVis);
+    }, [stage, breathNotif.stop]);
 
     // Synka 5-minuters mekanikguide till Android Foreground Service & webbnotiser.
     useEffect(() => {
@@ -3792,10 +3842,11 @@
         audioMode,
         volume,
         haptics,
+        vibrateAlerts: !!vibrateAlerts,
         pace: null,
         segments: segs
       });
-    }, [stage, timeline, audioMode, haptics, volume, langTag, breathNotif.syncPlan, breathNotif.stop]);
+    }, [stage, timeline, audioMode, haptics, volume, vibrateAlerts, langTag, breathNotif.syncPlan, breathNotif.stop]);
 
     // Sömlös 60 fps loop i förgrund + 120 ms bakgrunds-ticker som flyter genom alla 7 faser.
     useEffect(() => {
@@ -3803,6 +3854,7 @@
         if (audioRef.current) audioRef.current.stopTone();
         return;
       }
+      let lastNotifKey = '';
       const tick = () => {
         const el = (Date.now() - startTsRef.current - pausedAccumRef.current) / 1000;
         if (el >= timeline.totalSec) {
@@ -3862,17 +3914,21 @@
           audioRef.current.stopTone();
         }
         const remSec = Math.max(0, timeline.totalSec - el);
-        const stepTitle = curItem ? tr(curItem.titleSv, curItem.titleEn) : tr('Andningsmekanik', 'Breathing mechanics');
         const phaseSecLeft = curEv ? Math.max(1, Math.ceil(curEv.phaseRemainingSec || 0)) : null;
-        breathNotif.update({
-          key: `${curIdx}|${curBreathPhase || 'guide'}|${phaseSecLeft || 0}|${Math.ceil(remSec)}`,
-          title: curBreathPhase
-            ? `${breathNotifPhaseArrow(curBreathPhase)} ${breathNotifPhaseLabel(curBreathPhase)} (${phaseSecLeft}s) · ${tr('Andningsmekanik', 'Breathing mechanics')}`
-            : `${tr('Andningsmekanik', 'Breathing mechanics')} · ${stepTitle}`,
-          body: curEv
-            ? `${breathWaveDots(curEv.orbScale)} · ${stepTitle} · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}`
-            : `${stepTitle} · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}`
-        });
+        const notifKey = `${curIdx}|${curBreathPhase || 'guide'}|${phaseSecLeft || 0}|${Math.ceil(remSec)}`;
+        if (notifKey !== lastNotifKey) {
+          lastNotifKey = notifKey;
+          const stepTitle = curItem ? tr(curItem.titleSv, curItem.titleEn) : tr('Andningsmekanik', 'Breathing mechanics');
+          breathNotif.update({
+            key: notifKey,
+            title: curBreathPhase
+              ? `${breathNotifPhaseArrow(curBreathPhase)} ${breathNotifPhaseLabel(curBreathPhase)} (${phaseSecLeft}s) · ${tr('Andningsmekanik', 'Breathing mechanics')}`
+              : `${tr('Andningsmekanik', 'Breathing mechanics')} · ${stepTitle}`,
+            body: curEv
+              ? `${breathWaveDots(curEv.orbScale)} · ${stepTitle} · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}`
+              : `${stepTitle} · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}`
+          });
+        }
         return true;
       };
 
@@ -4394,7 +4450,7 @@
 
   // ---------- GUIDAT RESONANSFREKVENSTEST (RFA) ----------
   function BreathingRfaView({
-    state, initialMode, initialPosture, volume, onSaveResult, onOpenMechanics, onBack, notificationsEnabled = true
+    state, initialMode, initialPosture, volume, onSaveResult, onOpenMechanics, onBack, notificationsEnabled = true, vibrateAlerts = false
   }) {
     const hr = useHrMonitor();
     const breathNotif = useBreathingNotifications(notificationsEnabled);
@@ -4485,8 +4541,6 @@
         ingestRfaPacket(relSec, parsed);
       });
     }, [ingestRfaPacket]);
-
-    useEffect(() => () => { stopNativeBreathing(); }, []);
 
     // Samla BLE-paket under warmup och aktiva RFA-steg
     useEffect(() => {
@@ -4598,6 +4652,7 @@
           audioMode: 'off',
           volume,
           haptics: false,
+          vibrateAlerts: !!vibrateAlerts,
           pace: null,
           segments: [{ start: 0, seconds: warmupSec, phase: tr('Baslinje', 'Baseline'), target: tr('Andas naturligt', 'Breathe naturally'), pace: null }]
         });
@@ -4617,6 +4672,7 @@
           audioMode,
           volume,
           haptics,
+          vibrateAlerts: !!vibrateAlerts,
           rhythmLabel: formatPaceRhythmCompact(curStep.pace),
           pace: {
             pattern: curStep.pace.pattern || 'standard',
@@ -4631,7 +4687,7 @@
           segments: []
         });
       }
-    }, [phaseView, steps, stepIdx, warmupSec, audioMode, haptics, volume, breathNotif.syncPlan, breathNotif.stop]);
+    }, [phaseView, steps, stepIdx, warmupSec, audioMode, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
 
     // Timer-loop för warmup, aktivt steg och 15s paus (60 fps i förgrund + 120 ms bakgrunds-ticker)
     useEffect(() => {
@@ -4646,6 +4702,7 @@
           ? (curStep ? curStep.durationSec : 105)
           : (curStep ? curStep.pauseSec : 15);
 
+      let lastNotifKey = '';
       const tick = () => {
         const el = (Date.now() - startTsRef.current) / 1000;
         const pulseVal = rfaPulseRef.current;
@@ -4656,12 +4713,16 @@
           }
           setElapsedSec(el);
           const remSec = Math.max(0, targetDur - el);
-          breathNotif.update({
-            key: `rfa-warmup|${Math.ceil(remSec)}|${pulseVal ? 'hr' : 'nohr'}`,
-            title: tr('Resonanstest · Baslinje', 'Resonance test · Baseline'),
-            body: `${tr('Andas naturligt', 'Breathe naturally')} · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}` + (pulseVal ? `\n♥ ${pulseVal} bpm` : ''),
-            pulse: pulseVal
-          });
+          const notifKey = `rfa-warmup|${Math.ceil(remSec)}|${pulseVal ?? 'none'}`;
+          if (notifKey !== lastNotifKey) {
+            lastNotifKey = notifKey;
+            breathNotif.update({
+              key: notifKey,
+              title: tr('Resonanstest · Baslinje', 'Resonance test · Baseline'),
+              body: `${tr('Andas naturligt', 'Breathe naturally')} · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}` + (pulseVal ? `\n♥ ${pulseVal} bpm` : ''),
+              pulse: pulseVal
+            });
+          }
         } else if (phaseView === 'step' && curStep) {
           if (el >= targetDur) {
             completeActiveStep();
@@ -4685,12 +4746,16 @@
           }
           const remSec = Math.max(0, targetDur - el);
           const phaseSecLeft = Math.max(1, Math.ceil(ev.phaseRemainingSec || 0));
-          breathNotif.update({
-            key: `rfa-${stepIdx}|${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ? 'hr' : 'nohr'}`,
-            title: `${breathNotifPhaseArrow(ev.phase)} ${breathNotifPhaseLabel(ev.phase)} (${phaseSecLeft}s) · ${tr(`Test ${stepIdx + 1}/${steps.length}`, `Test ${stepIdx + 1}/${steps.length}`)}`,
-            body: `${breathWaveDots(ev.orbScale)} · ${formatBpmNum(curStep.pace.bpm)} /min · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}` + (pulseVal ? `\n♥ ${pulseVal} bpm` : ''),
-            pulse: pulseVal
-          });
+          const notifKey = `rfa-${stepIdx}|${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ?? 'none'}`;
+          if (notifKey !== lastNotifKey) {
+            lastNotifKey = notifKey;
+            breathNotif.update({
+              key: notifKey,
+              title: `${breathNotifPhaseArrow(ev.phase)} ${breathNotifPhaseLabel(ev.phase)} (${phaseSecLeft}s) · ${tr(`Test ${stepIdx + 1}/${steps.length}`, `Test ${stepIdx + 1}/${steps.length}`)}`,
+              body: `${breathWaveDots(ev.orbScale)} · ${formatBpmNum(curStep.pace.bpm)} /min · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}` + (pulseVal ? `\n♥ ${pulseVal} bpm` : ''),
+              pulse: pulseVal
+            });
+          }
         } else if (phaseView === 'pause') {
           setElapsedSec(Math.min(targetDur, el));
         }
@@ -5598,7 +5663,7 @@
   }
 
   // ---------- RESONANSLABB: I:E RYTM-OPTIMERING, FRAMSTEG & POSITIONSPROGRESSION ----------
-  function BreathingLabView({ state, volume, onSaveRhythm, onStartPostureCheck, onBack, notificationsEnabled = true }) {
+  function BreathingLabView({ state, volume, onSaveRhythm, onStartPostureCheck, onBack, notificationsEnabled = true, vibrateAlerts = false }) {
     const hr = useHrMonitor();
     const breathNotif = useBreathingNotifications(notificationsEnabled);
     const baseBpm = (state.rfResult && state.rfResult.bpm) || (state.activePace && state.activePace.bpm) || 6.0;
@@ -5639,7 +5704,6 @@
       return () => {
         if (audioRef.current) audioRef.current.dispose();
         if (rafRef.current) cancelAnimationFrame(rafRef.current);
-        stopNativeBreathing();
       };
     }, []);
 
@@ -5751,6 +5815,7 @@
         audioMode,
         volume,
         haptics,
+        vibrateAlerts: !!vibrateAlerts,
         rhythmLabel: formatPaceRhythmCompact(curStep.pace),
         pace: {
           pattern: curStep.pace.pattern || 'standard',
@@ -5764,7 +5829,7 @@
         },
         segments: []
       });
-    }, [phaseView, plan, stepIdx, audioMode, haptics, volume, breathNotif.syncPlan, breathNotif.stop]);
+    }, [phaseView, plan, stepIdx, audioMode, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
 
     useEffect(() => {
       if (phaseView !== 'step' && phaseView !== 'pause') {
@@ -5774,6 +5839,7 @@
       const curStep = plan.steps[stepIdx];
       const targetDur = phaseView === 'step' ? (curStep ? curStep.durationSec : 85) : (curStep ? curStep.pauseSec : 12);
 
+      let lastNotifKey = '';
       const tick = () => {
         const el = (Date.now() - startTsRef.current) / 1000;
         const pulseVal = labPulseRef.current;
@@ -5800,12 +5866,16 @@
           }
           const remSec = Math.max(0, targetDur - el);
           const phaseSecLeft = Math.max(1, Math.ceil(ev.phaseRemainingSec || 0));
-          breathNotif.update({
-            key: `lab-${stepIdx}|${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ? 'hr' : 'nohr'}`,
-            title: `${breathNotifPhaseArrow(ev.phase)} ${breathNotifPhaseLabel(ev.phase)} (${phaseSecLeft}s) · ${curStep.ieStyle}`,
-            body: `${breathWaveDots(ev.orbScale)} · ${formatBpmNum(curStep.pace.bpm)} /min · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}` + (pulseVal ? `\n♥ ${pulseVal} bpm` : ''),
-            pulse: pulseVal
-          });
+          const notifKey = `lab-${stepIdx}|${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ?? 'none'}`;
+          if (notifKey !== lastNotifKey) {
+            lastNotifKey = notifKey;
+            breathNotif.update({
+              key: notifKey,
+              title: `${breathNotifPhaseArrow(ev.phase)} ${breathNotifPhaseLabel(ev.phase)} (${phaseSecLeft}s) · ${curStep.ieStyle}`,
+              body: `${breathWaveDots(ev.orbScale)} · ${formatBpmNum(curStep.pace.bpm)} /min · ${formatBreathNotifTime(remSec)} ${tr('kvar', 'left')}` + (pulseVal ? `\n♥ ${pulseVal} bpm` : ''),
+              pulse: pulseVal
+            });
+          }
         } else if (phaseView === 'pause') {
           setElapsedSec(Math.min(targetDur, el));
         }
@@ -6581,8 +6651,8 @@
     return match || BP.DOSAGE_PRESETS.find(d => d.id === 'standing_relief') || BP.DOSAGE_PRESETS[0];
   }
 
-  function BreathingHubView({ initialAction = 'hub', volume = 0.8, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, notificationsEnabled = true, onClose }) {
-    const hr = useHrMonitor();
+  function BreathingHubView({ initialAction = 'hub', volume = 0.8, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, notificationsEnabled = true, vibrateAlerts = false, onClose }) {
+    const hr = useHrStatus ? useHrStatus() : useHrMonitor();
     const [bState, setBState] = useState(() => BP.load());
     const [screen, setScreen] = useState(() => {
       if (initialAction === 'rfa' || initialAction === 'mechanics' || initialAction === 'custom') return initialAction;
@@ -6681,6 +6751,7 @@
           onChangeBreathingVolume={onChangeBreathingVolume}
           masterVolume={masterVolume}
           notificationsEnabled={notificationsEnabled}
+          vibrateAlerts={vibrateAlerts}
           mechanicsDone={!!bState.mechanicsDoneAt}
           onOpenMechanics={() => setScreen('mechanics')}
           onUpdatePrefs={(part) => setBState(BP.updatePrefs(null, part))}
@@ -6702,6 +6773,7 @@
           onChangeBreathingVolume={onChangeBreathingVolume}
           masterVolume={masterVolume}
           notificationsEnabled={notificationsEnabled}
+          vibrateAlerts={vibrateAlerts}
           lastGentlePauseSec={bState.lastGentlePauseSec}
           onDone={(gpSec) => setBState(BP.markMechanicsDone(null, gpSec))}
           onStartRfa={() => { setRfaInitMode('full'); setScreen('rfa'); }}
@@ -6722,6 +6794,7 @@
           initialPosture={rfaInitPosture}
           volume={volume}
           notificationsEnabled={notificationsEnabled}
+          vibrateAlerts={vibrateAlerts}
           onSaveResult={(res) => setBState(BP.recordRfaResult(null, res, true))}
           onOpenMechanics={() => setScreen('mechanics')}
           onBack={() => { setRfaInitPosture(null); refresh(); setScreen('hub'); }}
@@ -6735,6 +6808,7 @@
           state={bState}
           volume={volume}
           notificationsEnabled={notificationsEnabled}
+          vibrateAlerts={vibrateAlerts}
           onSaveRhythm={(res) => setBState(BP.recordRhythmLabResult(null, res, true))}
           onStartPostureCheck={(pos) => {
             setRfaInitMode('quick');

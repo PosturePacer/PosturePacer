@@ -76,7 +76,7 @@
     );
   }
 
-  function RoutinePlayer({ sessionId, routine: sourceRoutine, audio, exercises, onDone, onClose, closeLabel, stretching = false, stretchTiming = null, onStretchTiming, notificationsEnabled = true }) {
+  function RoutinePlayer({ sessionId, routine: sourceRoutine, audio, exercises, onDone, onClose, closeLabel, stretching = false, stretchTiming = null, onStretchTiming, notificationsEnabled = true, vibrateAlerts = false }) {
     const hr = useHrMonitor ? useHrMonitor() : { status: 'unsupported' };
     const effectiveCloseLabel = closeLabel || tr('Inte nu', 'Not now');
     const routine = useMemo(() => {
@@ -196,8 +196,9 @@
         return;
       }
       if (!running || index < 0 || index >= routine.stages.length) {
+        prevRoutineIdxRef.current = -1;
         if (index >= routine.stages.length && document.hidden) {
-          routineNotifRef.current.completed(routineTitle, () => audio && audio.soundsEnabled === false, () => document.hidden);
+          routineNotifRef.current.completed(routineTitle, () => audio && audio.soundsEnabled === false, () => document.hidden, { vibrate: !!vibrateAlerts });
         } else {
           routineNotifRef.current.hide();
         }
@@ -243,32 +244,39 @@
         resumedAt: nowMs,
         totalSec: acc,
         muted: audio && audio.soundsEnabled === false,
-        voiceMuted: false,
+        voiceMuted: !!(audio && audio.voiceEnabled === false),
         hrAlerts: false,
-        volume: 0.85,
+        vibrateAlerts: !!vibrateAlerts,
+        volume: (audio && typeof audio.volume === 'number') ? audio.volume : 0.85,
         brakeVolume: 0,
         doneCue: stretching ? 'cooldownDone' : 'done',
         segments: segs
       });
-    }, [routineNotifOn, notificationsEnabled, running, index, routine, stretching, routineTitle]);
+    }, [routineNotifOn, notificationsEnabled, running, index, routine, stretching, routineTitle, vibrateAlerts, audio]);
     useEffect(() => {
       if (!routineNotifRef.current || !routineNotifOn || !notificationsEnabled) return;
       if (!running || index < 0 || index >= routine.stages.length || !stage) return;
       const curStep = step || window.ChopStretch.playerStep(routine, index);
       const name = (displayStage && displayStage.name) || stage.name || routineTitle;
       const payload = {
-        key: `${index}|${Math.ceil(remaining)}`,
+        key: String(index),
         title: `${routineTitle} · ${name}`,
         body: `${Math.ceil(remaining)} s ${tr('kvar', 'left')}\n${tr('Steg', 'Step')} ${curStep.exerciseIndex + 1}/${curStep.exerciseCount}`
       };
       const changed = prevRoutineIdxRef.current !== -1 && prevRoutineIdxRef.current !== index;
       prevRoutineIdxRef.current = index;
       if (changed && document.hidden) {
-        routineNotifRef.current.alertCustom(payload, () => audio && audio.soundsEnabled === false, () => document.hidden);
+        routineNotifRef.current.alertCustom({ ...payload, vibrate: !!vibrateAlerts }, () => audio && audio.soundsEnabled === false, () => document.hidden);
       } else {
         routineNotifRef.current.updateCustom(payload);
       }
-    }, [routineNotifOn, notificationsEnabled, running, index, remaining, stage, displayStage, step, routine, routineTitle]);
+    }, [routineNotifOn, notificationsEnabled, running, index, remaining, stage, displayStage, step, routine, routineTitle, vibrateAlerts]);
+    useEffect(() => {
+      if (!routineNotifOn || index < routine.stages.length || !routineNotifRef.current) return;
+      const onVis = () => { if (!document.hidden && routineNotifRef.current) routineNotifRef.current.hide(); };
+      document.addEventListener('visibilitychange', onVis);
+      return () => document.removeEventListener('visibilitychange', onVis);
+    }, [routineNotifOn, index, routine.stages.length]);
     useEffect(() => {
       if (!sessionId || index === -1) return;
       try {

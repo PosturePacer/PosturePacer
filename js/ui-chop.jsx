@@ -916,7 +916,7 @@
   }
 
 
-  function ChopCardioView({ chop, adaptSession = null, openSession = null, adaptActions = null, audio, choice, groinConfig, preCardioWarmup = 'none', personalWarmupId = null, onPreCardioWarmup, stretchAfterCardio = true, customPasses = [], removedPassIds = [], onStartPrepPass, autoReady = false, postures, exercises, cardioTiming, onCardioTiming, onChoice, onClose, onComplete, notificationsEnabled = true, workoutNotificationsEnabled = true, onToggleNotificationsSetting }) {
+  function ChopCardioView({ chop, adaptSession = null, openSession = null, adaptActions = null, audio, choice, groinConfig, preCardioWarmup = 'none', personalWarmupId = null, onPreCardioWarmup, stretchAfterCardio = true, customPasses = [], removedPassIds = [], onStartPrepPass, autoReady = false, postures, exercises, cardioTiming, onCardioTiming, onChoice, onClose, onComplete, notificationsEnabled = true, workoutNotificationsEnabled = true, vibrateAlerts = false, onToggleNotificationsSetting }) {
     const { state, actions } = chop;
     const customSession = openSession || adaptSession;
     const isCustom = !!customSession;
@@ -1173,13 +1173,15 @@
         notificationRef.current.syncPlan({
           running: true,
           activity: activityLabel(timer.activity),
+          lang: (window.I18N && window.I18N.locale) ? window.I18N.locale() : 'sv-SE',
           offset: timer.offset,
           resumedAt: timer.resumedAt,
           totalSec: total,
           pulse: hr.contact === false ? null : live,
           muted: !!(mutedRef.current.sounds || audio.soundsEnabled === false),
-          voiceMuted: !!(mutedRef.current.voice),
+          voiceMuted: !!(mutedRef.current.voice || audio.voiceEnabled === false),
           hrAlerts: !!(prefs.alerts && !beta),
+          vibrateAlerts: !!vibrateAlerts,
           segments: segs.map((s, i) => {
             const sRpe = segRpe(s);
             const zTarget = beta ? null : CHOP.zoneTarget(s.zone, zones);
@@ -1195,7 +1197,7 @@
           })
         });
       }
-    }, [notificationsOn, timer.running, timer.offset, timer.resumedAt, timer.activity, timer.soundsMuted, timer.voiceMuted, prefs.alerts, beta, finished, segs, zones]);
+    }, [notificationsOn, timer.running, timer.offset, timer.resumedAt, timer.activity, timer.soundsMuted, timer.voiceMuted, prefs.alerts, beta, finished, segs, zones, vibrateAlerts, audio.voiceEnabled, audio.soundsEnabled]);
 
     // Ljud och bakgrundsavisering vid segmentbyte, nedräkning och avslut (körs FÖRE tyst status-update).
     const lastSegRef = useRef(null);
@@ -1212,7 +1214,8 @@
             notificationRef.current.completed(
               activityLabel(timer.activity),
               () => mutedRef.current.sounds || audio.soundsEnabled === false,
-              () => document.hidden
+              () => document.hidden,
+              { vibrate: !!vibrateAlerts }
             );
           }
           setTimer(t => ({ ...t, running: false, offset: total, resumedAt: null }));
@@ -1229,7 +1232,8 @@
               activity: activityLabel(timer.activity),
               phase: segTitle(seg),
               remaining: segRemaining,
-              target: beta ? tr(`Ansträngning: RPE ${fmtRpe(curRpe)}`, `Effort: RPE ${fmtRpe(curRpe)}`) : tr(`Pulsmål: ${targetText} bpm`, `Target HR: ${targetText} bpm`)
+              target: beta ? tr(`Ansträngning: RPE ${fmtRpe(curRpe)}`, `Effort: RPE ${fmtRpe(curRpe)}`) : tr(`Pulsmål: ${targetText} bpm`, `Target HR: ${targetText} bpm`),
+              vibrate: !!vibrateAlerts
             }, () => mutedRef.current.sounds || audio.soundsEnabled === false, () => document.hidden);
           }
         }
@@ -1313,12 +1317,21 @@
       }
     }, [finished]);
 
-    // Spela in pulsen och varna vid avvikelse.
+    const lastRecordedHrRef = useRef({ ts: 0, sec: -1 });
+    // Spela in pulsen och varna vid avvikelse (max 1 Hz i stället för varje 250 ms timer-tick).
     useEffect(() => {
       if (!timer.running || finished) return;
-      drainNativeHrSamples();
       if (!live) return;
-      recRef.current.add(elapsed, live, { zone: seg.zone, status: hrStatus });
+      const hrTs = hr.ts || 0;
+      const sec = Math.floor(elapsed);
+      const prev = lastRecordedHrRef.current;
+      const tsChanged = hrTs !== prev.ts;
+      const secChanged = sec !== prev.sec;
+      if (!tsChanged && !secChanged) return;
+      lastRecordedHrRef.current = { ts: hrTs, sec };
+      if (tsChanged) {
+        recRef.current.add(elapsed, live, { zone: seg.zone, status: hrStatus });
+      }
       const nowMs = Date.now();
       if (nowMs - lastHrSaveRef.current > 20000) {
         lastHrSaveRef.current = nowMs;
@@ -1668,7 +1681,7 @@
       </QuickSettingsModal>
     );
     if (!timer.ready) {
-      if (timer.prepStatus === 'running' && timer.prepRoutine && Array.isArray(timer.prepRoutine.stages)) return <RoutinePlayer sessionId={timer.id} routine={timer.prepRoutine} audio={audio} exercises={exercises} notificationsEnabled={workoutNotificationsEnabled} onDone={finishPrep} onClose={() => setTimer(t => ({ ...t, prepStatus: 'not-offered', prepRoutine: null }))} closeLabel={tr('Tillbaka', 'Back')} />;
+      if (timer.prepStatus === 'running' && timer.prepRoutine && Array.isArray(timer.prepRoutine.stages)) return <RoutinePlayer sessionId={timer.id} routine={timer.prepRoutine} audio={audio} exercises={exercises} notificationsEnabled={workoutNotificationsEnabled} vibrateAlerts={vibrateAlerts} onDone={finishPrep} onClose={() => setTimer(t => ({ ...t, prepStatus: 'not-offered', prepRoutine: null }))} closeLabel={tr('Tillbaka', 'Back')} />;
       const cycling = timer.activity === 'cycling';
       const modeText = modeInfo(day.cardio.mode).text;
       const stage = CHOP.modeStage ? CHOP.modeStage(day.cardio.mode) : 'recumbent';

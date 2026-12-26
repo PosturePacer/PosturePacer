@@ -26,6 +26,26 @@
     return s;
   }
 
+  function useHrStatus() {
+    const m = HR.getMonitor();
+    const pick = (st) => ({
+      status: st.status,
+      deviceName: st.deviceName,
+      hasRR: !!st.hasRR,
+      battery: st.battery
+    });
+    const [s, setS] = useState(() => pick(m.getState()));
+    useEffect(() => m.subscribe((next) => {
+      setS((prev) => (
+        prev.status === next.status &&
+        prev.deviceName === next.deviceName &&
+        prev.hasRR === !!next.hasRR &&
+        prev.battery === next.battery
+      ) ? prev : pick(next));
+    }), []);
+    return s;
+  }
+
   const STD_ZONE_STYLES = {
     slate:   { bar: 'bg-slate-400/50',   dot: 'bg-slate-400',   text: 'text-slate-300' },
     teal:    { bar: 'bg-teal-400/75',    dot: 'bg-teal-400',    text: 'text-teal-300' },
@@ -1873,7 +1893,7 @@
 
   window.ChopUI = Object.assign(window.ChopUI || {}, {
     HR_SESSION_KEY, STATUS_UI, STD_ZONE_STYLES, fmtMinSec,
-    resolveUserMaxHr, useHrMonitor, HrLine, HrConnect, HrHeaderButton,
+    resolveUserMaxHr, useHrMonitor, useHrStatus, HrLine, HrConnect, HrHeaderButton,
     StandardZonesBar, HrSummary, HrHomeCard, HrHistoryView, DaySummaryPanel, HrSettingsSection
   });
 })();

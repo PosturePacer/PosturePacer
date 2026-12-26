@@ -1369,7 +1369,7 @@
     <script defer src="js/exercises-standing-strength.js?v=2"></script>
     <script defer src="js/passes.js?v=11"></script>
     <script defer src="js/chop-stretch.js?v=15"></script>
-    <script defer src="js/cardio-notifications.js?v=13"></script>
+    <script defer src="js/cardio-notifications.js?v=14"></script>
 
     <!-- 8-månadersprogrammet & stegbaserat ADaPT (se AGENTS.md). ui-*.jsx måste laddas före huvudskriptet. -->
     <script defer src="js/chop-program.js?v=8"></script>
@@ -1386,15 +1386,15 @@
     <script defer src="js/base-engine.js?v=3"></script>
     <script defer src="js/custom-passes.js?v=14"></script>
     <script defer src="js/jsx-loader.js?v=1"></script>
-    <script type="text/babel" src="js/ui-shared.jsx?v=38"></script>
-    <script type="text/babel" src="js/ui-hr.jsx?v=15"></script>
+    <script type="text/babel" src="js/ui-shared.jsx?v=39"></script>
+    <script type="text/babel" src="js/ui-hr.jsx?v=16"></script>
     <script type="text/babel" src="js/ui-bike.jsx?v=3"></script>
-    <script type="text/babel" src="js/ui-routines.jsx?v=42"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=40"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=65"></script>
+    <script type="text/babel" src="js/ui-routines.jsx?v=43"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=41"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=66"></script>
     <script type="text/babel" src="js/ui-base.jsx?v=5"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=9"></script>
-    <script type="text/babel" src="js/ui-breathing.jsx?v=63"></script>
+    <script type="text/babel" src="js/ui-breathing.jsx?v=64"></script>
 
     <script type="text/babel">
         // Engångsrensning av tidigare demo-data (id-prefix "demo_") utan att röra riktiga pass/inställningar.
@@ -1426,7 +1426,7 @@
 
         const { useState, useEffect, useRef, useCallback, useMemo } = React;
         const I18N = window.I18N;
-        const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, useBase, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, OpenCardioSetupView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, BaseHomeCard, BaseSetupView, BaseProgramView, BaseSettingsSection, HrSettingsSection, BikeSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
+        const { useLang, tr, LangToggle, THEMES, useTheme, ThemePicker, useChop, useAdapt, useBase, ChopHomeCard, ChopSetupView, ChopProgramView, ChopCardioView, OpenCardioSetupView, ChopSettingsSection, AdaptHomeCard, AdaptSetupView, AdaptProgramView, ProgramSwitcherCard, AdaptSettingsSection, AdaptSymptomPicker, BaseHomeCard, BaseSetupView, BaseProgramView, BaseSettingsSection, HrSettingsSection, BikeSettingsSection, HrHistoryView, DaySummaryPanel, BackupReminder, BackupSettingsSection, AppUpdateBanner, AndroidAppCard, ProtocolReferencesCard, ExerciseRing, StrengthLevelSlider, RoutinePlayer, GroinSettings, PreCardioWarmupSelect, PostCardioStretchPrompt, ConfirmHost, askConfirm, GearButton, StepperRow, QuickSettingsModal, LoadLogModal, useHrMonitor, useHrStatus, HrConnect, HrSummary, HrHeaderButton, HrHomeCard, CustomPassBuilderView, PassTimingEditorView, OnboardingView, BreathingHomeCard, BreathingHubView } = window.ChopUI;
 
         const PHASES = {
           NOT_STARTED: 'NOT_STARTED',
@@ -1587,6 +1587,7 @@
 
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
+                osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
                 osc.start(now);
                 osc.stop(now + duration);
               } catch (e) {}
@@ -2417,7 +2418,7 @@
         function App() {
           const [lang] = useLang();
           const [activeTheme, setActiveTheme] = useTheme ? useTheme() : ['nordic', () => {}];
-          const hrMonitor = useHrMonitor ? useHrMonitor() : null;
+          const hrMonitor = useHrStatus ? useHrStatus() : (useHrMonitor ? useHrMonitor() : null);
           const [view, setView] = useState('home');
           const [settingsTab, setSettingsTab] = useState(null); // null = Hub overview | 'program' | 'routines' | 'passes' | 'pulse' | 'sound' | 'data'
           const [mediaFilter, setMediaFilter] = useState('');
@@ -3036,12 +3037,16 @@
 
           const chopAudio = useMemo(() => {
             const master = settings.masterVolume ?? 1;
+            const timerV = (settings.timerVolume ?? 1) * master;
+            const voiceV = (settings.voiceVolume ?? 1) * master;
             return {
               unlock: unlockAudio,
-              tone: (freq, dur) => playTone(freq, dur, (settings.timerVolume ?? 1) * master),
-              cue: (name) => playExerciseCue(name, (settings.timerVolume ?? 1) * master, (settings.brakeVolume ?? 1) * master),
-              speak: (text) => { if (settings.voiceEnabled) speakText(text, (settings.voiceVolume ?? 1) * master); },
-              soundsEnabled: (settings.timerVolume ?? 1) * master > 0
+              tone: (freq, dur) => playTone(freq, dur, timerV),
+              cue: (name) => playExerciseCue(name, timerV, (settings.brakeVolume ?? 1) * master),
+              speak: (text) => { if (settings.voiceEnabled) speakText(text, voiceV); },
+              soundsEnabled: timerV > 0,
+              voiceEnabled: !!(settings.voiceEnabled && voiceV > 0),
+              volume: timerV
             };
           }, [settings.masterVolume, settings.timerVolume, settings.brakeVolume, settings.voiceVolume, settings.voiceEnabled]);
 
@@ -3963,7 +3968,7 @@
                 {view === 'chop_cardio' && (() => {
                     const d = window.ChopEngine.currentDay(chop.state);
                     if (!d || !d.cardio) return null;
-                    return <ChopCardioView key={d.index} chop={chop} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={startPreCardioPass} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={settings.cardioTiming} onCardioTiming={value => persistSetting('cardioTiming', value)} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeChopCardio} />;
+                    return <ChopCardioView key={d.index} chop={chop} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={startPreCardioPass} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={settings.cardioTiming} onCardioTiming={value => persistSetting('cardioTiming', value)} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeChopCardio} />;
                 })()}
 
                 {view === 'adapt_setup' && (
@@ -3985,14 +3990,14 @@
 
                 {view === 'adapt_cardio' && (() => {
                     const adaptSession = window.AdaptEngine.buildCardioSession(adapt.state, adaptCardioOpts || undefined);
-                    return <ChopCardioView key={'adapt-' + adaptSession.stageInfo.id + (adaptSession.gentle ? '-g' : '')} chop={chop} adaptSession={adaptSession} adaptActions={adaptSession.gentle ? null : adapt.actions} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'adapt_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setAdaptCardioOpts(null); setView('home'); }} onComplete={completeAdaptCardio} />;
+                    return <ChopCardioView key={'adapt-' + adaptSession.stageInfo.id + (adaptSession.gentle ? '-g' : '')} chop={chop} adaptSession={adaptSession} adaptActions={adaptSession.gentle ? null : adapt.actions} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'adapt_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setAdaptCardioOpts(null); setView('home'); }} onComplete={completeAdaptCardio} />;
                 })()}
                 {view === 'open_cardio_setup' && (
                     <OpenCardioSetupView initialConfig={openCardioCfg || settings.openCardio || null} onStart={startOpenCardio} onClose={() => setView('home')} />
                 )}
                 {view === 'open_cardio' && (() => {
                     const openSession = window.CHOP.buildOpenCardioSession(openCardioCfg || settings.openCardio || {});
-                    return <ChopCardioView key={'open-' + openSession.day.cardio.code + '-' + openSession.day.cardio.totalSec} chop={chop} openSession={openSession} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'open_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeOpenCardio} />;
+                    return <ChopCardioView key={'open-' + openSession.day.cardio.code + '-' + openSession.day.cardio.totalSec} chop={chop} openSession={openSession} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'open_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeOpenCardio} />;
                 })()}
                 {view === 'base_setup' && (
                     <BaseSetupView base={base} onClose={() => setView('home')} onDone={() => setView('home')} />
@@ -4003,10 +4008,10 @@
                 {view === 'base_cardio' && (() => {
                     const baseSession = window.BaseEngine.buildCardioSession(base.state);
                     if (!baseSession) return null;
-                    return <ChopCardioView key={'base-' + baseSession.day.cardio.code + '-' + baseSession.day.cardio.totalSec} chop={chop} openSession={baseSession} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'base_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeBaseCardio} />;
+                    return <ChopCardioView key={'base-' + baseSession.day.cardio.code + '-' + baseSession.day.cardio.totalSec} chop={chop} openSession={baseSession} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'base_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setView('home'); }} onComplete={completeBaseCardio} />;
                 })()}
                 {view === 'stretch_choice' && <PostCardioStretchPrompt onChoose={choosePostCardioStretch} onStartBreathing={() => openBreathing('post_workout')} />}
-                {view === 'recovery' && activeRecovery && <RoutinePlayer key={activeRecovery.id} sessionId={activeRecovery.id} routine={activeRecovery.routine} audio={chopAudio} exercises={exercises} stretching={activeRecovery.kind !== 'groin'} stretchTiming={settings.stretchTiming} onStretchTiming={value => persistSetting('stretchTiming', value)} notificationsEnabled={settings.notifications?.workout !== false} onDone={finishRecovery} onClose={() => { setActiveRecovery(null); setView('home'); }} />}
+                {view === 'recovery' && activeRecovery && <RoutinePlayer key={activeRecovery.id} sessionId={activeRecovery.id} routine={activeRecovery.routine} audio={chopAudio} exercises={exercises} stretching={activeRecovery.kind !== 'groin'} stretchTiming={settings.stretchTiming} onStretchTiming={value => persistSetting('stretchTiming', value)} notificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onDone={finishRecovery} onClose={() => { setActiveRecovery(null); setView('home'); }} />}
 
                 {view === 'breathing' && (
                   <BreathingHubView
@@ -4016,6 +4021,7 @@
                     onChangeBreathingVolume={val => persistSetting('breathingVolume', val)}
                     masterVolume={settings.masterVolume ?? 1}
                     notificationsEnabled={settings.notifications?.breathing !== false}
+                    vibrateAlerts={settings.notifications?.vibrate === true}
                     onClose={() => setView('home')}
                   />
                 )}
@@ -5294,7 +5300,7 @@
               if (state.phase === PHASES.FINISHED) {
                 if (!notifFinishedRef.current) {
                   notifFinishedRef.current = true;
-                  if (document.hidden) notificationRef.current.completed(passName, isNotifMuted, () => document.hidden);
+                  if (document.hidden) notificationRef.current.completed(passName, isNotifMuted, () => document.hidden, { vibrate: settings?.notifications?.vibrate === true });
                   else notificationRef.current.hide();
                 }
               } else {

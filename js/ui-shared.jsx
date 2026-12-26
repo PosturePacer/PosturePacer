@@ -906,7 +906,19 @@
     useEffect(() => {
       if (!active || !('wakeLock' in navigator)) return;
       let lock = null, cancelled = false;
-      const req = async () => { try { lock = await navigator.wakeLock.request('screen'); } catch (e) {} };
+      const req = async () => {
+        try {
+          const next = await navigator.wakeLock.request('screen');
+          if (cancelled) {
+            next.release().catch(() => {});
+            return;
+          }
+          if (lock && lock !== next) {
+            lock.release().catch(() => {});
+          }
+          lock = next;
+        } catch (e) {}
+      };
       const onVis = () => { if (document.visibilityState === 'visible' && !cancelled) req(); };
       req();
       document.addEventListener('visibilitychange', onVis);

@@ -1,8 +1,7 @@
 {
-  "sv": [
-    "Lagt till experimentellt Bluetooth FTMS-stöd (0x1826) för smarta träningscyklar (t.ex. Tunturi Signature E50) parallellt med pulsmätaren, inklusive butikstest och GATT-diagnostik."
-  ],
   "en": [
-    "Added experimental Bluetooth FTMS (0x1826) smart-bike BLE bridge alongside the heart rate monitor, including store test scanning and GATT diagnostics."
+    "Fixed Android notification localization for English and Swedish, including segment and workout alert banners.",
+    "Automatically dismiss stale alert banners when returning to the app or stopping a session, and refresh notification permission status on resume.",
+    "Guarded native notification posts against runtime permission revocation."
   ]
 }

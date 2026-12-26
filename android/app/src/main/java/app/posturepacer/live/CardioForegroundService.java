@@ -157,6 +157,7 @@ public class CardioForegroundService extends Service {
         if (svc == null) return;
         if (!inBackground) {
             svc.stopBreathingAudio();
+            svc.cancelAlertNotification();
             if (svc.running && "breathing".equals(svc.mode)) {
                 svc.requestImmediateStatusRefresh();
             }
@@ -436,16 +437,34 @@ public class CardioForegroundService extends Service {
         }
     }
 
+    private boolean isEnglish() {
+        return langTag != null && langTag.toLowerCase(Locale.US).startsWith("en");
+    }
+
+    private void cancelAlertNotification() {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.cancel(NOTIF_ALERT_ID);
+        } catch (Exception ignored) {}
+    }
+
     public static void stopActiveService(Context ctx) {
         CardioForegroundService svc = activeInstance;
         if (svc != null) {
+            svc.cancelAlertNotification();
             svc.stopForegroundAndSelf();
+        } else if (ctx != null) {
+            try {
+                NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm != null) nm.cancel(NOTIF_ALERT_ID);
+            } catch (Exception ignored) {}
         }
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent == null || ACTION_STOP.equals(intent.getAction())) {
+            cancelAlertNotification();
             stopForegroundAndSelf(startId);
             return START_NOT_STICKY;
         }
@@ -597,6 +616,7 @@ public class CardioForegroundService extends Service {
             }
 
             acquireWakeLock();
+            cancelAlertNotification();
             Notification initial = buildStatusNotification(elapsed);
             lastNotifPushMs = System.currentTimeMillis();
             if (Build.VERSION.SDK_INT >= 34) {
@@ -670,7 +690,7 @@ public class CardioForegroundService extends Service {
     }
 
     private BreathState evaluateBreathing(double elapsed) {
-        boolean isEn = langTag != null && langTag.toLowerCase(Locale.US).startsWith("en");
+        boolean isEn = isEnglish();
         JSONObject activePace = this.breathingPace;
         double originSec = activePace != null ? activePace.optDouble("cycleOriginSec", 0.0) : 0.0;
         String stageTitle = "";
@@ -979,52 +999,55 @@ public class CardioForegroundService extends Service {
     private void showWorkoutAlertBanner(JSONObject seg, double remaining) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
+        boolean isEn = isEnglish();
         String phase = seg.optString("phase", "");
         String target = seg.optString("target", "");
-        String body = (target.isEmpty() ? "" : target + " · ") + formatTime(Math.ceil(remaining)) + " kvar";
+        String body = (target.isEmpty() ? "" : target + " · ") + formatTime(Math.ceil(remaining)) + (isEn ? " left" : " kvar");
         Notification alert = buildBaseBuilder(alertChannelId())
                 .setContentTitle(activityName + (phase.isEmpty() ? "" : " · " + phase))
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
                 .build();
-        nm.notify(NOTIF_ALERT_ID, alert);
+        try { nm.notify(NOTIF_ALERT_ID, alert); } catch (Exception ignored) {}
     }
 
     private void pushStatusNotification(double elapsed) {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             lastNotifPushMs = System.currentTimeMillis();
-            nm.notify(NOTIF_STATUS_ID, buildStatusNotification(elapsed));
+            try { nm.notify(NOTIF_STATUS_ID, buildStatusNotification(elapsed)); } catch (Exception ignored) {}
         }
     }
 
     private void onSegmentChanged(JSONObject seg, double remaining) {
-        String phase = seg.optString("phase", "Nytt segment");
+        boolean isEn = isEnglish();
+        String phase = seg.optString("phase", isEn ? "New segment" : "Nytt segment");
         String target = seg.optString("target", "");
         int mins = (int) Math.round(seg.optDouble("seconds", 60) / 60.0);
 
         if (MainActivity.isInBackground) {
             playBeep(true);
             vibrate(new long[]{0, 220, 100, 220});
-            speak(phase + ". " + mins + (mins == 1 ? " minut. " : " minuter. ") + target);
+            String minUnit = isEn ? (mins == 1 ? " minute. " : " minutes. ") : (mins == 1 ? " minut. " : " minuter. ");
+            speak(phase + ". " + mins + minUnit + target);
         }
 
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && MainActivity.isInBackground) {
-            String body = "Nytt segment · " + formatTime(Math.ceil(remaining)) + " kvar\n" + target;
+            String body = (isEn ? "New segment · " : "Nytt segment · ") + formatTime(Math.ceil(remaining)) + (isEn ? " left\n" : " kvar\n") + target;
             Notification alert = buildBaseBuilder(alertChannelId())
                     .setContentTitle(activityName + " · " + phase)
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
                     .setAutoCancel(true)
                     .build();
-            nm.notify(NOTIF_ALERT_ID, alert);
+            try { nm.notify(NOTIF_ALERT_ID, alert); } catch (Exception ignored) {}
         }
     }
 
     private void onSessionCompleted() {
-        boolean isEn = langTag != null && langTag.toLowerCase(Locale.US).startsWith("en");
+        boolean isEn = isEnglish();
         if ("breathing".equals(mode)) {
             if (MainActivity.isInBackground) {
                 if (!soundsMuted && masterVolume > 0.005) {
@@ -1045,7 +1068,7 @@ public class CardioForegroundService extends Service {
                         .setStyle(new Notification.BigTextStyle().bigText(body))
                         .setAutoCancel(true)
                         .build();
-                nm.notify(NOTIF_ALERT_ID, done);
+                try { nm.notify(NOTIF_ALERT_ID, done); } catch (Exception ignored) {}
             }
             return;
         }
@@ -1069,7 +1092,7 @@ public class CardioForegroundService extends Service {
                         .setStyle(new Notification.BigTextStyle().bigText(body))
                         .setAutoCancel(true)
                         .build();
-                nm.notify(NOTIF_ALERT_ID, done);
+                try { nm.notify(NOTIF_ALERT_ID, done); } catch (Exception ignored) {}
             }
             return;
         }
@@ -1091,7 +1114,7 @@ public class CardioForegroundService extends Service {
                     .setStyle(new Notification.BigTextStyle().bigText(body))
                     .setAutoCancel(true)
                     .build();
-            nm.notify(NOTIF_ALERT_ID, done);
+            try { nm.notify(NOTIF_ALERT_ID, done); } catch (Exception ignored) {}
         }
     }
 
@@ -1856,7 +1879,7 @@ public class CardioForegroundService extends Service {
     }
 
     private String breathPhaseLabel(String phase) {
-        boolean isEn = langTag != null && langTag.toLowerCase(Locale.US).startsWith("en");
+        boolean isEn = isEnglish();
         if ("inhale".equals(phase)) return isEn ? "Inhale" : "Andas in";
         if ("inhale2".equals(phase)) return isEn ? "Top-up inhale" : "Topp-in";
         if ("hold_in".equals(phase)) return isEn ? "Hold" : "Paus";
@@ -2065,7 +2088,7 @@ public class CardioForegroundService extends Service {
     }
 
     private Notification buildStatusNotification(double elapsed) {
-        boolean isEn = langTag == null || !langTag.toLowerCase(Locale.US).startsWith("sv");
+        boolean isEn = isEnglish();
         int pulse = getFreshPulse();
         if ("breathing".equals(mode)) {
             return buildBreathingStatusNotification(elapsed, isEn, pulse);

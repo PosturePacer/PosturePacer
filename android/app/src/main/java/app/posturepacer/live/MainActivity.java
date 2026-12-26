@@ -525,6 +525,7 @@ public class MainActivity extends Activity {
         isInBackground = false;
         hasWindowFocus = true;
         CardioForegroundService.onAppForegroundChanged(false);
+        emitPermissionsChanged();
     }
 
     @Override

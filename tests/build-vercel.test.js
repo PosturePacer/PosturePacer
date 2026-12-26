@@ -40,15 +40,31 @@ try {
   assert.strictEqual(scriptSrcMatch[1].trim(), "'self'", "script-src must be strictly 'self'");
   assert.ok(!/unsafe-eval|unsafe-inline/i.test(scriptSrcMatch[1]), 'script-src must not allow unsafe-eval or unsafe-inline');
 
-  // Verify every compiled script tag points to an existing, valid JS file in dist/
+  // Verify every compiled script tag points to an existing, valid JS file in dist/ with a matching 10-char SHA-256 hash
+  const crypto = require('crypto');
+  const sha10 = (buf) => crypto.createHash('sha256').update(buf).digest('hex').slice(0, 10);
   const compiledTags = [...html.matchAll(/<script\s+defer\s+src="(js\/[^"]+\.compiled\.js)\?v=([^"]+)"><\/script>/g)];
   assert.strictEqual(compiledTags.length, 10, 'Expected 10 deferred compiled script tags in dist/index.html');
-  for (const [, relPath] of compiledTags) {
+  for (const [, relPath, version] of compiledTags) {
     const full = path.join(tmpOut, relPath);
     assert.ok(fs.existsSync(full), 'Missing compiled output: ' + relPath);
-    const code = fs.readFileSync(full, 'utf8');
+    const raw = fs.readFileSync(full);
+    const code = raw.toString('utf8');
     assert.ok(code.length > 100, 'Compiled file unexpectedly small: ' + relPath);
+    assert.match(version, /^[0-9a-f]{10}$/, 'Compiled script should use 10-char hex hash: ' + relPath);
+    assert.strictEqual(version, sha10(raw), 'Compiled script hash mismatch: ' + relPath);
     new vm.Script(code, { filename: relPath });
+  }
+
+  // Verify every non-vendor plain js/*.js tag also carries a matching 10-char SHA-256 hash
+  const plainTags = [...html.matchAll(/<script\b[^>]*\bsrc="(js\/(?!vendor\/)[^"'?]+\.js)(?:\?v=([^"]*))?"[^>]*><\/script>/g)]
+    .filter(([, relPath]) => !relPath.endsWith('.compiled.js'));
+  assert.ok(plainTags.length >= 15, 'Expected non-vendor plain js/*.js script tags in dist/index.html');
+  for (const [, relPath, version] of plainTags) {
+    const full = path.join(tmpOut, relPath);
+    assert.ok(fs.existsSync(full), 'Missing plain JS asset: ' + relPath);
+    assert.match(version || '', /^[0-9a-f]{10}$/, 'Plain JS script should use 10-char hex hash: ' + relPath);
+    assert.strictEqual(version, sha10(fs.readFileSync(full)), 'Plain JS script hash mismatch: ' + relPath);
   }
 
   // Verify Babel, jsx-loader, raw JSX, docs, tests, scripts, android are excluded from dist/

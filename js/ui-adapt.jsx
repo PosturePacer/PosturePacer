@@ -466,15 +466,19 @@
       return () => clearInterval(t);
     }, [running, startedAt, totalSec]);
 
+    const lastSampleTsRef = useRef(0);
     useEffect(() => {
       if (!running || !live || hr.contact === false) return;
+      if (!hr.ts || hr.ts === lastSampleTsRef.current) return;
       if (elapsedSec >= totalSec - sampleWindowSec) {
+        lastSampleTsRef.current = hr.ts;
         samplesRef.current.push(live);
       }
-    }, [running, live, hr.contact, elapsedSec, totalSec, sampleWindowSec]);
+    }, [running, live, hr.ts, hr.contact, elapsedSec, totalSec, sampleWindowSec]);
 
     const startTimer = () => {
       samplesRef.current = [];
+      lastSampleTsRef.current = 0;
       setDoneResult(null);
       setElapsedSec(0);
       setStartedAt(Date.now());

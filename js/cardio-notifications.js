@@ -84,17 +84,23 @@
           return;
         }
         if (!this.supported()) throw new Error(tr('Systemaviseringar stöds inte här. Använd HTTPS och en webbläsare med stöd för aviseringar.', 'System notifications are not supported here. Use HTTPS and a browser that supports notifications.'));
+        var enableGen = ++generation;
         var permission = env.Notification.permission;
         if (permission === 'default') permission = await env.Notification.requestPermission();
+        if (generation !== enableGen) return;
         if (permission !== 'granted') throw new Error(tr('Aviseringar är inte tillåtna. Ändra webbplatsens aviseringsbehörighet i webbläsaren.', 'Notifications are not allowed. Update the site notification permission in your browser.'));
         await env.navigator.serviceWorker.register('cardio-notification-worker.js');
+        if (generation !== enableGen) return;
         var timeout;
+        var reg;
         try {
-          registration = await Promise.race([
+          reg = await Promise.race([
             env.navigator.serviceWorker.ready,
             new Promise(function (_, reject) { timeout = setTimeout(function () { reject(new Error(tr('Aviseringstjänsten startade inte. Försök igen.', 'The notification service did not start. Please try again.'))); }, 10000); })
           ]);
         } finally { clearTimeout(timeout); }
+        if (generation !== enableGen) return;
+        registration = reg;
         enabled = true;
         generation++;
         lastTime = -Infinity;
@@ -230,12 +236,12 @@
             tag: activeTag, icon: ICON, badge: BADGE,
             silent: silent, renotify: !silent, requireInteraction: true
           };
-          if (!silent) notifOpts.vibrate = [200, 100, 200];
+          if (!silent && status.vibrate !== false) notifOpts.vibrate = Array.isArray(status.vibrate) ? status.vibrate : [200, 100, 200];
           return registration.showNotification(status.activity + ' · ' + status.phase, notifOpts)
             .then(function () { consecutiveErrors = 0; });
         });
       },
-      completed: function (activity, isMuted, isBackground) {
+      completed: function (activity, isMuted, isBackground, opts) {
         if (!enabled) return;
         if (getBridge()) return; // Native foreground service sköter slutförandet själv
         var version = generation, sequence = ++latestSegment;
@@ -251,7 +257,7 @@
             tag: activeTag, icon: ICON, badge: BADGE,
             silent: silent, renotify: !silent, requireInteraction: true
           };
-          if (!silent) notifOpts.vibrate = [250, 100, 250, 100, 400];
+          if (!silent && (!opts || opts.vibrate !== false)) notifOpts.vibrate = (opts && Array.isArray(opts.vibrate)) ? opts.vibrate : [250, 100, 250, 100, 400];
           return registration.showNotification((activity || (isEn ? 'Cardio' : 'Kondition')) + (isEn ? ' · Done!' : ' · Klart!'), notifOpts)
             .then(function () { consecutiveErrors = 0; });
         });
@@ -261,6 +267,7 @@
         var hideGen = generation;
         lastTime = -Infinity;
         lastKey = null;
+        lastBridgePulse = undefined;
         holdoffUntil = -Infinity;
         queuedUpdate = null;
         var bridge = getBridge();

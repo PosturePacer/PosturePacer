@@ -255,6 +255,64 @@ function fixture() {
     assert.deepStrictEqual(nativeEvents, [['stop'], ['sync', 'workout'], ['stop']]);
     assert.strictEqual(nativeErrors.length, 0);
 
+    // vibrate: false / true / omitted på segmentChanged och completed
+    const vib = fixture();
+    const vibNotif = create(vib.env, e => vib.errors.push(e));
+    await vibNotif.enable();
+    vibNotif.segmentChanged({ ...segment, vibrate: false }, () => false, () => true);
+    await tick();
+    assert.strictEqual(vib.calls[0].options.vibrate, undefined, 'segmentChanged ska inte vibrera när vibrate: false');
+    vibNotif.segmentChanged({ ...segment, vibrate: [90, 45] }, () => false, () => true);
+    await tick();
+    assert.deepStrictEqual(vib.calls[1].options.vibrate, [90, 45], 'segmentChanged ska använda angivet vibrationsmönster');
+    vibNotif.completed('Cykling', () => false, () => true, { vibrate: false });
+    await tick();
+    assert.strictEqual(vib.calls[2].options.vibrate, undefined, 'completed ska inte vibrera när opts.vibrate: false');
+    vibNotif.completed('Cykling', () => false, () => true, { vibrate: true });
+    await tick();
+    assert.deepStrictEqual(vib.calls[3].options.vibrate, [250, 100, 250, 100, 400], 'completed ska vibrera när opts.vibrate: true');
+    vibNotif.completed('Cykling', () => false, () => true);
+    await tick();
+    assert.deepStrictEqual(vib.calls[4].options.vibrate, [250, 100, 250, 100, 400], 'completed ska vibrera som standard när opts utelämnas');
+    await vibNotif.disable();
+    assert.strictEqual(vib.errors.length, 0);
+
+    // hide() ska nollställa lastBridgePulse så att samma puls skickas igen vid återupptagning
+    const pulseEvents = [];
+    const pulseEnv = {
+      AndroidCardio: {
+        requestPermission: () => true,
+        updatePulse: p => pulseEvents.push(['pulse', p]),
+        stopWorkout: () => pulseEvents.push(['stop'])
+      }
+    };
+    const pulseNotif = create(pulseEnv, () => {});
+    await pulseNotif.enable();
+    pulseNotif.update({ ...status, pulse: 112 });
+    pulseNotif.update({ ...status, pulse: 112 });
+    pulseNotif.hide();
+    await tick();
+    pulseNotif.update({ ...status, pulse: 112 });
+    pulseNotif.updateCustom({ key: 'k', title: 'T', pulse: 112 });
+    pulseNotif.hide();
+    await tick();
+    pulseNotif.updateCustom({ key: 'k', title: 'T', pulse: 112 });
+    assert.deepStrictEqual(pulseEvents, [['pulse', 112], ['stop'], ['pulse', 112], ['stop'], ['pulse', 112]], 'hide() ska nollställa lastBridgePulse');
+
+    // disable() under pågående async enable() ska hindra att aviseringar aktiveras i efterhand
+    let resolvePerm;
+    const permRace = fixture();
+    permRace.notification.requestPermission = () => new Promise(resolve => { resolvePerm = resolve; });
+    const permRaceNotif = create(permRace.env, e => permRace.errors.push(e));
+    const enabling = permRaceNotif.enable();
+    await permRaceNotif.disable();
+    resolvePerm('granted');
+    await enabling;
+    permRaceNotif.update(status);
+    await tick();
+    assert.strictEqual(permRace.calls.length, 0, 'avbruten enable() får inte lämna aviseringar aktiva');
+    assert.strictEqual(permRace.errors.length, 0);
+
     console.log('Cardio notification tests passed');
   } finally { Date.now = originalNow; }
 })().catch(error => { console.error(error); process.exitCode = 1; });

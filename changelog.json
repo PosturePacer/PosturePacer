@@ -1,6 +1,16 @@
 {
   "apk": [
     {
+      "version": "2.0.43",
+      "versionCode": 44,
+      "date": "2026-12-26",
+      "notes": [
+        "Fixed Android notification localization for English and Swedish, including segment and workout alert banners.",
+        "Automatically dismiss stale alert banners when returning to the app or stopping a session, and refresh notification permission status on resume.",
+        "Guarded native notification posts against runtime permission revocation."
+      ]
+    },
+    {
       "version": "2.0.42",
       "versionCode": 43,
       "date": "2026-12-26",
@@ -59,6 +69,15 @@
     }
   ],
   "web": [
+    {
+      "date": "2026-12-26",
+      "title": "Notification reliability, performance & Web Audio fixes",
+      "notes": [
+        "Wired the Vibrate on change setting consistently across cardio, strength, stretch routines, and breathing notifications, and made web notification enable/disable race-safe.",
+        "Eliminated unnecessary 1 Hz full-app and Breathing Hub re-renders when a heart rate sensor is connected, and deduplicated cardio and ADaPT resting-HR sampling.",
+        "Fixed Web Audio node and AudioContext cleanup on unmount, prevented screen WakeLock sentinel leaks, and automated SHA-256 content-hash cache-busting in the Vercel build."
+      ]
+    },
     {
       "date": "2026-12-26",
       "title": "Security, privacy & accessibility hardening",

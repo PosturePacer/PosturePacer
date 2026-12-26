@@ -94,7 +94,6 @@ function build({ rootDir, outDir, quiet } = {}) {
   html = html.replace(externalRe, (_match, rawSrc) => {
     const qIdx = rawSrc.indexOf('?');
     const relSrc = qIdx === -1 ? rawSrc : rawSrc.slice(0, qIdx);
-    const query = qIdx === -1 ? '' : rawSrc.slice(qIdx);
     const fullSrc = path.join(root, relSrc);
     if (!fs.existsSync(fullSrc)) {
       throw new Error('Missing JSX source referenced in index.html: ' + relSrc);
@@ -102,11 +101,24 @@ function build({ rootDir, outDir, quiet } = {}) {
     const source = fs.readFileSync(fullSrc, 'utf8');
     const outRel = relSrc.replace(/\.jsx$/i, '.compiled.js');
     const compiled = compileJsx(Babel, source, relSrc);
+    const hash = crypto.createHash('sha256').update(compiled).digest('hex').slice(0, 10);
     const outFull = path.join(dist, outRel);
     fs.mkdirSync(path.dirname(outFull), { recursive: true });
     fs.writeFileSync(outFull, compiled, 'utf8');
-    compiledFiles.push({ src: relSrc, out: outRel, bytes: Buffer.byteLength(compiled, 'utf8') });
-    return `<script defer src="${outRel}${query}"></script>`;
+    compiledFiles.push({ src: relSrc, out: `${outRel}?v=${hash}`, bytes: Buffer.byteLength(compiled, 'utf8') });
+    return `<script defer src="${outRel}?v=${hash}"></script>`;
+  });
+
+  // 2b. Content-hash all non-vendor plain js/*.js script tags (skipping *.compiled.js already hashed above).
+  const plainJsRe = /<script\b([^>]*?)\bsrc=["'](js\/(?!vendor\/)[^"'?]+\.js)(?:\?[^"']*)?["']([^>]*)><\/script>/g;
+  html = html.replace(plainJsRe, (match, pre, relSrc, post) => {
+    if (relSrc.endsWith('.compiled.js')) return match;
+    const outFull = path.join(dist, relSrc);
+    if (!fs.existsSync(outFull)) {
+      throw new Error('Missing JS asset referenced in index.html: ' + relSrc);
+    }
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(outFull)).digest('hex').slice(0, 10);
+    return `<script${pre}src="${relSrc}?v=${hash}"${post}></script>`;
   });
 
   // 3. Precompile inline <script type="text/babel">...</script> into a hashed .js file.
