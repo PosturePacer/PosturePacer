@@ -267,6 +267,14 @@
       hardInstruction: 'Lie on your back with arms pointing straight up and knees bent at 90°. Extend opposite arm and straight leg all the way close to the floor (2 sec) and control back slowly (3 sec). Alternate sides each rep.',
       details: 'Deep core muscles and trunk stability (lying on your back).\n• Keep your lower back gently pressed into the mat throughout — do not let it arch as your leg lowers.\n• Exhale as you extend and only lower your leg as far as you keep full lower-back control.'
     },
+    st_a_reversecrunch: {
+      name: 'Reverse Crunch',
+      skipLabel: 'A: Reverse crunch',
+      pushText: 'LIFT',
+      instruction: 'Lie on your back with arms by your sides and knees bent at 90° over your hips. Curl your pelvis a few cm toward your chest (2 sec) and lower slowly (3 sec).',
+      hardInstruction: 'Lie on your back with arms by your sides and knees bent at 90°. Curl your pelvis toward your chest without swinging (2 sec) and lower slowly until your feet almost touch the floor (3 sec).',
+      details: 'Lower part of the rectus abdominis.\n• Small, controlled movement — it is enough that your lower back lifts slightly off the mat. Do not swing your legs.\n• Exhale as the pelvis curls up and lower slowly so your lower back stays controlled.'
+    },
     st_a_sidolyft_v: {
       name: 'Side-Lying Leg Lift – Left',
       skipLabel: 'A: Side-lying leg lift (left + right)',

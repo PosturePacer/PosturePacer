@@ -114,7 +114,7 @@
   });
   POTS.registerPass({
     id: 'chopA', name: 'Styrka A (Redskap)', aliases: ['CHOP Styrka A'], showOnHome: false,
-    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_deadbug', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_benspark_band', 'st_a_vadpress'],
+    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_reversecrunch', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_benspark_band', 'st_a_vadpress'],
     supineCalfId: 'st_eq_vadpress_ligg',
     subtitle: 'Band & hantlar · Hemma', estimate: true, tag: 'CA', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',

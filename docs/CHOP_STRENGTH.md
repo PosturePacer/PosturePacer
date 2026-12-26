@@ -53,7 +53,7 @@ Appen erbjuder två fullständiga CHOP-styrkespår som speglar varandras muskelg
 | 1 | Höftlyft (brygga) med 10 s håll | – | 3 × 5 |
 | 2 | Liggande benpress med band (vänster, höger) | Långt Theraband | 2 × 8 per ben |
 | 3 | Bröstpress med hantlar | Hantlar | 3 × 8 |
-| 4 | Dead bug (växelvis arm/ben) | – | 2 × 8 (2 s ut, 3 s broms) |
+| 4 | Omvänd crunch (ersatte Dead bug; GIF saknas ännu) | – | 2 × 8 (2 s upp, 3 s broms) |
 | 5 | Sidolyft i sidoläge (vänster, höger) | – | 2 × 8 per sida |
 | 6 | Plankan (på knä) | – | 2 × 20 s |
 | 7 | Sittande vadpress med hantlar | Hantlar | 3 × 10 (2 s upp, 3 s broms) |

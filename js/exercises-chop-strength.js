@@ -117,6 +117,14 @@
     details: 'Djupa magmuskler och bålstabilitet (i liggande).\n• Pressa ländryggen mjukt mot mattan genom hela rörelsen – släpp inte svanken när benet går ner.\n• Andas ut på vägen ut och sänk bara benet så långt du behåller full kontroll i ländryggen.',
     gif: 'assets/exercises/st_a_deadbug.gif'
   });
+  add('st_a_reversecrunch', {
+    posture: 'liggande', name: 'Omvänd crunch', skipKey: 'st_a_reversecrunch', skipLabel: 'A: Omvänd crunch',
+    sets: CORE_SETS, reps: [6, 6, 8, 8, 10, 10, 12, 12], baseDuration: 5, repPause: 0, brakeTime: 3, pushText: 'LYFT',
+    instruction: 'Ligg på rygg med armarna längs sidorna och knäna böjda i 90° över höfterna. Rulla upp bäckenet några cm mot bröstet (2 sek) och bromsa långsamt ner (3 sek).',
+    hardInstruction: 'Ligg på rygg med armarna längs sidorna och knäna böjda i 90°. Rulla upp bäckenet mot bröstet utan att svinga (2 sek) och bromsa långsamt ner tills fötterna nästan nuddar golvet (3 sek).',
+    details: 'Nedre delen av raka magmusklerna.\n• Små, kontrollerade rörelser – det räcker att svanken lättar från mattan. Svinga inte med benen.\n• Andas ut när bäckenet rullar upp och bromsa ner så att ländryggen hela tiden känns kontrollerad.',
+    gif: '' // TODO: GIF (nyckelbilder: knän 90° över höfter -> bäckenet rullat mot bröstet), se scripts/build-gifs.py
+  });
   pair('st_a_sidolyft', {
     posture: 'liggande', name: 'Sidolyft i sidoläge', skipLabel: 'A: Sidolyft (vänster + höger)',
     sets: PAIR_ISO, reps: REPS_BW, baseDuration: 6, brakeTime: 3, pushText: 'LYFT',
