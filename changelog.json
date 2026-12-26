@@ -1,6 +1,16 @@
 {
   "apk": [
     {
+      "version": "2.0.44",
+      "versionCode": 45,
+      "date": "2026-12-26",
+      "notes": [
+        "Improved Polar H10 Bluetooth reliability by connecting over explicit BLE transport (TRANSPORT_LE) and using Android 13+ descriptor writes.",
+        "Fixed stale Bluetooth disconnect and scan-timeout races that could show a false reconnecting state after disconnecting or switching sensors.",
+        "Cleaned up heart rate GATT connections, BLE scans, and picker dialogs when the app activity is destroyed."
+      ]
+    },
+    {
       "version": "2.0.43",
       "versionCode": 44,
       "date": "2026-12-26",
@@ -69,6 +79,15 @@
     }
   ],
   "web": [
+    {
+      "date": "2026-12-26",
+      "title": "Heart rate Bluetooth stability fixes",
+      "notes": [
+        "Cleaned up BLE characteristic and disconnect listeners on re-attach, device switch, and forget to prevent leaks and duplicate callbacks.",
+        "Guarded async Web Bluetooth connect() and native Android BLE events against stale callbacks after a manual disconnect.",
+        "Added DataView bounds checks in parseHeartRate so truncated BLE packets are handled safely."
+      ]
+    },
     {
       "date": "2026-12-26",
       "title": "Codebase decomposition & faster page load",

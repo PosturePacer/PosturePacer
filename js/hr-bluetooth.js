@@ -5,11 +5,18 @@
 
   // Tolkar Heart Rate Measurement enligt Bluetooth SIG. `dv` är en DataView.
   function parseHeartRate(dv) {
+    if (!dv || typeof dv.byteLength !== 'number' || dv.byteLength < 2) {
+      return { bpm: 0, contact: null, rr: [], rrMs: [], hasRR: false };
+    }
     var flags = dv.getUint8(0);
     var is16 = (flags & 0x01) !== 0;
     var contactSupported = (flags & 0x04) !== 0;
     var hasEnergy = (flags & 0x08) !== 0;
     var hasRR = (flags & 0x10) !== 0;
+    var contact = contactSupported ? (flags & 0x02) !== 0 : null;
+    if (is16 && dv.byteLength < 3) {
+      return { bpm: 0, contact: contact, rr: [], rrMs: [], hasRR: false };
+    }
     var o = 1;
     var bpm = is16 ? dv.getUint16(o, true) : dv.getUint8(o);
     o += is16 ? 2 : 1;
@@ -24,7 +31,7 @@
         o += 2;
       }
     }
-    return { bpm: bpm, contact: contactSupported ? (flags & 0x02) !== 0 : null, rr: rr, rrMs: rrMs, hasRR: hasRR };
+    return { bpm: bpm, contact: contact, rr: rr, rrMs: rrMs, hasRR: hasRR };
   }
 
   var HR_SERVICE = 'heart_rate';
@@ -86,11 +93,12 @@
       bpm: null, ts: null, contact: null, rr: [], rrMs: [], hasRR: false, packetSeq: 0,
       deviceName: null, battery: null, error: null
     };
-    var device = null, char = null, manual = false, retryRun = 0, boundDevice = null;
+    var device = null, char = null, manual = false, retryRun = 0, connectGen = 0, boundDevice = null;
 
     if (nb && typeof window !== 'undefined') {
       window.__onNativeBle = function (msg) {
         if (!msg) return;
+        if (manual && (msg.packet || msg.status === 'reconnecting' || msg.status === 'connected')) return;
         if (msg.packet) {
           try {
             var bin = atob(msg.packet);
@@ -112,14 +120,25 @@
       listeners.slice().forEach(function (l) { try { l(snap); } catch (e) {} });
     }
 
+    function detachChar() {
+      try { if (char && typeof char.removeEventListener === 'function') char.removeEventListener('characteristicvaluechanged', onValue); } catch (e) {}
+      char = null;
+    }
+
+    function unbindDisconnect() {
+      try { if (boundDevice && typeof boundDevice.removeEventListener === 'function') boundDevice.removeEventListener('gattserverdisconnected', onDisconnected); } catch (e) {}
+      boundDevice = null;
+    }
+
     function onValue(ev) {
       var p = parseHeartRate(ev.target.value);
       if (!p.bpm) return; // 0 = ingen giltig mätning
       emit({ bpm: p.bpm, ts: now(), contact: p.contact, rr: p.rr, rrMs: p.rrMs, hasRR: p.hasRR, packetSeq: ++packetSeq });
     }
 
-    function onDisconnected() {
-      char = null;
+    function onDisconnected(ev) {
+      if (ev && ev.target && device && ev.target !== device) return;
+      detachChar();
       if (manual) return;
       emit({ status: 'reconnecting', bpm: null, rr: [], rrMs: [], hasRR: false });
       reconnectLoop();
@@ -127,6 +146,7 @@
 
     function bindDisconnect(dev) {
       if (!dev || boundDevice === dev || typeof dev.addEventListener !== 'function') return;
+      if (boundDevice) unbindDisconnect();
       dev.addEventListener('gattserverdisconnected', onDisconnected);
       boundDevice = dev;
     }
@@ -135,6 +155,7 @@
       var dev = target || device;
       var server = await dev.gatt.connect();
       var svc = await server.getPrimaryService(HR_SERVICE);
+      detachChar();
       char = await svc.getCharacteristic(HR_CHAR);
       char.addEventListener('characteristicvaluechanged', onValue);
       await char.startNotifications();
@@ -189,6 +210,7 @@
         try {
           await attach(cand);
           if (manual) {
+            detachChar();
             try { if (cand.gatt && cand.gatt.connected) cand.gatt.disconnect(); } catch (e2) {}
             return false;
           }
@@ -212,20 +234,33 @@
       if (!bt) { emit({ status: 'unsupported' }); return false; }
       manual = false;
       retryRun++;
+      var gen = ++connectGen;
       emit({ status: 'connecting', error: null });
       try {
         if (!device) {
-          device = await bt.requestDevice({
+          var selected = await bt.requestDevice({
             filters: [{ services: [HR_SERVICE] }],
             optionalServices: ['battery_service']
           });
+          if (manual || gen !== connectGen) {
+            detachChar();
+            try { if (selected && selected.gatt && selected.gatt.connected) selected.gatt.disconnect(); } catch (e2) {}
+            return false;
+          }
+          device = selected;
           bindDisconnect(device);
         }
         await attach();
+        if (manual || gen !== connectGen) {
+          detachChar();
+          try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e2) {}
+          return false;
+        }
         writeLastDevice(storage, device);
         emit({ status: 'connected', deviceName: device.name || ((root.I18N && root.I18N.isEn && root.I18N.isEn()) ? 'Heart rate monitor' : 'Pulsmätare') });
         return true;
       } catch (e) {
+        if (manual || gen !== connectGen) return false;
         var cancelled = e && e.name === 'NotFoundError';
         emit({ status: cancelled ? 'idle' : 'error', error: cancelled ? null : (e && e.message) || String(e) });
         return false;
@@ -235,14 +270,14 @@
     function disconnect() {
       manual = true;
       retryRun++;
+      connectGen++;
       if (nb && typeof nb.disconnectHeartRate === 'function') {
         try { nb.disconnectHeartRate(); } catch (e) {}
         emit({ status: 'idle', bpm: null, ts: null, rr: [], rrMs: [], hasRR: false });
         return;
       }
-      try { if (char) char.removeEventListener('characteristicvaluechanged', onValue); } catch (e) {}
+      detachChar();
       try { if (device && device.gatt && device.gatt.connected) device.gatt.disconnect(); } catch (e) {}
-      char = null;
       emit({ status: bt ? 'idle' : 'unsupported', bpm: null, ts: null, rr: [], rrMs: [], hasRR: false });
     }
 
@@ -250,8 +285,8 @@
     function forget() {
       var prev = device;
       disconnect();
+      unbindDisconnect();
       device = null;
-      boundDevice = null;
       writeLastDevice(storage, null);
       try { if (prev && typeof prev.forget === 'function') prev.forget(); } catch (e) {}
       emit({ deviceName: null, battery: null });

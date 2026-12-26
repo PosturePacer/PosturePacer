@@ -37,6 +37,13 @@ test('energi hoppas över innan RR', () => {
   assert.strictEqual(p.bpm, 90); assert.deepStrictEqual(p.rr, [1000]);
 });
 test('kontakt förlorad', () => assert.strictEqual(HR.parseHeartRate(dv(0x04, 0)).contact, false));
+test('avklippt DataView hanteras säkert utan krasch', () => {
+  assert.strictEqual(HR.parseHeartRate(dv()).bpm, 0);
+  assert.strictEqual(HR.parseHeartRate(dv(0x00)).bpm, 0);
+  const p16 = HR.parseHeartRate(dv(0x05, 0x2c)); // 16-bit + kontaktstöd men saknar 3:e byte
+  assert.strictEqual(p16.bpm, 0);
+  assert.strictEqual(p16.contact, false);
+});
 
 function mockBluetooth() {
   const listeners = {};
@@ -45,9 +52,16 @@ function mockBluetooth() {
     startNotifications: async () => {}
   };
   const devL = {};
+  let disconnectRemoved = 0;
   const device = {
     name: 'Polar H10 1234',
     addEventListener: (n, f) => { devL[n] = f; },
+    removeEventListener: (n, f) => {
+      if (devL[n] === f) {
+        delete devL[n];
+        if (n === 'gattserverdisconnected') disconnectRemoved++;
+      }
+    },
     gatt: {
       connected: false, connects: 0, failNext: 0,
       connect: async function () {
@@ -66,8 +80,10 @@ function mockBluetooth() {
   let asked = 0, reject = null;
   return {
     device, push: (...b) => listeners.characteristicvaluechanged({ target: { value: dv(...b) } }),
-    drop: () => { device.gatt.connected = false; devL.gattserverdisconnected(); },
-    get asked() { return asked; }, rejectWith(e) { reject = e; },
+    drop: () => { device.gatt.connected = false; if (devL.gattserverdisconnected) devL.gattserverdisconnected({ target: device }); },
+    get asked() { return asked; },
+    get disconnectRemoved() { return disconnectRemoved; },
+    rejectWith(e) { reject = e; },
     requestDevice: async () => { asked++; if (reject) throw reject; return device; }
   };
 }
@@ -140,6 +156,53 @@ test('autoConnect stannar tyst i idle utan fel om ingen enhet svarar', async () 
   assert.strictEqual(await m.autoConnect(), false);
   assert.strictEqual(m.getState().status, 'idle');
   assert.strictEqual(m.getState().error, null);
+});
+test('disconnect under pågående connect lämnar monitorn i idle', async () => {
+  const bt = mockBluetooth();
+  let resolveReq;
+  bt.requestDevice = () => new Promise((res) => { resolveReq = res; });
+  const m = HR.createMonitor({ bluetooth: bt });
+  const p = m.connect();
+  m.disconnect();
+  resolveReq(bt.device);
+  assert.strictEqual(await p, false);
+  assert.strictEqual(m.getState().status, 'idle');
+});
+test('forget tar bort gattserverdisconnected-lyssnaren från gammal enhet', async () => {
+  const bt = mockBluetooth();
+  const m = HR.createMonitor({ bluetooth: bt });
+  await m.connect();
+  m.forget();
+  assert.strictEqual(bt.disconnectRemoved, 1);
+  bt.drop();
+  assert.strictEqual(m.getState().status, 'idle');
+  assert.strictEqual(m.getState().deviceName, null);
+});
+test('nativ BLE ignorerar gamla paket och reconnecting efter manuell disconnect', () => {
+  const hadWindow = Object.prototype.hasOwnProperty.call(globalThis, 'window');
+  const prevWindow = globalThis.window;
+  const fakeWindow = {
+    AndroidBle: {
+      connectHeartRate: () => {},
+      disconnectHeartRate: () => {}
+    }
+  };
+  globalThis.window = fakeWindow;
+  try {
+    const m = HR.createMonitor({ bluetooth: null });
+    fakeWindow.__onNativeBle({ status: 'connected', deviceName: 'Polar H10' });
+    assert.strictEqual(m.getState().status, 'connected');
+    m.disconnect();
+    assert.strictEqual(m.getState().status, 'idle');
+    fakeWindow.__onNativeBle({ packet: Buffer.from([0x00, 88]).toString('base64') });
+    fakeWindow.__onNativeBle({ status: 'reconnecting' });
+    fakeWindow.__onNativeBle({ status: 'connected', deviceName: 'Polar H10' });
+    assert.strictEqual(m.getState().status, 'idle');
+    assert.strictEqual(m.getState().bpm, null);
+  } finally {
+    if (hadWindow) globalThis.window = prevWindow;
+    else delete globalThis.window;
+  }
 });
 
 console.log('Analys');

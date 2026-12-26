@@ -121,6 +121,7 @@ public class MainActivity extends Activity {
     private final LinkedHashMap<String, BluetoothDevice> discoveredHrDevices = new LinkedHashMap<>();
     private AlertDialog blePickerDialog;
     private boolean blePickerScheduled = false;
+    private int bleScanGen = 0;
 
     private BluetoothGatt bikeGatt;
     private BluetoothLeScanner bikeScanner;
@@ -572,12 +573,28 @@ public class MainActivity extends Activity {
             CardioForegroundService.stopActiveService(this);
         }
         try {
+            if (blePickerDialog != null && blePickerDialog.isShowing()) {
+                blePickerDialog.dismiss();
+            }
+        } catch (Exception ignored) {}
+        blePickerDialog = null;
+        try {
+            if (bikePickerDialog != null && bikePickerDialog.isShowing()) {
+                bikePickerDialog.dismiss();
+            }
+        } catch (Exception ignored) {}
+        bikePickerDialog = null;
+        if (mainHandler != null) {
+            mainHandler.removeCallbacksAndMessages(null);
+        }
+        try {
             if (tts != null) {
                 tts.stop();
                 tts.shutdown();
                 tts = null;
             }
         } catch (Exception ignored) {}
+        closeHrGattSafe();
         closeBikeGattSafe();
         super.onDestroy();
     }
@@ -837,9 +854,7 @@ public class MainActivity extends Activity {
                     emitBle("{\"status\":\"error\",\"error\":\"Could not start Bluetooth scan\"}");
                     return;
                 }
-                if (bleScanning) {
-                    try { bleScanner.stopScan(scanCallback); } catch (Exception ignored) {}
-                }
+                stopScanSafe();
                 synchronized (discoveredHrDevices) {
                     discoveredHrDevices.clear();
                     blePickerScheduled = false;
@@ -851,6 +866,7 @@ public class MainActivity extends Activity {
                     blePickerDialog = null;
                 });
                 bleScanning = true;
+                final int scanGen = ++bleScanGen;
                 emitBle("{\"status\":\"connecting\"}");
                 ScanFilter filter = new ScanFilter.Builder()
                         .setServiceUuid(new ParcelUuid(UUID_HR_SERVICE))
@@ -860,13 +876,13 @@ public class MainActivity extends Activity {
                         .build();
                 bleScanner.startScan(Collections.singletonList(filter), settings, scanCallback);
                 mainHandler.postDelayed(() -> {
-                    if (bleScanning) {
+                    if (bleScanning && scanGen == bleScanGen) {
                         int foundCount;
                         synchronized (discoveredHrDevices) {
                             foundCount = discoveredHrDevices.size();
                         }
                         if (foundCount > 0) {
-                            showBleDevicePicker();
+                            showBleDevicePicker(scanGen);
                         } else {
                             stopScanSafe();
                             emitBle("{\"status\":\"error\",\"error\":\"No heart rate monitor found nearby\"}");
@@ -881,15 +897,8 @@ public class MainActivity extends Activity {
         @SuppressLint("MissingPermission")
         @JavascriptInterface
         public void disconnectHeartRate() {
-            stopScanSafe();
+            closeHrGattSafe();
             CardioForegroundService.updateNativePulse(-1);
-            if (bluetoothGatt != null) {
-                try {
-                    bluetoothGatt.disconnect();
-                    bluetoothGatt.close();
-                } catch (Exception ignored) {}
-                bluetoothGatt = null;
-            }
             emitBle("{\"status\":\"idle\"}");
         }
 
@@ -1005,11 +1014,25 @@ public class MainActivity extends Activity {
             try { bleScanner.stopScan(scanCallback); } catch (Exception ignored) {}
         }
         bleScanning = false;
+        bleScanGen++;
     }
 
     @SuppressLint("MissingPermission")
-    private void showBleDevicePicker() {
-        if (!bleScanning) return;
+    private void closeHrGattSafe() {
+        stopScanSafe();
+        BluetoothGatt prev = bluetoothGatt;
+        bluetoothGatt = null;
+        if (prev != null) {
+            try {
+                prev.disconnect();
+                prev.close();
+            } catch (Exception ignored) {}
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void showBleDevicePicker(int expectedGen) {
+        if (!bleScanning || expectedGen != bleScanGen) return;
         stopScanSafe();
         final List<BluetoothDevice> devices;
         synchronized (discoveredHrDevices) {
@@ -1041,10 +1064,8 @@ public class MainActivity extends Activity {
                     .setItems(labels, (dialog, which) -> {
                         if (which >= 0 && which < devices.size()) {
                             BluetoothDevice selected = devices.get(which);
-                            if (bluetoothGatt != null) {
-                                try { bluetoothGatt.close(); } catch (Exception ignored) {}
-                            }
-                            bluetoothGatt = selected.connectGatt(MainActivity.this, true, gattCallback);
+                            closeHrGattSafe();
+                            bluetoothGatt = selected.connectGatt(MainActivity.this, true, gattCallback, BluetoothDevice.TRANSPORT_LE);
                         }
                     })
                     .setNegativeButton(android.R.string.cancel, (dialog, which) -> emitBle("{\"status\":\"idle\"}"))
@@ -1063,6 +1084,7 @@ public class MainActivity extends Activity {
             String addr = device.getAddress();
             if (addr == null) return;
             boolean shouldSchedule = false;
+            final int scanGen = bleScanGen;
             synchronized (discoveredHrDevices) {
                 discoveredHrDevices.put(addr, device);
                 if (!blePickerScheduled) {
@@ -1071,8 +1093,15 @@ public class MainActivity extends Activity {
                 }
             }
             if (shouldSchedule) {
-                mainHandler.postDelayed(() -> showBleDevicePicker(), 2200);
+                mainHandler.postDelayed(() -> showBleDevicePicker(scanGen), 2200);
             }
+        }
+
+        @Override
+        public void onScanFailed(int errorCode) {
+            if (!bleScanning) return;
+            stopScanSafe();
+            emitBle("{\"status\":\"error\",\"error\":\"Bluetooth scan failed (" + errorCode + ")\"}");
         }
     };
 
@@ -1109,6 +1138,7 @@ public class MainActivity extends Activity {
         @SuppressLint("MissingPermission")
         @Override
         public void onConnectionStateChange(BluetoothGatt gatt, int status, int newState) {
+            if (gatt != bluetoothGatt) return;
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 String name = gatt.getDevice() != null && gatt.getDevice().getName() != null
                         ? gatt.getDevice().getName() : "Heart rate monitor";
@@ -1130,6 +1160,7 @@ public class MainActivity extends Activity {
         @SuppressLint("MissingPermission")
         @Override
         public void onServicesDiscovered(BluetoothGatt gatt, int status) {
+            if (gatt != bluetoothGatt || status != BluetoothGatt.GATT_SUCCESS) return;
             BluetoothGattService svc = gatt.getService(UUID_HR_SERVICE);
             if (svc == null) return;
             BluetoothGattCharacteristic ch = svc.getCharacteristic(UUID_HR_CHAR);
@@ -1137,18 +1168,24 @@ public class MainActivity extends Activity {
             gatt.setCharacteristicNotification(ch, true);
             BluetoothGattDescriptor desc = ch.getDescriptor(UUID_CCCD);
             if (desc != null) {
-                desc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
-                gatt.writeDescriptor(desc);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    gatt.writeDescriptor(desc, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                } else {
+                    desc.setValue(BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE);
+                    gatt.writeDescriptor(desc);
+                }
             }
         }
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic) {
+            if (gatt != bluetoothGatt) return;
             handleHrPacket(characteristic, characteristic.getValue());
         }
 
         @Override
         public void onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, byte[] value) {
+            if (gatt != bluetoothGatt) return;
             handleHrPacket(characteristic, value);
         }
     };
