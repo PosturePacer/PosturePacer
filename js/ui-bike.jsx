@@ -59,22 +59,51 @@
     }
   }
 
-  function MiniNumberInput({ label, value, min, max, onChange }) {
+  function ToggleSwitch({ checked, onChange, label }) {
+    return (
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onChange}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+          checked
+            ? 'bg-emerald-500/85 border-emerald-300/60'
+            : 'bg-white/10 border-white/20'
+        }`}
+      >
+        <span
+          className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${
+            checked ? 'translate-x-6' : 'translate-x-1'
+          }`}
+        />
+      </button>
+    );
+  }
+
+  function MiniNumberInput({ label, hint, unit, value, min, max, onChange }) {
     return (
       <label className="flex flex-col gap-1">
-        <span className="text-[9.5px] uppercase tracking-wider text-white/45 font-bold">{label}</span>
-        <input
-          type="number"
-          inputMode="numeric"
-          min={min}
-          max={max}
-          value={value}
-          onChange={(e) => {
-            const v = parseInt(e.target.value, 10);
-            if (!isNaN(v)) onChange(v);
-          }}
-          className="glass-input w-full rounded-[10px] px-2.5 py-1.5 text-xs font-semibold tabular-nums text-white outline-none focus:border-sky-400/50"
-        />
+        <span className="text-[10.5px] font-semibold text-white/75 leading-tight">{label}</span>
+        <div className="relative flex items-center">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={min}
+            max={max}
+            value={value}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10);
+              if (!isNaN(v)) onChange(v);
+            }}
+            className={`glass-input w-full rounded-[10px] px-2.5 py-1.5 text-xs font-semibold tabular-nums text-white outline-none focus:border-sky-400/50 ${unit ? 'pr-9' : ''}`}
+          />
+          {unit && (
+            <span className="pointer-events-none absolute right-2.5 text-[10px] font-mono text-white/40">{unit}</span>
+          )}
+        </div>
+        {hint && <span className="text-[10px] text-white/45 leading-snug">{hint}</span>}
       </label>
     );
   }
@@ -166,19 +195,16 @@
               )}
             </p>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={prefs.enabled}
-            onClick={toggleEnabled}
-            className={`shrink-0 px-3 py-1.5 rounded-full text-[10px] font-bold uppercase tracking-wider border transition-colors ${
-              prefs.enabled
-                ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
-                : 'bg-white/[0.04] border-white/15 text-white/55'
-            }`}
-          >
-            {prefs.enabled ? tr('På', 'On') : tr('Av', 'Off')}
-          </button>
+          <div className="flex items-center gap-2 shrink-0 pt-0.5">
+            <span className={`text-[10px] font-bold uppercase tracking-wider ${prefs.enabled ? 'text-emerald-300' : 'text-white/45'}`}>
+              {prefs.enabled ? tr('På', 'On') : tr('Av', 'Off')}
+            </span>
+            <ToggleSwitch
+              checked={prefs.enabled}
+              onChange={toggleEnabled}
+              label={tr('Aktivera smart cykel (Bluetooth FTMS)', 'Enable smart bike (Bluetooth FTMS)')}
+            />
+          </div>
         </div>
 
         {showAckPrompt && !ack && (
@@ -276,30 +302,107 @@
             </div>
 
             {/* Säkerhetsgränser */}
-            <div className="rounded-[14px] bg-white/[0.03] border border-white/[0.07] p-3 space-y-2.5">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">
-                {tr('Säkerhetsgränser & autostyrning', 'Safety caps & auto-control')}
+            <div className="rounded-[14px] bg-white/[0.03] border border-white/[0.07] p-3.5 space-y-3">
+              <div>
+                <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+                  {tr('Säkerhetsgränser', 'Safety limits')}
+                </div>
+                <p className="text-[10.5px] text-white/45 mt-0.5 leading-snug">
+                  {prefs.controlMode === 'power'
+                    ? tr('Auto-styrningen håller sig alltid inom dessa Watt-gränser.', 'Auto-control will always stay within these Watt limits.')
+                    : tr('Auto-styrningen går aldrig under lägsta eller över högsta motståndsnivå.', 'Auto-control will never go below min or above max resistance level.')}
+                </p>
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <MiniNumberInput label={tr('Min nivå', 'Min level')} value={prefs.minResistance} min={0} max={activePreset.deviceMaxResistance} onChange={(v) => updatePrefs({ minResistance: v })} />
-                <MiniNumberInput label={tr('Max nivå (tak)', 'Max level (cap)')} value={prefs.maxResistance} min={1} max={100} onChange={(v) => updatePrefs({ maxResistance: v })} />
-                <MiniNumberInput label={tr('Min Watt', 'Min Watts')} value={prefs.minWatts} min={0} max={500} onChange={(v) => updatePrefs({ minWatts: v })} />
-                <MiniNumberInput label={tr('Max Watt (tak)', 'Max Watts (cap)')} value={prefs.maxWatts} min={10} max={600} onChange={(v) => updatePrefs({ maxWatts: v })} />
+
+              {prefs.controlMode === 'power' ? (
+                <div className="grid grid-cols-3 gap-2">
+                  <MiniNumberInput
+                    label={tr('Lägsta', 'Min')}
+                    unit="W"
+                    value={prefs.minWatts}
+                    min={0}
+                    max={500}
+                    onChange={(v) => updatePrefs({ minWatts: v })}
+                  />
+                  <MiniNumberInput
+                    label={tr('Högsta (tak)', 'Max (cap)')}
+                    unit="W"
+                    value={prefs.maxWatts}
+                    min={10}
+                    max={600}
+                    onChange={(v) => updatePrefs({ maxWatts: v })}
+                  />
+                  <MiniNumberInput
+                    label={tr('Stegstorlek', 'Step size')}
+                    unit="W"
+                    value={prefs.wattStep}
+                    min={1}
+                    max={50}
+                    onChange={(v) => updatePrefs({ wattStep: v })}
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <MiniNumberInput
+                    label={tr('Lägsta motståndsnivå', 'Min resistance level')}
+                    unit={tr('nivå', 'lvl')}
+                    value={prefs.minResistance}
+                    min={0}
+                    max={activePreset.deviceMaxResistance}
+                    onChange={(v) => updatePrefs({ minResistance: v })}
+                  />
+                  <MiniNumberInput
+                    label={tr('Högsta motståndsnivå (tak)', 'Max resistance level (cap)')}
+                    unit={tr('nivå', 'lvl')}
+                    value={prefs.maxResistance}
+                    min={1}
+                    max={100}
+                    onChange={(v) => updatePrefs({ maxResistance: v })}
+                  />
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-white/[0.06] space-y-2">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-white/55">
+                  {tr('Reaktionstid för Auto HR', 'Auto HR reaction time')}
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <MiniNumberInput
+                    label={tr('Vänta innan ökning', 'Wait before step up')}
+                    hint={tr('Sekunder under målzon innan motståndet ökar 1 steg.', 'Seconds below target zone before increasing 1 step.')}
+                    unit="s"
+                    value={prefs.stepUpSec}
+                    min={5}
+                    max={120}
+                    onChange={(v) => updatePrefs({ stepUpSec: v })}
+                  />
+                  <MiniNumberInput
+                    label={tr('Vänta innan sänkning', 'Wait before step down')}
+                    hint={tr('Sekunder över målzon innan motståndet sänks.', 'Seconds above target zone before lowering.')}
+                    unit="s"
+                    value={prefs.stepDownSec}
+                    min={3}
+                    max={60}
+                    onChange={(v) => updatePrefs({ stepDownSec: v })}
+                  />
+                </div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <MiniNumberInput label={tr('Öka (s)', 'Step up (s)')} value={prefs.stepUpSec} min={5} max={120} onChange={(v) => updatePrefs({ stepUpSec: v })} />
-                <MiniNumberInput label={tr('Sänk (s)', 'Step dn (s)')} value={prefs.stepDownSec} min={3} max={60} onChange={(v) => updatePrefs({ stepDownSec: v })} />
-                <MiniNumberInput label={tr('Watt-steg', 'Watt step')} value={prefs.wattStep} min={1} max={50} onChange={(v) => updatePrefs({ wattStep: v })} />
-              </div>
-              <label className="flex items-center justify-between gap-2 pt-1 cursor-pointer">
-                <span className="text-[11px] text-white/70">{tr('Starta med Auto HR-styrning påslagen', 'Start cardio with Auto HR enabled')}</span>
-                <input
-                  type="checkbox"
+
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/[0.06]">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-white/80">
+                    {tr('Starta med Auto HR påslagen', 'Start cardio with Auto HR on')}
+                  </div>
+                  <div className="text-[10px] text-white/45 leading-snug">
+                    {tr('Annars startar cykeln i manuellt läge tills du slår på Auto HR.', 'Otherwise starts in manual mode until you toggle Auto HR on.')}
+                  </div>
+                </div>
+                <ToggleSwitch
                   checked={prefs.autoDefault}
-                  onChange={(e) => updatePrefs({ autoDefault: e.target.checked })}
-                  className="accent-emerald-400 w-4 h-4"
+                  onChange={() => updatePrefs({ autoDefault: !prefs.autoDefault })}
+                  label={tr('Starta med Auto HR påslagen', 'Start cardio with Auto HR on')}
                 />
-              </label>
+              </div>
             </div>
 
             {/* Anslutning */}
