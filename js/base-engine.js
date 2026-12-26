@@ -77,7 +77,7 @@
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
 
-  function todayStr() { return localDateStr(new Date()); }
+  function todayStr() { return localDateStr((root.DayBoundary ? root.DayBoundary.now() : new Date())); }
 
   function parseDate(s) {
     var p = String(s || '').split('-').map(Number);

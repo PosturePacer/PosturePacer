@@ -1,0 +1,10 @@
+const assert = require('assert');
+const DB = require('../js/day-boundary.js');
+DB._setOverride(3);
+const f = (d) => d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+assert.strictEqual(f(DB.shift(new Date(2026, 0, 2, 1, 30))), '2026-1-1');
+assert.strictEqual(f(DB.shift(new Date(2026, 0, 2, 3, 0))), '2026-1-2');
+DB._setOverride(0);
+assert.strictEqual(f(DB.shift(new Date(2026, 0, 2, 0, 5))), '2026-1-2');
+assert.ok(DB.msUntilNextBoundary() > 0);
+console.log('day-boundary ok');

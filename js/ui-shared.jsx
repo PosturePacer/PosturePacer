@@ -556,9 +556,11 @@
 
   function formatShortDate(iso) {
     if (!iso) return '';
-    const d = new Date(iso);
+    const DB = window.DayBoundary;
+    let d = new Date(iso);
     if (isNaN(d.getTime())) return '';
-    const now = new Date();
+    if (DB) d = DB.shift(d);
+    const now = DB ? DB.now() : new Date();
     if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate()) return tr('Idag', 'Today');
     return d.toLocaleDateString(I18N ? I18N.locale() : 'sv-SE', { day: 'numeric', month: 'short' });
   }

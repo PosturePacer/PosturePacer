@@ -12,7 +12,7 @@
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function toDateStr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseDate(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
-  function todayStr() { return toDateStr(new Date()); }
+  function todayStr() { return toDateStr((root.DayBoundary ? root.DayBoundary.now() : new Date())); }
   function addDays(s, n) { var d = parseDate(s); d.setDate(d.getDate() + n); return toDateStr(d); }
   function diffDays(a, b) { return Math.round((parseDate(b) - parseDate(a)) / 86400000); }
 

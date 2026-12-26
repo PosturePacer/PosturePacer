@@ -204,7 +204,7 @@
     var d = new Date(+p[0], +p[1] - 1, +p[2]);
     return isNaN(d.getTime()) ? null : d;
   }
-  function todayStr() { return toDateStr(new Date()); }
+  function todayStr() { return toDateStr((root.DayBoundary ? root.DayBoundary.now() : new Date())); }
   function addDays(s, n) { var d = parseDate(s) || new Date(); d.setDate(d.getDate() + n); return toDateStr(d); }
   function diffDays(a, b) {
     var da = parseDate(a), db = parseDate(b);

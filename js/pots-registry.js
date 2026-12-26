@@ -357,6 +357,7 @@
   function localDayKey(iso) {
     var d = new Date(iso);
     if (isNaN(d.getTime())) return '';
+    if (root.DayBoundary) d = root.DayBoundary.shift(d);
     return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
   }
 
@@ -657,7 +658,7 @@
         id: id,
         date: date,
         ts: dObj.getTime(),
-        dayKey: ymdKey(dObj),
+        dayKey: ymdKey(root.DayBoundary ? root.DayBoundary.shift(dObj) : dObj),
         name: displayName,
         category: cls.category,
         categoryLabel: cls.categoryLabel,
