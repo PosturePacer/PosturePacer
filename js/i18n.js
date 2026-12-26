@@ -131,7 +131,8 @@
     'Gummisnoddar': 'Rubber bands',
     'Gummiband / Vikt': 'Resistance band / Weight',
     'Korsade band': 'Crossed bands',
-    'Blått band + Remmar': 'Blue band + Straps'
+    'Blått band + Remmar': 'Blue band + Straps',
+    'Yogablock': 'Yoga block'
   };
 
   var POSTURE_EN = {
@@ -853,6 +854,21 @@
     if (name === 'ADaPT: Crosstrainer') return 'ADaPT: Elliptical';
     if (name === 'ADaPT: Gång') return 'ADaPT: Walking';
     if (name === 'Pass LJ: Ljumske') return 'Groin Prep';
+    if (name === 'Styrka') return 'Strength';
+    if (name === 'Övrigt pass') return 'Other workout';
+    var actMap = {
+      Cykling: 'Cycling',
+      Rodd: 'Rowing',
+      Crosstrainer: 'Elliptical',
+      'Gång': 'Walking'
+    };
+    var pm = /^(Basbyggare|Fri kondition):\s*(Cykling|Rodd|Crosstrainer|Gång)$/.exec(name);
+    if (pm) return (pm[1] === 'Basbyggare' ? 'Base Builder: ' : 'Open Cardio: ') + actMap[pm[2]];
+    var lm = /^(CHOP|ADaPT|Bas|Fri)\s+(Cykling|Rodd|Crosstrainer|Gång)$/.exec(name);
+    if (lm) {
+      var prefix = lm[1] === 'Bas' ? 'Base' : lm[1] === 'Fri' ? 'Open' : lm[1];
+      return prefix + ' ' + actMap[lm[2]];
+    }
     return name;
   }
 
@@ -1112,8 +1128,8 @@
     if (tag === 'Återhämtning') return 'Recovery';
     m = /^Månad (\d+)$/.exec(tag);
     if (m) return 'Month ' + m[1];
-    m = /^Nivå (\d+\/\d+)$/.exec(tag);
-    if (m) return 'Level ' + m[1];
+    m = /^Nivå (\d+)\/(\d+)(?: · (.+))?$/.exec(tag);
+    if (m) return 'Level ' + m[1] + '/' + m[2] + (m[3] ? ' · ' + (LEVEL_EN[Number(m[1])] || m[3]) : '');
     m = /^(\d+) varv$/.exec(tag);
     if (m) return m[1] + ' rounds';
     return tag;

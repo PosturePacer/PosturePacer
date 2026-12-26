@@ -177,6 +177,23 @@ test('walking activity and ADaPT pass names translate cleanly to English', () =>
   assert.strictEqual(I18N.txDifficultyTag('Upprätt'), 'Upright');
   assert.strictEqual(I18N.txDifficultyTag('Månad 4'), 'Month 4');
   assert.strictEqual(I18N.txDifficultyTag('Nivå 4/8'), 'Level 4/8');
+  assert.strictEqual(I18N.txDifficultyTag('Nivå 2/8 · Lätt'), 'Level 2/8 · Light');
+  assert.strictEqual(I18N.txDifficultyTag('Nivå 5/8 · Utmanande'), 'Level 5/8 · Challenging');
+  I18N.setLang('sv');
+});
+
+test('Base Builder, Open Cardio, classifySession labels, and Yogablock translate cleanly to English', () => {
+  I18N.setLang('en');
+  assert.strictEqual(I18N.txPassName('Basbyggare: Cykling'), 'Base Builder: Cycling');
+  assert.strictEqual(I18N.txPassName('Fri kondition: Gång'), 'Open Cardio: Walking');
+  assert.strictEqual(I18N.txPassName('CHOP Cykling'), 'CHOP Cycling');
+  assert.strictEqual(I18N.txPassName('ADaPT Rodd'), 'ADaPT Rowing');
+  assert.strictEqual(I18N.txPassName('Bas Crosstrainer'), 'Base Elliptical');
+  assert.strictEqual(I18N.txPassName('Fri Cykling'), 'Open Cycling');
+  assert.strictEqual(I18N.txPassName('Styrka'), 'Strength');
+  assert.strictEqual(I18N.txPassName('Övrigt pass'), 'Other workout');
+  assert.strictEqual(I18N.txRoutineTitle('Stretch efter Basbyggare: Cykling'), 'Stretch after Base Builder: Cycling');
+  assert.strictEqual(I18N.txEquipment('Yogablock'), 'Yoga block');
   I18N.setLang('sv');
 });
 

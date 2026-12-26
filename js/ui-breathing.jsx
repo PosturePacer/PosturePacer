@@ -4027,7 +4027,7 @@
                 <div className="grid grid-cols-2 gap-1.5 text-[11px] text-white/75">
                   <div><span className="text-sky-300 font-mono mr-1">1.</span>{tr('Landning & position', 'Posture & grounding')}</div>
                   <div><span className="text-sky-300 font-mono mr-1">2.</span>{tr('Hand på bröst & mage', 'Chest & belly check')}</div>
-                  <div><span className="text-sky-300 font-mono mr-1">3.</span>{tr('Lätt & tyst volym (~70%)', 'Light & quiet volume')}</div>
+                  <div><span className="text-sky-300 font-mono mr-1">3.</span>{tr('Lätt & tyst volym (~70%)', 'Light & quiet volume (~70%)')}</div>
                   <div><span className="text-emerald-300 font-mono mr-1">4–6.</span>{tr('Mjuk rytm 10 → 8 → 6/m', 'Step-down 10 → 8 → 6/m')}</div>
                 </div>
               </div>

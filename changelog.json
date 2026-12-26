@@ -61,6 +61,14 @@
   "web": [
     {
       "date": "2026-12-26",
+      "title": "English translation fixes across workout UI and history",
+      "notes": [
+        "Translated remaining Swedish strings in the workout view (ACTIVE ring label, quick settings modal, loading state, system notification messages, and pass remove/restore dialogs).",
+        "Fixed history difficulty badges for strength levels (e.g. Level 2/8 · Light) and added missing English mappings for Base Builder, Open Cardio, session filter labels, and Yoga block equipment."
+      ]
+    },
+    {
+      "date": "2026-12-26",
       "title": "Hardened backup, restore, and local storage",
       "notes": [
         "Backup restore now validates every key strictly, clears stale in-flight sessions, rolls back atomically if storage is full, and shows ADaPT, Base Builder, and smart bike data in the backup summary.",
