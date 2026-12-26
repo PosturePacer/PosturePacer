@@ -1,13 +1,13 @@
 {
-  "versionCode": 44,
-  "versionName": "2.0.43",
+  "versionCode": 45,
+  "versionName": "2.0.44",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "d58d76c0caac08bdb90108bc881e6ff222c7fcd18d2d4c44a2649984bac15a6a",
+  "apkSha256": "c07c215c327dfdf5debeb92c4a30077dc017c904e731bb9fce3bd65286960423",
   "notes": {
     "en": [
-      "Fixed Android notification localization for English and Swedish, including segment and workout alert banners.",
-      "Automatically dismiss stale alert banners when returning to the app or stopping a session, and refresh notification permission status on resume.",
-      "Guarded native notification posts against runtime permission revocation."
+      "Improved Polar H10 Bluetooth reliability by connecting over explicit BLE transport (TRANSPORT_LE) and using Android 13+ descriptor writes.",
+      "Fixed stale Bluetooth disconnect and scan-timeout races that could show a false reconnecting state after disconnecting or switching sensors.",
+      "Cleaned up heart rate GATT connections, BLE scans, and picker dialogs when the app activity is destroyed."
     ]
   }
 }
