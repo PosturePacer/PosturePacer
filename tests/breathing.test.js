@@ -594,6 +594,58 @@ test('createLiveWaveTracker bevarar äkta 6/min RSA-våg och anpassar sig vid ve
   assert.ok(standState.displayBpm >= 98, `ska följa verklig pulsökning vid uppresning, fick ${standState.displayBpm}`);
 });
 
+test('load() sanerar korrupt JSON, array-rot, trasig activePace/prefs/rfResult och null-poster', () => {
+  const m = {};
+  const st = { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } };
+  for (const bad of ['{trasig', 'null', '[]', '99']) {
+    st.setItem(BP.STORAGE_KEY, bad);
+    const loaded = BP.load(st);
+    assert.strictEqual(loaded.activePace.bpm, 6);
+    assert.deepStrictEqual(loaded.sessions, []);
+  }
+  st.setItem(BP.STORAGE_KEY, JSON.stringify({
+    activePace: { inhaleSec: -1, exhaleSec: 'bad' },
+    rfResult: ['bad'],
+    rhythmLabResult: 'bad',
+    prefs: ['not-obj'],
+    rfHistory: [null, 'x', { id: 'r1', bpm: 5.5 }],
+    customPresets: [null, { id: 'c1', name: 'Calm' }],
+    sessions: [null, 42, { id: 's1', durationSec: 300 }]
+  }));
+  const loaded = BP.load(st);
+  assert.strictEqual(loaded.activePace.bpm, 6);
+  assert.strictEqual(loaded.rfResult, null);
+  assert.strictEqual(loaded.rhythmLabResult, null);
+  assert.strictEqual(loaded.prefs.ieStyle, BP.DEFAULT_PREFS.ieStyle);
+  assert.strictEqual(loaded.rfHistory.length, 1);
+  assert.strictEqual(loaded.customPresets.length, 1);
+  assert.strictEqual(loaded.sessions.length, 1);
+});
+
+test('save() trimmar gamla sparklines och sessioner vid QuotaExceededError', () => {
+  const m = {};
+  let limit = 2500;
+  const st = {
+    getItem: (k) => (k in m ? m[k] : null),
+    setItem: (k, v) => {
+      if (String(v).length > limit) throw new Error('QuotaExceededError');
+      m[k] = String(v);
+    }
+  };
+  const data = BP.defaultState();
+  data.rfHistory = Array.from({ length: 12 }, (_, i) => ({
+    id: 'r' + i,
+    bpm: 5.5,
+    candidates: [{ rateBpm: 5.5, sparkline: Array.from({ length: 40 }, () => 72) }]
+  }));
+  data.sessions = Array.from({ length: 40 }, (_, i) => ({ id: 's' + i, durationSec: 300 }));
+  assert.ok(JSON.stringify(data).length > limit);
+  assert.strictEqual(BP.save(st, data), true);
+  const saved = BP.load(st);
+  assert.ok(saved.rfHistory.length >= 3 && saved.rfHistory.length < 12);
+  assert.ok(saved.sessions.length >= 10 && saved.sessions.length < 40);
+});
+
 setTimeout(() => {
   console.log(`\n${passed} lyckades, ${failed} misslyckades`);
   process.exit(failed ? 1 : 0);

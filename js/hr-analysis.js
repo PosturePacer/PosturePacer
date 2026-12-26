@@ -162,7 +162,25 @@
 
   // Samlar pulsen i hinkar om SAMPLE_SEC sekunder av passtid (pauser räknas inte).
   function createRecorder(restore) {
-    var b = restore && restore.buckets ? restore.buckets : {};
+    var b = {};
+    if (restore && typeof restore === 'object' && !Array.isArray(restore) && restore.buckets && typeof restore.buckets === 'object' && !Array.isArray(restore.buckets)) {
+      Object.keys(restore.buckets).forEach(function (k) {
+        var kn = Number(k);
+        var x = restore.buckets[k];
+        if (!Number.isInteger(kn) || kn < 0) return;
+        if (!x || typeof x !== 'object' || Array.isArray(x)) return;
+        if (!Number.isFinite(x.n) || x.n <= 0 || !Number.isFinite(x.sum) || !Number.isFinite(x.max) || !Number.isFinite(x.min)) return;
+        b[kn] = {
+          n: x.n,
+          sum: x.sum,
+          max: x.max,
+          min: x.min,
+          zone: typeof x.zone === 'string' ? x.zone : null,
+          status: typeof x.status === 'string' ? x.status : null,
+          label: typeof x.label === 'string' ? x.label.slice(0, 90) : null
+        };
+      });
+    }
     return {
       add: function (elapsedSec, bpm, meta) {
         if (!bpm || bpm < 30 || bpm > 250) return;

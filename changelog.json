@@ -61,6 +61,15 @@
   "web": [
     {
       "date": "2026-12-26",
+      "title": "Hardened backup, restore, and local storage",
+      "notes": [
+        "Backup restore now validates every key strictly, clears stale in-flight sessions, rolls back atomically if storage is full, and shows ADaPT, Base Builder, and smart bike data in the backup summary.",
+        "Reduced local storage footprint by ~83 KB per save, added automatic cleanup of orphaned routine snapshots, and added quota-resilient saving for breathing history.",
+        "Hardened all program, HR, breathing, and settings loaders against corrupted or malformed local storage data, and ensured smart bike settings prompt cleanly for per-device confirmation after restore."
+      ]
+    },
+    {
+      "date": "2026-12-26",
       "title": "Experimental Bluetooth FTMS smart bike control",
       "notes": [
         "Added optional opt-in Bluetooth FTMS (0x1826) support with an unofficial Tunturi Signature E50 preset and a generic FTMS profile (off by default, behind an experimental safety acknowledgment).",

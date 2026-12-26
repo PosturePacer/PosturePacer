@@ -971,7 +971,7 @@
     const [timer, setTimer] = useState(() => {
       try {
         const saved = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
-        if (saved && saved.idx === day.index && saved.code === day.cardio.code) {
+        if (saved && typeof saved === 'object' && !Array.isArray(saved) && saved.idx === day.index && saved.code === day.cardio.code && Number.isFinite(saved.offset) && saved.offset >= 0 && (!saved.running || Number.isFinite(saved.resumedAt))) {
           return {
             id: window.ChopStretch.newSessionId(),
             activity: defaultActivity,
@@ -1113,7 +1113,7 @@
       let restore = null;
       try {
         const sv = JSON.parse(localStorage.getItem(HR_SESSION_KEY) || 'null');
-        if (sv && sv.idx === day.index && sv.code === day.cardio.code) restore = sv.rec;
+        if (sv && typeof sv === 'object' && !Array.isArray(sv) && sv.idx === day.index && sv.code === day.cardio.code) restore = sv.rec;
       } catch (e) {}
       recRef.current = HR.createRecorder(restore);
     }

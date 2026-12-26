@@ -1756,7 +1756,7 @@
       var raw = st && st.getItem(STORAGE_KEY);
       if (raw) {
         var saved = JSON.parse(raw);
-        if (saved && typeof saved === 'object') {
+        if (saved && typeof saved === 'object' && !Array.isArray(saved)) {
           base = Object.assign(base, saved);
           base.stage = clampStage(base.stage);
           var info = getStage(base.stage);
@@ -1774,21 +1774,40 @@
           base.lastAutoBase = null;
           base.autoMatchStrengthPostures = saved.autoMatchStrengthPostures !== false;
           base.strengthHrAlert = saved.strengthHrAlert !== false;
+          var isDateStr = function (v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); };
+          base.startedAt = isDateStr(saved.startedAt) ? saved.startedAt : null;
+          base.stageEnteredAt = isDateStr(saved.stageEnteredAt) ? saved.stageEnteredAt : null;
+          base.lastSessionDate = isDateStr(saved.lastSessionDate) ? saved.lastSessionDate : null;
           var loadedGoals = weeklyGoalsFor({
             weeklyCardioGoal: saved.weeklyCardioGoal,
             weeklyStrengthGoal: saved.weeklyStrengthGoal
           });
           base.weeklyCardioGoal = loadedGoals.cardioGoal;
           base.weeklyStrengthGoal = loadedGoals.strengthGoal;
-          base.restingHrByStage = (saved.restingHrByStage && typeof saved.restingHrByStage === 'object') ? saved.restingHrByStage : {};
-          base.measuredAtByStage = (saved.measuredAtByStage && typeof saved.measuredAtByStage === 'object') ? saved.measuredAtByStage : {};
+          var rhrMap = {};
+          if (saved.restingHrByStage && typeof saved.restingHrByStage === 'object' && !Array.isArray(saved.restingHrByStage)) {
+            ['0', '1', '2', '3', '4'].forEach(function (sk) {
+              var cleanRhr = sanitizeRhr(saved.restingHrByStage[sk]);
+              if (cleanRhr != null) rhrMap[sk] = cleanRhr;
+            });
+          }
+          base.restingHrByStage = rhrMap;
+          var measMap = {};
+          if (saved.measuredAtByStage && typeof saved.measuredAtByStage === 'object' && !Array.isArray(saved.measuredAtByStage)) {
+            Object.keys(saved.measuredAtByStage).forEach(function (sk) {
+              if (typeof saved.measuredAtByStage[sk] === 'string') measMap[sk] = saved.measuredAtByStage[sk];
+            });
+          }
+          base.measuredAtByStage = measMap;
           base.restingHrHistory = Array.isArray(saved.restingHrHistory)
             ? saved.restingHrHistory
               .filter(function (x) { return x && sanitizeRhr(x.bpm) != null && x.date; })
               .map(function (x) { return { date: String(x.date).slice(0, 10), stage: clampStage(x.stage), bpm: sanitizeRhr(x.bpm) }; })
               .slice(0, MAX_RHR_HISTORY)
             : [];
-          base.log = Array.isArray(saved.log) ? saved.log.slice(0, MAX_LOG) : [];
+          base.log = Array.isArray(saved.log)
+            ? saved.log.filter(function (x) { return x && typeof x === 'object' && !Array.isArray(x); }).slice(0, MAX_LOG)
+            : [];
         }
       }
     } catch (e) {}

@@ -121,8 +121,10 @@
     const connected = bikeState.status === 'connected';
     const busy = bikeState.status === 'connecting';
 
+    const isActive = !!(prefs.enabled && ack);
+
     const toggleEnabled = () => {
-      if (prefs.enabled) {
+      if (isActive) {
         updatePrefs({ enabled: false });
         if (connected) bike.disconnect();
         return;
@@ -196,16 +198,25 @@
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0 pt-0.5">
-            <span className={`text-[10px] font-bold uppercase tracking-wider ${prefs.enabled ? 'text-emerald-300' : 'text-white/45'}`}>
-              {prefs.enabled ? tr('På', 'On') : tr('Av', 'Off')}
+            <span className={`text-[10px] font-bold uppercase tracking-wider ${isActive ? 'text-emerald-300' : 'text-white/45'}`}>
+              {isActive ? tr('På', 'On') : tr('Av', 'Off')}
             </span>
             <ToggleSwitch
-              checked={prefs.enabled}
+              checked={isActive}
               onChange={toggleEnabled}
               label={tr('Aktivera smart cykel (Bluetooth FTMS)', 'Enable smart bike (Bluetooth FTMS)')}
             />
           </div>
         </div>
+
+        {prefs.enabled && !ack && !showAckPrompt && (
+          <div className="text-[11px] text-amber-200/90 bg-amber-500/10 border border-amber-400/25 rounded-[12px] px-3 py-2 leading-snug">
+            {tr(
+              'Sparade cykelinställningar har återställts. Slå på reglaget ovan för att bekräfta experimentellt läge på den här enheten.',
+              'Saved bike settings were restored. Turn on the switch above to confirm experimental mode on this device.'
+            )}
+          </div>
+        )}
 
         {showAckPrompt && !ack && (
           <div className="rounded-[16px] bg-amber-500/[0.08] border border-amber-400/30 p-3.5 space-y-3">

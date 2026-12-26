@@ -508,6 +508,23 @@
     };
   }
 
+  function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+  function stripOlderSparklines(data) {
+    if (!isPlainObj(data) || !Array.isArray(data.rfHistory)) return data;
+    var nextHist = data.rfHistory.map(function (entry, i) {
+      if (i === 0 || !isPlainObj(entry) || !Array.isArray(entry.candidates)) return entry;
+      var nextCands = entry.candidates.map(function (c) {
+        if (!isPlainObj(c) || !Array.isArray(c.sparkline) || !c.sparkline.length) return c;
+        var copy = Object.assign({}, c);
+        delete copy.sparkline;
+        return copy;
+      });
+      return Object.assign({}, entry, { candidates: nextCands });
+    });
+    return Object.assign({}, data, { rfHistory: nextHist });
+  }
+
   function load(s) {
     var def = defaultState();
     try {
@@ -516,34 +533,61 @@
       var raw = st.getItem(STORAGE_KEY);
       if (!raw) return def;
       var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return def;
+      if (!isPlainObj(parsed)) return def;
+      var ap = parsed.activePace;
+      var validPace = isPlainObj(ap) && Number.isFinite(Number(ap.inhaleSec)) && Number(ap.inhaleSec) > 0 && Number.isFinite(Number(ap.exhaleSec)) && Number(ap.exhaleSec) > 0;
       return {
         version: 1,
-        mechanicsDoneAt: parsed.mechanicsDoneAt || null,
-        lastGentlePauseSec: typeof parsed.lastGentlePauseSec === 'number' ? parsed.lastGentlePauseSec : null,
-        activePace: parsed.activePace && parsed.activePace.inhaleSec ? parsed.activePace : def.activePace,
-        rfResult: parsed.rfResult || null,
-        rfHistory: Array.isArray(parsed.rfHistory) ? parsed.rfHistory.slice(0, MAX_RF_HISTORY) : [],
-        rhythmLabResult: parsed.rhythmLabResult || null,
-        customPresets: Array.isArray(parsed.customPresets) ? parsed.customPresets.slice(0, MAX_CUSTOM_PRESETS) : [],
-        prefs: Object.assign({}, DEFAULT_PREFS, parsed.prefs || {}),
-        sessions: Array.isArray(parsed.sessions) ? parsed.sessions.slice(0, MAX_SESSIONS) : []
+        mechanicsDoneAt: typeof parsed.mechanicsDoneAt === 'string' ? parsed.mechanicsDoneAt : null,
+        lastGentlePauseSec: typeof parsed.lastGentlePauseSec === 'number' && isFinite(parsed.lastGentlePauseSec) ? parsed.lastGentlePauseSec : null,
+        activePace: validPace ? ap : def.activePace,
+        rfResult: isPlainObj(parsed.rfResult) ? parsed.rfResult : null,
+        rfHistory: Array.isArray(parsed.rfHistory) ? parsed.rfHistory.filter(isPlainObj).slice(0, MAX_RF_HISTORY) : [],
+        rhythmLabResult: isPlainObj(parsed.rhythmLabResult) ? parsed.rhythmLabResult : null,
+        customPresets: Array.isArray(parsed.customPresets) ? parsed.customPresets.filter(isPlainObj).slice(0, MAX_CUSTOM_PRESETS) : [],
+        prefs: Object.assign({}, DEFAULT_PREFS, isPlainObj(parsed.prefs) ? parsed.prefs : {}),
+        sessions: Array.isArray(parsed.sessions) ? parsed.sessions.filter(isPlainObj).slice(0, MAX_SESSIONS) : []
       };
     } catch (e) {
       return def;
     }
   }
 
+  function tryWrite(st, payload) {
+    st.setItem(STORAGE_KEY, JSON.stringify(payload));
+    if (root && root.POTSBackup && typeof root.POTSBackup.syncToNative === 'function') {
+      root.POTSBackup.syncToNative(st);
+    }
+    return true;
+  }
+
   function save(s, data) {
+    var st = store(s);
+    if (!st) return false;
     try {
-      var st = store(s);
-      if (!st) return false;
-      st.setItem(STORAGE_KEY, JSON.stringify(data));
-      if (root && root.POTSBackup && typeof root.POTSBackup.syncToNative === 'function') {
-        root.POTSBackup.syncToNative(st);
-      }
-      return true;
+      return tryWrite(st, data);
     } catch (e) {
+      var trimmed = stripOlderSparklines(data);
+      try {
+        return tryWrite(st, trimmed);
+      } catch (e2) {}
+      var sessions = Array.isArray(trimmed && trimmed.sessions) ? trimmed.sessions : [];
+      var rfHistory = Array.isArray(trimmed && trimmed.rfHistory) ? trimmed.rfHistory : [];
+      var nextSessLen = sessions.length;
+      var nextRfLen = rfHistory.length;
+      for (var attempt = 0; attempt < 6; attempt++) {
+        var changed = false;
+        if (nextSessLen > 10) { nextSessLen = Math.max(10, Math.floor(nextSessLen / 2)); changed = true; }
+        if (nextRfLen > 3) { nextRfLen = Math.max(3, Math.floor(nextRfLen / 2)); changed = true; }
+        if (!changed) break;
+        trimmed = Object.assign({}, trimmed, {
+          sessions: sessions.slice(0, nextSessLen),
+          rfHistory: rfHistory.slice(0, nextRfLen)
+        });
+        try {
+          return tryWrite(st, trimmed);
+        } catch (e3) {}
+      }
       return false;
     }
   }

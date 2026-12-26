@@ -40,7 +40,12 @@
       var st = s || (root && root.localStorage);
       if (!st) return null;
       var raw = st.getItem(LAST_DEV_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      var id = typeof parsed.id === 'string' ? parsed.id : null;
+      var name = typeof parsed.name === 'string' ? parsed.name : null;
+      return (id !== null || name !== null) ? { id: id, name: name } : null;
     } catch (e) { return null; }
   }
 
@@ -264,7 +269,7 @@
   var shared = null;
   function getMonitor() { return shared || (shared = createMonitor()); }
 
-  var api = { parseHeartRate: parseHeartRate, createMonitor: createMonitor, getMonitor: getMonitor, isSupported: isSupported };
+  var api = { parseHeartRate: parseHeartRate, createMonitor: createMonitor, getMonitor: getMonitor, isSupported: isSupported, readLastDevice: readLastDevice };
   root.HR = Object.assign(root.HR || {}, api);
   if (typeof module !== 'undefined' && module.exports) module.exports = root.HR;
 })(typeof window !== 'undefined' ? window : globalThis);

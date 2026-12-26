@@ -175,25 +175,53 @@
     return 'upcoming';
   }
 
-  function load() {
+  function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function isDateStr(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+
+  function load(storage) {
     var base = defaultState();
     try {
-      var raw = root.localStorage && root.localStorage.getItem(STORAGE_KEY);
+      var st = storage || root.localStorage;
+      var raw = st && st.getItem(STORAGE_KEY);
       if (raw) {
         var saved = JSON.parse(raw);
-        base = Object.assign(base, saved);
-        base.zones = Object.assign({}, CHOP.DEFAULT_ZONES, saved.zones || {});
-        base.done = saved.done || {};
+        if (isPlainObj(saved)) {
+          base.version = 1;
+          base.started = !!saved.started;
+          var idxNum = Number(saved.idx);
+          base.idx = Number.isInteger(idxNum) && idxNum >= 0 && idxNum <= CHOP.DAYS.length ? idxNum : 0;
+          base.activeFrom = isDateStr(saved.activeFrom) ? saved.activeFrom : null;
+          base.lastTrainingDate = isDateStr(saved.lastTrainingDate) ? saved.lastTrainingDate : null;
+          if (isDateStr(saved.startedAt)) base.startedAt = saved.startedAt;
+          base.betaBlocker = typeof saved.betaBlocker === 'boolean' ? saved.betaBlocker : base.betaBlocker;
+          var done = {};
+          if (isPlainObj(saved.done)) {
+            Object.keys(saved.done).forEach(function (k) {
+              if (isPlainObj(saved.done[k])) done[k] = Object.assign({}, saved.done[k]);
+            });
+          }
+          base.done = done;
+          base.log = Array.isArray(saved.log) ? saved.log.filter(isPlainObj).slice(0, 300) : [];
+          var zones = Object.assign({}, CHOP.DEFAULT_ZONES);
+          if (isPlainObj(saved.zones)) {
+            Object.keys(CHOP.DEFAULT_ZONES).forEach(function (zk) {
+              var zv = Number(saved.zones[zk]);
+              if (Number.isFinite(zv) && zv > 0) zones[zk] = zv;
+            });
+          }
+          base.zones = zones;
+        }
       }
     } catch (e) {}
     return base;
   }
 
-  function save(state) {
+  function save(state, storage) {
     try {
-      if (root.localStorage) {
-        root.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-        if (root.POTSBackup && root.POTSBackup.syncToNative) root.POTSBackup.syncToNative(root.localStorage);
+      var st = storage || root.localStorage;
+      if (st) {
+        st.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (!storage && root.POTSBackup && root.POTSBackup.syncToNative) root.POTSBackup.syncToNative(st);
       }
     } catch (e) {}
   }

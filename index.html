@@ -1383,25 +1383,25 @@
 
     <!-- 8-månadersprogrammet & stegbaserat ADaPT (se AGENTS.md). ui-*.jsx måste laddas före huvudskriptet. -->
     <script defer src="js/chop-program.js?v=8"></script>
-    <script defer src="js/hr-bluetooth.js?v=7"></script>
-    <script defer src="js/hr-analysis.js?v=8"></script>
-    <script defer src="js/hr-log.js?v=10"></script>
-    <script defer src="js/bike-ftms.js?v=1"></script>
+    <script defer src="js/hr-bluetooth.js?v=8"></script>
+    <script defer src="js/hr-analysis.js?v=9"></script>
+    <script defer src="js/hr-log.js?v=11"></script>
+    <script defer src="js/bike-ftms.js?v=2"></script>
     <script defer src="js/bike-hr-controller.js?v=1"></script>
-    <script defer src="js/backup.js?v=14"></script>
+    <script defer src="js/backup.js?v=15"></script>
     <script defer src="js/breathing-dsp.js?v=6"></script>
-    <script defer src="js/breathing-protocols.js?v=12"></script>
-    <script defer src="js/chop-engine.js?v=3"></script>
-    <script defer src="js/adapt-engine.js?v=21"></script>
-    <script defer src="js/base-engine.js?v=2"></script>
+    <script defer src="js/breathing-protocols.js?v=13"></script>
+    <script defer src="js/chop-engine.js?v=4"></script>
+    <script defer src="js/adapt-engine.js?v=22"></script>
+    <script defer src="js/base-engine.js?v=3"></script>
     <script defer src="js/custom-passes.js?v=13"></script>
     <script defer src="js/jsx-loader.js?v=1"></script>
-    <script type="text/babel" src="js/ui-shared.jsx?v=36"></script>
+    <script type="text/babel" src="js/ui-shared.jsx?v=37"></script>
     <script type="text/babel" src="js/ui-hr.jsx?v=14"></script>
-    <script type="text/babel" src="js/ui-bike.jsx?v=2"></script>
+    <script type="text/babel" src="js/ui-bike.jsx?v=3"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=41"></script>
     <script type="text/babel" src="js/ui-adapt.jsx?v=39"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=63"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=64"></script>
     <script type="text/babel" src="js/ui-base.jsx?v=5"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=8"></script>
     <script type="text/babel" src="js/ui-breathing.jsx?v=61"></script>
@@ -1414,7 +1414,7 @@
           var rawPots = localStorage.getItem('pots_v109');
           if (rawPots) {
             var p = JSON.parse(rawPots);
-            if (p && p.settings && Array.isArray(p.settings.workoutHistory)) {
+            if (p && typeof p === 'object' && !Array.isArray(p) && p.settings && typeof p.settings === 'object' && Array.isArray(p.settings.workoutHistory)) {
               p.settings.workoutHistory = p.settings.workoutHistory.filter(function (w) {
                 return !(w && String(w.id || '').indexOf('demo_') === 0);
               });
@@ -1454,21 +1454,66 @@
         const { EXERCISE_BANK, PASSES, ALL_UNIQUE_IDS, getPass3Ids } = POTS;
 
         // --- HJÄLPFUNKTIONER ---
+        const isPlainObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
         const loadState = (key, defaultVal) => {
           try {
             const saved = localStorage.getItem(key);
-            if (saved) return JSON.parse(saved);
+            if (saved) {
+              const parsed = JSON.parse(saved);
+              if (isPlainObj(defaultVal)) {
+                return isPlainObj(parsed) ? parsed : defaultVal;
+              }
+              return parsed;
+            }
           } catch (e) {}
           return defaultVal;
         };
 
-        const saveState = (key, val) => {
+        const readActiveTimerId = () => {
           try {
-            localStorage.setItem(key, JSON.stringify(val));
+            const raw = localStorage.getItem('chop_timer_v1');
+            const parsed = raw ? JSON.parse(raw) : null;
+            return isPlainObj(parsed) && typeof parsed.id === 'string' && parsed.id ? parsed.id : null;
+          } catch (e) { return null; }
+        };
+
+        const compactExerciseOverrides = (exMap) => {
+          const out = {};
+          if (!isPlainObj(exMap)) return out;
+          Object.keys(exMap).forEach(key => {
+            if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
+            if (!Object.prototype.hasOwnProperty.call(EXERCISE_BANK, key)) return;
+            const entry = exMap[key];
+            if (isPlainObj(entry) && typeof entry.gif === 'string' && entry.gif && entry.gif !== (EXERCISE_BANK[key].gif || '')) {
+              out[key] = { gif: entry.gif };
+            }
+          });
+          return out;
+        };
+
+        const saveState = (key, val, keepRoutineIds) => {
+          let serialized;
+          try {
+            serialized = JSON.stringify(val);
+          } catch (e) { console.error('Kunde inte serialisera appdata', e); return false; }
+          try {
+            localStorage.setItem(key, serialized);
             if (window.POTSBackup && window.POTSBackup.syncToNative) window.POTSBackup.syncToNative();
             return true;
+          } catch (e) {
+            try {
+              if (window.POTSBackup && window.POTSBackup.pruneRoutineSnapshots) {
+                window.POTSBackup.pruneRoutineSnapshots(localStorage, keepRoutineIds || []);
+              }
+              localStorage.setItem(key, serialized);
+              if (window.POTSBackup && window.POTSBackup.syncToNative) window.POTSBackup.syncToNative();
+              return true;
+            } catch (e2) {
+              console.error('Kunde inte spara appdata', e2);
+              return false;
+            }
           }
-          catch (e) { console.error('Kunde inte spara appdata', e); return false; }
         };
 
         const getRelativeTime = (dateString) => {
@@ -2456,23 +2501,47 @@
               notifications: { cardio: true, workout: true, breathing: true, vibrate: false }
             };
             const saved = getInitialSaved(); 
-            if (!saved.settings) return defaultSettings;
-            const merged = { ...defaultSettings, ...saved.settings };
+            if (!isPlainObj(saved.settings)) return defaultSettings;
+            const s = saved.settings;
+            const numOr = (v, fb) => { const n = Number(v); return v != null && v !== '' && Number.isFinite(n) ? n : fb; };
+            const merged = { ...defaultSettings, ...s };
+            merged.setRest = numOr(s.setRest, defaultSettings.setRest);
+            merged.exRest = numOr(s.exRest, defaultSettings.exRest);
+            merged.cirkelRounds = numOr(s.cirkelRounds, defaultSettings.cirkelRounds);
+            merged.masterVolume = numOr(s.masterVolume, defaultSettings.masterVolume);
+            merged.timerVolume = numOr(s.timerVolume, defaultSettings.timerVolume);
+            merged.voiceVolume = numOr(s.voiceVolume, defaultSettings.voiceVolume);
+            merged.brakeVolume = numOr(s.brakeVolume, defaultSettings.brakeVolume);
+            merged.allowedPostures = { ...defaultSettings.allowedPostures, ...(isPlainObj(s.allowedPostures) ? s.allowedPostures : {}) };
+            merged.chopRest = { ...defaultSettings.chopRest, ...(isPlainObj(s.chopRest) ? s.chopRest : {}) };
+            merged.groinPrep = { ...defaultSettings.groinPrep, ...(isPlainObj(s.groinPrep) ? s.groinPrep : {}) };
+            merged.cardioChoice = { ...defaultSettings.cardioChoice, ...(isPlainObj(s.cardioChoice) ? s.cardioChoice : {}) };
+            merged.dismissedSeatedMilestones = isPlainObj(s.dismissedSeatedMilestones) ? s.dismissedSeatedMilestones : {};
+            merged.dismissedStandingPrompt = isPlainObj(s.dismissedStandingPrompt) ? s.dismissedStandingPrompt : {};
+            merged.chopSkipped = isPlainObj(s.chopSkipped) ? s.chopSkipped : {};
+            merged.homePassVisibility = isPlainObj(s.homePassVisibility) ? s.homePassVisibility : {};
+            merged.exerciseLoads = isPlainObj(s.exerciseLoads) ? s.exerciseLoads : {};
+            merged.exerciseTimingOverrides = isPlainObj(s.exerciseTimingOverrides) ? s.exerciseTimingOverrides : {};
+            merged.workoutHistory = Array.isArray(s.workoutHistory) ? s.workoutHistory.filter(isPlainObj).slice(0, POTS.MAX_WORKOUT_HISTORY) : [];
+            merged.pendingStretches = Array.isArray(s.pendingStretches) ? s.pendingStretches.filter(isPlainObj) : [];
+            merged.customPasses = Array.isArray(s.customPasses) ? s.customPasses.filter(isPlainObj) : [];
+            merged.removedPassIds = Array.isArray(s.removedPassIds) ? s.removedPassIds.filter(x => typeof x === 'string') : [];
+            const notifs = isPlainObj(s.notifications) ? s.notifications : {};
             merged.notifications = {
-              cardio: saved.settings.notifications?.cardio !== false,
-              workout: saved.settings.notifications?.workout !== undefined
-                ? saved.settings.notifications.workout !== false
-                : saved.settings.workoutNotifications !== false,
-              breathing: saved.settings.notifications?.breathing !== false,
-              vibrate: saved.settings.notifications?.vibrate === true
+              cardio: notifs.cardio !== false,
+              workout: notifs.workout !== undefined
+                ? notifs.workout !== false
+                : s.workoutNotifications !== false,
+              breathing: notifs.breathing !== false,
+              vibrate: notifs.vibrate === true
             };
-            if (merged.disclaimerAccepted && saved.settings.onboardingDone === undefined) {
+            if (merged.disclaimerAccepted && s.onboardingDone === undefined) {
               merged.onboardingDone = true;
             }
-            if (merged.onboardingDone && saved.settings.chopStrengthMode === undefined) {
+            if (merged.onboardingDone && s.chopStrengthMode === undefined) {
               merged.chopStrengthMode = 'equipment';
             }
-            merged.level = POTS.migrateLevel(saved.settings.level, saved.settings.levelScaleVersion);
+            merged.level = POTS.migrateLevel(s.level, s.levelScaleVersion);
             merged.levelScaleVersion = POTS.LEVEL_SCALE_VERSION;
             return merged;
           });
@@ -2480,11 +2549,11 @@
           const [exercises, setExercises] = useState(() => {
             const saved = getInitialSaved();
             initialSavedRef.current = null;
-            if (saved.exercises) {
+            if (isPlainObj(saved.exercises)) {
               const merged = { ...EXERCISE_BANK };
               Object.keys(saved.exercises).forEach(key => {
                 if (key === '__proto__' || key === 'constructor' || key === 'prototype') return;
-                if (Object.prototype.hasOwnProperty.call(merged, key) && saved.exercises[key] && typeof saved.exercises[key].gif === 'string' && saved.exercises[key].gif) {
+                if (Object.prototype.hasOwnProperty.call(merged, key) && isPlainObj(saved.exercises[key]) && typeof saved.exercises[key].gif === 'string' && saved.exercises[key].gif) {
                   merged[key] = { ...merged[key], gif: saved.exercises[key].gif };
                 }
               });
@@ -2494,7 +2563,11 @@
           });
 
           const save = useCallback((newSettings, newExercises) => {
-            const ok = saveState('pots_v109', { settings: newSettings || settings, exercises: newExercises || exercises });
+            const sObj = newSettings || settings;
+            const keepIds = Array.isArray(sObj.pendingStretches) ? sObj.pendingStretches.map(s => s && s.id).filter(Boolean) : [];
+            const activeTimerId = readActiveTimerId();
+            if (activeTimerId) keepIds.push(activeTimerId);
+            const ok = saveState('pots_v109', { settings: sObj, exercises: compactExerciseOverrides(newExercises || exercises) }, keepIds);
             if (!ok) setToastMessage(tr("Kunde inte spara. Kontrollera ledigt utrymme och försök igen. Uppgifterna är inte sparade.", "Could not save. Check available storage and try again. Changes were not saved."));
             return ok;
           }, [settings, exercises]);
@@ -2508,6 +2581,12 @@
             const sync = () => {
               const pending = settings.pendingStretches || [];
               const current = window.ChopStretch.current(pending, settings.workoutHistory);
+              const keepIds = current.map(s => s && s.id).filter(Boolean);
+              const activeTimerId = readActiveTimerId();
+              if (activeTimerId) keepIds.push(activeTimerId);
+              if (window.POTSBackup && window.POTSBackup.pruneRoutineSnapshots) {
+                window.POTSBackup.pruneRoutineSnapshots(window.localStorage, keepIds);
+              }
               if (pending.length !== current.length || pending[0] !== current[0]) {
                 const next = { ...settings, pendingStretches: current };
                 if (save(next, null)) setSettings(next);
@@ -3680,7 +3759,7 @@
                             <button
                               type="button"
                               aria-label={tr('Ta bort påminnelsen', 'Dismiss reminder')}
-                              onClick={async () => { if (await askConfirm({ title: tr('Ta bort påminnelse?', 'Remove reminder?'), message: tr('Den väntande stretchen tas bort från startsidan.', 'The pending stretch will be removed from the home screen.'), confirmLabel: tr('Ta bort', 'Remove'), tone: 'danger' })) persistSetting('pendingStretches', window.ChopStretch.remove(settings.pendingStretches, session.id)); }}
+                              onClick={async () => { if (await askConfirm({ title: tr('Ta bort påminnelse?', 'Remove reminder?'), message: tr('Den väntande stretchen tas bort från startsidan.', 'The pending stretch will be removed from the home screen.'), confirmLabel: tr('Ta bort', 'Remove'), tone: 'danger' })) { try { localStorage.removeItem('chop_routine_player_v1:' + session.id); } catch (e) {} persistSetting('pendingStretches', window.ChopStretch.remove(settings.pendingStretches, session.id)); } }}
                               className="w-7 h-7 rounded-full hover:bg-white/10 pt-stretch-sub text-xs flex items-center justify-center transition-colors"
                             >✕</button>
                           </div>

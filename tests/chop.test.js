@@ -224,4 +224,40 @@ test('buildOpenCardioSession skapar fristående pass med standardvärden, noll-u
   assert.strictEqual(high.workMinutes, 90);
 });
 
+test('ChopEngine.load() sanerar korrupt JSON, array-rot, ogiltiga idx/datum/log/done/zones', () => {
+  const m = {};
+  const st = { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } };
+  for (const bad of ['{trasig', 'null', '[]', '123']) {
+    st.setItem(E.STORAGE_KEY, bad);
+    assert.deepStrictEqual(E.load(st), E.defaultState());
+  }
+  st.setItem(E.STORAGE_KEY, JSON.stringify({
+    started: true,
+    idx: -5,
+    activeFrom: 'bad',
+    lastTrainingDate: 42,
+    startedAt: 'not-date',
+    betaBlocker: 'nope',
+    done: ['bad'],
+    log: [null, 'bad', { idx: 1, part: 'cardio', date: '2026-01-01' }],
+    zones: { bpLow: -10, bpHigh: 'bad', mssLow: 155 }
+  }));
+  const loaded = E.load(st);
+  assert.strictEqual(loaded.idx, 0);
+  assert.strictEqual(loaded.activeFrom, null);
+  assert.strictEqual(loaded.lastTrainingDate, null);
+  assert.strictEqual(loaded.startedAt, undefined);
+  assert.strictEqual(loaded.betaBlocker, true);
+  assert.deepStrictEqual(loaded.done, {});
+  assert.strictEqual(loaded.log.length, 1);
+  assert.strictEqual(loaded.zones.bpLow, CHOP.DEFAULT_ZONES.bpLow);
+  assert.strictEqual(loaded.zones.bpHigh, CHOP.DEFAULT_ZONES.bpHigh);
+  assert.strictEqual(loaded.zones.mssLow, 155);
+
+  st.setItem(E.STORAGE_KEY, JSON.stringify({ started: true, idx: CHOP.DAYS.length, done: { '0': { cardio: '2026-01-01' }, '1': null } }));
+  const fin = E.load(st);
+  assert.strictEqual(fin.idx, CHOP.DAYS.length);
+  assert.deepStrictEqual(fin.done, { '0': { cardio: '2026-01-01' } });
+});
+
 console.log(`\n${passed} test(er) gick igenom${process.exitCode ? ', men några misslyckades' : ''}.`);

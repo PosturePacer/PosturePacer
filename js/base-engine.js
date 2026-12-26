@@ -125,6 +125,10 @@
 
   function store(s) { return s || (root && root.localStorage) || null; }
 
+  function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function isDateStr(v) { return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v); }
+  var VALID_POSITIONS = { upright: 1, reclined: 1, seated: 1, supine: 1 };
+
   function load(s) {
     var st = store(s);
     if (!st) return defaultState();
@@ -132,10 +136,30 @@
       var raw = st.getItem(STORAGE_KEY);
       if (!raw) return defaultState();
       var parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== 'object') return defaultState();
-      return Object.assign(defaultState(), parsed, {
-        done: (parsed.done && typeof parsed.done === 'object') ? parsed.done : {}
-      });
+      if (!isPlainObj(parsed)) return defaultState();
+      var done = {};
+      if (isPlainObj(parsed.done)) {
+        Object.keys(parsed.done).forEach(function (k) {
+          if (isPlainObj(parsed.done[k])) done[k] = Object.assign({}, parsed.done[k]);
+        });
+      }
+      var hrLow = clampInt(parsed.hrLow, 70, 190, 110);
+      var hrHigh = Math.max(hrLow + 5, clampInt(parsed.hrHigh, 80, 210, 135));
+      return {
+        started: !!parsed.started,
+        idx: clampInt(parsed.idx, 0, DAYS.length, 0),
+        activeFrom: isDateStr(parsed.activeFrom) ? parsed.activeFrom : null,
+        done: done,
+        completedAt: isDateStr(parsed.completedAt) ? parsed.completedAt : null,
+        warmupMin: clampInt(parsed.warmupMin, 0, 15, 3),
+        cooldownMin: clampInt(parsed.cooldownMin, 0, 15, 3),
+        useRpe: typeof parsed.useRpe === 'boolean' ? parsed.useRpe : true,
+        hrLow: hrLow,
+        hrHigh: hrHigh,
+        activity: VALID_ACTIVITIES[parsed.activity] ? parsed.activity : 'cycling',
+        position: VALID_POSITIONS[parsed.position] ? parsed.position : 'upright',
+        intensityMode: VALID_INTENSITY[parsed.intensityMode] ? parsed.intensityMode : 'z2'
+      };
     } catch (e) {
       return defaultState();
     }

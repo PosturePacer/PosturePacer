@@ -435,4 +435,43 @@ test('jämförelser hoppar över ofullständiga pulsinspelningar (<60% täckning
   assert.strictEqual(L.compare(L.list(s), partialCur), null);
 });
 
+test('lagring & återställning sanerar korrupt JSON i logg, prefs, senaste enhet och buckets', () => {
+  const s = memStore();
+  s.setItem('hr_log_v1', JSON.stringify([null, 'bad', [], { id: 'ok1', date: '2026-01-01T10:00:00Z' }]));
+  const items = L.list(s);
+  assert.strictEqual(items.length, 1);
+  assert.strictEqual(items[0].id, 'ok1');
+
+  s.setItem('hr_prefs_v1', '{trasig');
+  assert.strictEqual(L.getPrefs(s).alerts, true);
+  assert.strictEqual(L.getPrefs(s).alertDelaySec, 15);
+  s.setItem('hr_prefs_v1', '[]');
+  assert.strictEqual(L.getPrefs(s).hideLiveHr, false);
+  s.setItem('hr_prefs_v1', JSON.stringify({ alerts: 'yes', alertDelaySec: -5, maxHr: 999, hideLiveHr: 1 }));
+  const prefs = L.getPrefs(s);
+  assert.strictEqual(prefs.alerts, true);
+  assert.strictEqual(prefs.alertDelaySec, 15);
+  assert.strictEqual(prefs.maxHr, null);
+  assert.strictEqual(prefs.hideLiveHr, false);
+
+  s.setItem('hr_last_device_v1', '123');
+  assert.strictEqual(HR.readLastDevice(s), null);
+  s.setItem('hr_last_device_v1', '[]');
+  assert.strictEqual(HR.readLastDevice(s), null);
+  s.setItem('hr_last_device_v1', JSON.stringify({ id: 'h10', name: 42 }));
+  assert.deepStrictEqual(HR.readLastDevice(s), { id: 'h10', name: null });
+
+  const rec = HR.createRecorder({
+    buckets: {
+      '-1': { n: 1, sum: 70, max: 70, min: 70 },
+      bad: { n: 1, sum: 70, max: 70, min: 70 },
+      '0': { n: 0, sum: 70, max: 70, min: 70 },
+      '1': null,
+      '2': { n: 2, sum: 240, max: 125, min: 115, zone: 'base', status: 'in' }
+    }
+  });
+  assert.strictEqual(rec.count(), 1);
+  assert.strictEqual(rec.result(60).avg, 120);
+});
+
 setTimeout(() => { console.log(`\n${passed} lyckades, ${failed} misslyckades`); process.exit(failed ? 1 : 0); }, 300);

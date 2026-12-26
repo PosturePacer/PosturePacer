@@ -897,6 +897,8 @@
       } catch (e) { parts.push(tr('Pass & inställningar', 'Workouts & settings')); }
     }
     if (d.chop_v1) parts.push('CHOP');
+    if (d.adapt_v1) parts.push('ADaPT');
+    if (d.base_v1) parts.push(tr('Basbyggare', 'Base Builder'));
     if (d.hr_log_v1) {
       try {
         const h = JSON.parse(d.hr_log_v1);
@@ -906,13 +908,18 @@
     if (d.breathing_v1) {
       try {
         const b = JSON.parse(d.breathing_v1);
-        const tests = Array.isArray(b.rfHistory) ? b.rfHistory.length : (b.rfResult ? 1 : 0);
-        const sess = Array.isArray(b.sessions) ? b.sessions.length : 0;
-        parts.push(tr(`Andning & HRV (${tests} test, ${sess} pass)`, `Breathing & HRV (${tests} tests, ${sess} sessions)`));
+        if (b && typeof b === 'object' && !Array.isArray(b)) {
+          const tests = Array.isArray(b.rfHistory) ? b.rfHistory.length : (b.rfResult ? 1 : 0);
+          const sess = Array.isArray(b.sessions) ? b.sessions.length : 0;
+          parts.push(tr(`Andning & HRV (${tests} test, ${sess} pass)`, `Breathing & HRV (${tests} tests, ${sess} sessions)`));
+        } else {
+          parts.push(tr('Andning & HRV', 'Breathing & HRV'));
+        }
       } catch (e) { parts.push(tr('Andning & HRV', 'Breathing & HRV')); }
     }
     if (d.pots_theme_v1 || d.pots_lang_v1) parts.push(tr('Tema & språk', 'Theme & language'));
-    if (d.hr_last_device_v1) parts.push(tr('Pulsmätare', 'HR monitor'));
+    if (d.hr_last_device_v1 || d.hr_prefs_v1) parts.push(tr('Pulsmätare', 'HR monitor'));
+    if (d.bike_prefs_v1) parts.push(tr('Smart cykel', 'Smart bike'));
     return parts;
   }
 

@@ -337,6 +337,15 @@ test('BikeHrController: safety gates (warmup, recovery, stale HR, beta-blocker, 
   assert.strictEqual(c.update(Object.assign({}, base, { nowMs: 50000, segZone: 'base', segKey: 4, hrBpm: 150, hrTs: 50000, currentLevel: 5 })).reason, 'manual_cooldown');
 });
 
+test('BikeFTMS.getPrefs() återgår till standardvärden vid korrupt JSON eller array-rot', () => {
+  const m = {};
+  const st = { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; } };
+  for (const bad of ['{trasig', '[]', 'null', '123']) {
+    st.setItem(FTMS.PREFS_KEY, bad);
+    assert.deepStrictEqual(FTMS.getPrefs(st), FTMS.DEFAULT_PREFS);
+  }
+});
+
 Promise.all(pending).then(() => {
   console.log(`\n${passed} lyckades, ${failed} misslyckades`);
   process.exit(failed ? 1 : 0);

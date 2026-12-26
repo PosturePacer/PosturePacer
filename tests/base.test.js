@@ -154,4 +154,43 @@ test('vecka 5–8 intensitetsval (z2, z3_intervals, z3_tempo, z3_pyramid) gälle
   assert.strictEqual(pyr.day.cardio.totalMin, 30);
 });
 
+test('load() sanerar korrupt JSON, array-rot, ogiltiga intervall/datum/aktivitet och done', () => {
+  const mem = () => {
+    const m = {};
+    return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } };
+  };
+  const st = mem();
+  for (const bad of ['{trasig', 'null', '[]', '42']) {
+    st.setItem(B.STORAGE_KEY, bad);
+    assert.deepStrictEqual(B.load(st), B.defaultState());
+  }
+  st.setItem(B.STORAGE_KEY, JSON.stringify({
+    started: true,
+    idx: 999,
+    activeFrom: 'not-a-date',
+    completedAt: 123,
+    done: ['bad'],
+    hrLow: 185,
+    hrHigh: 100,
+    activity: 'swimming',
+    position: 'upside_down',
+    intensityMode: 'sprint',
+    useRpe: 'yes'
+  }));
+  const loaded = B.load(st);
+  assert.strictEqual(loaded.idx, B.DAYS.length);
+  assert.strictEqual(loaded.activeFrom, null);
+  assert.strictEqual(loaded.completedAt, null);
+  assert.deepStrictEqual(loaded.done, {});
+  assert.strictEqual(loaded.hrLow, 185);
+  assert.strictEqual(loaded.hrHigh, 190);
+  assert.strictEqual(loaded.activity, 'cycling');
+  assert.strictEqual(loaded.position, 'upright');
+  assert.strictEqual(loaded.intensityMode, 'z2');
+  assert.strictEqual(loaded.useRpe, true);
+
+  st.setItem(B.STORAGE_KEY, JSON.stringify({ done: { '0': { cardio: '2026-01-01' }, '1': null, '2': [] } }));
+  assert.deepStrictEqual(B.load(st).done, { '0': { cardio: '2026-01-01' } });
+});
+
 console.log(`\n${passed} test(er) gick igenom${process.exitCode ? ', men några misslyckades' : ''}.`);

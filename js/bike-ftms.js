@@ -348,7 +348,7 @@
 
   function sanitizePrefs(raw) {
     var base = Object.assign({}, DEFAULT_PREFS);
-    if (!raw || typeof raw !== 'object') return base;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
     if (typeof raw.enabled === 'boolean') base.enabled = raw.enabled;
     if (raw.preset && PRESETS[raw.preset]) base.preset = raw.preset;
     if (raw.controlMode === 'resistance' || raw.controlMode === 'power') base.controlMode = raw.controlMode;

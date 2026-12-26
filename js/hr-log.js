@@ -14,7 +14,12 @@
     try { var v = JSON.parse(store(s).getItem(key)); return v == null ? fallback : v; } catch (e) { return fallback; }
   }
 
-  function list(s) { var l = readJSON(s, KEY, []); return Array.isArray(l) ? l : []; }
+  function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+
+  function list(s) {
+    var l = readJSON(s, KEY, []);
+    return Array.isArray(l) ? l.filter(isPlainObj) : [];
+  }
 
   function stripCurve(entry) {
     if (!entry || !entry.summary || !entry.summary.curve || !entry.summary.curve.length) return entry;
@@ -26,11 +31,13 @@
 
   function write(s, entries) {
     var list2 = entries.slice(0, MAX_ENTRIES).map(function (e, i) { return i < MAX_CURVES ? e : stripCurve(e); });
+    var st = store(s);
+    if (!st) return list2;
     // Vid fullt lager: rensa först äldsta kvarvarande kurvor innan hela pass tas bort.
     for (;;) {
       try {
-        store(s).setItem(KEY, JSON.stringify(list2));
-        if (root.POTSBackup && root.POTSBackup.syncToNative) root.POTSBackup.syncToNative(store(s));
+        st.setItem(KEY, JSON.stringify(list2));
+        if (root.POTSBackup && root.POTSBackup.syncToNative) root.POTSBackup.syncToNative(st);
         return list2;
       } catch (e) {
         var stripped = false;
@@ -120,12 +127,26 @@
 
   function jsonExport(entries) { return JSON.stringify({ version: 1, exportedAt: new Date().toISOString(), entries: entries }, null, 1); }
 
-  function getPrefs(s) { return Object.assign({}, DEFAULT_PREFS, readJSON(s, PREFS_KEY, {})); }
+  function getPrefs(s) {
+    var raw = readJSON(s, PREFS_KEY, {});
+    var src = isPlainObj(raw) ? raw : {};
+    var delay = Number(src.alertDelaySec);
+    var maxHr = src.maxHr == null || src.maxHr === '' ? NaN : Number(src.maxHr);
+    return {
+      alerts: typeof src.alerts === 'boolean' ? src.alerts : DEFAULT_PREFS.alerts,
+      alertDelaySec: Number.isFinite(delay) && delay >= 1 ? Math.round(delay) : DEFAULT_PREFS.alertDelaySec,
+      maxHr: Number.isFinite(maxHr) && maxHr >= 100 && maxHr <= 230 ? Math.round(maxHr) : null,
+      hideLiveHr: typeof src.hideLiveHr === 'boolean' ? src.hideLiveHr : DEFAULT_PREFS.hideLiveHr
+    };
+  }
   function setPrefs(s, patch) {
     var p = Object.assign(getPrefs(s), patch);
     try {
-      store(s).setItem(PREFS_KEY, JSON.stringify(p));
-      if (root.POTSBackup && root.POTSBackup.syncToNative) root.POTSBackup.syncToNative(store(s));
+      var st = store(s);
+      if (st) {
+        st.setItem(PREFS_KEY, JSON.stringify(p));
+        if (root.POTSBackup && root.POTSBackup.syncToNative) root.POTSBackup.syncToNative(st);
+      }
     } catch (e) {}
     return p;
   }

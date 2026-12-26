@@ -672,5 +672,39 @@ test('inkörningsvecka (calibration): tidig avstämning, veckoavstämning med Au
   assert.strictEqual(A.evaluateCalibration(legacyLoaded, '2026-08-08').active, false);
 });
 
+test('AdaptEngine.load() sanerar korrupt JSON, array-rot, ogiltiga RHR/datum och null-loggposter', () => {
+  const st = makeStorage();
+  for (const bad of ['{trasig', 'null', '[]', '123', '"str"']) {
+    st.setItem(A.STORAGE_KEY, bad);
+    const loaded = A.load(st);
+    assert.strictEqual(loaded.started, false);
+    assert.strictEqual(loaded.stage, A.defaultState().stage);
+    assert.deepStrictEqual(loaded.log, []);
+  }
+  st.setItem(A.STORAGE_KEY, JSON.stringify({
+    started: true,
+    startedAt: 'bad-date',
+    stageEnteredAt: 123,
+    lastSessionDate: '2026-99-99-extra',
+    restingHrByStage: { '0': 65, '2': 'nope', '3': 999, '9': 70 },
+    measuredAtByStage: { '0': '2026-01-01', '1': 12345 },
+    log: [null, 'bad', [], { id: 'ok', date: '2026-01-01', type: 'cardio' }]
+  }));
+  const loaded = A.load(st);
+  assert.strictEqual(loaded.startedAt, null);
+  assert.strictEqual(loaded.stageEnteredAt, null);
+  assert.strictEqual(loaded.lastSessionDate, null);
+  assert.deepStrictEqual(loaded.restingHrByStage, { '0': 65 });
+  assert.deepStrictEqual(loaded.measuredAtByStage, { '0': '2026-01-01' });
+  assert.strictEqual(loaded.log.length, 1);
+  assert.strictEqual(loaded.log[0].id, 'ok');
+
+  st.setItem(A.STORAGE_KEY, JSON.stringify({ restingHrByStage: [1, 2], measuredAtByStage: [1], log: 'nope' }));
+  const loadedArr = A.load(st);
+  assert.deepStrictEqual(loadedArr.restingHrByStage, {});
+  assert.deepStrictEqual(loadedArr.measuredAtByStage, {});
+  assert.deepStrictEqual(loadedArr.log, []);
+});
+
 console.log(`\n${passed} lyckades, ${failed} misslyckades`);
 process.exit(failed ? 1 : 0);
