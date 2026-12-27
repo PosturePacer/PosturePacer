@@ -36,9 +36,25 @@
   var PACING_OFFSET_HIGH = 15;
   var SYMPTOM_EDIT_MAX_DAYS = 3;
   var PACING_SUGGEST_WORSE_21 = 3;
+  var SHORT_GAP_DAYS = 4;
   var REENTRY_GAP_DAYS = 10;
   var CALIBRATION_MIN_DAYS = 7;
   var CALIBRATION_MIN_SESSIONS = 2;
+  var GENTLE_STRENGTH_FLOOR_FALLBACK = {
+    standingOrigA: 'chopOrigA',
+    standingOrigB: 'chopOrigB',
+    standingA: 'chopA',
+    standingB: 'chopB'
+  };
+  var GENTLE_STRENGTH_SKIP = {
+    st_p_plankan: 1,
+    st_a_plankan: 1,
+    st_p_sidoplanka_v: 1,
+    st_p_sidoplanka_h: 1,
+    st_p_ryggextension: 1,
+    st_b_ryggextension: 1,
+    st_p_ligg_skulderdrag: 1
+  };
 
   var STAGES = [
     {
@@ -466,6 +482,81 @@
     };
   }
 
+  function gentleStrengthPassId(passId) {
+    return GENTLE_STRENGTH_FLOOR_FALLBACK[passId] || passId;
+  }
+
+  // Bygger ett skonsamt styrkepass: bara liggande basövningar, 1 set, nivå 1 (inga plankor eller magläge).
+  function buildGentleStrengthPlan(passId, exercises, settings, potsApi) {
+    var P = potsApi || root.POTS;
+    if (!P || !exercises) return null;
+    var targetPass = P.getPassById(gentleStrengthPassId(passId));
+    if (!targetPass) return null;
+    var lyingOnly = { liggande: true, sittande: false, 'stående': false };
+    var rawIds = P.passIds(targetPass, Object.assign({}, settings || {}, { allowedPostures: lyingOnly }));
+    var skipped = (settings && settings.chopSkipped) || {};
+    var lyingIds = rawIds.filter(function (id) {
+      var ex = exercises[id];
+      if (ex && ex.skipKey && skipped[ex.skipKey]) return false;
+      if (ex && ex.posture && ex.posture !== 'liggande') return false;
+      return true;
+    });
+    var ids = lyingIds.filter(function (id) { return !GENTLE_STRENGTH_SKIP[id]; });
+    if (!ids.length) ids = lyingIds;
+    if (!ids.length) return null;
+
+    var timingOverrides = (settings && settings.exerciseTimingOverrides) || {};
+    var chopRest = Object.assign({}, targetPass.rest || {}, (settings && settings.chopRest) || {});
+    var resolved = {};
+    ids.forEach(function (id) {
+      var base = P.resolveExercise(exercises[id], 1, timingOverrides);
+      if (!base) return;
+      var copy = Object.assign({}, base, { sets: 1 });
+      delete copy.progression;
+      if (copy.exitRest !== undefined && chopRest.sideRest !== undefined) {
+        copy.exitRest = chopRest.sideRest;
+      }
+      resolved[id] = copy;
+    });
+    var mergedBank = Object.assign({}, exercises, resolved);
+    var minutes = Math.max(1, P.estimateMinutes(ids, mergedBank, {
+      level: 1,
+      setRest: chopRest.setRest,
+      exRest: chopRest.exRest,
+      sideRest: chopRest.sideRest,
+      timingOverrides: timingOverrides
+    }));
+    return {
+      pass: targetPass,
+      passId: targetPass.id,
+      ids: ids,
+      exercises: resolved,
+      minutes: minutes,
+      gentle: true
+    };
+  }
+
+  // Kort testpass i nästa ställning (standard 5 min) utan att ändra ordinarie steg.
+  function buildNextStageTrialOverride(state, opts) {
+    var s = state || defaultState();
+    opts = opts || {};
+    var curStage = clampStage(s.stage);
+    if (curStage >= STAGES.length - 1) return null;
+    var nextStage = curStage + 1;
+    var dur = clampInt(opts.durationMin != null ? opts.durationMin : 5, DUR_MIN, 10, 5);
+    return {
+      stage: nextStage,
+      step: 0,
+      durationMin: dur,
+      warmupMin: Math.min(3, clampInt(s.warmupMin, WU_MIN, WU_MAX, 4)),
+      cooldownMin: Math.min(3, clampInt(s.cooldownMin, WU_MIN, WU_MAX, 4)),
+      splitBlocks: 1,
+      sessionMode: 'steady',
+      microPreset: null,
+      nextStageTrial: true
+    };
+  }
+
   function targetFor(state, stageOverride, stepOverride) {
     var s = state || defaultState();
     var stageId = stageOverride != null ? clampStage(stageOverride) : clampStage(s.stage);
@@ -875,36 +966,45 @@
       microWorkSec: microWorkSec,
       microRestSec: microRestSec,
       oneOffInterval: !!opts.oneOffInterval,
+      nextStageTrial: !!opts.nextStageTrial,
       pacingMode: pacing,
       gentle: !!opts.gentle,
       kickerSv: opts.gentle
         ? 'ADaPT · Skonsamt pass · ' + info.shortSv
         : opts.oneOffInterval
           ? 'ADaPT · Intervallpass · ' + info.shortSv
-          : pacing
-            ? 'ADaPT · Försiktigt tempo · ' + info.shortSv
-            : 'ADaPT · ' + info.nameSv + ' · Nivå ' + (target.step + 1) + '/' + (info.maxStep + 1),
+          : opts.nextStageTrial
+            ? 'ADaPT · Prova nästa ställning · ' + info.shortSv
+            : pacing
+              ? 'ADaPT · Försiktigt tempo · ' + info.shortSv
+              : 'ADaPT · ' + info.nameSv + ' · Nivå ' + (target.step + 1) + '/' + (info.maxStep + 1),
       kickerEn: opts.gentle
         ? 'ADaPT · Gentle day · ' + info.shortEn
         : opts.oneOffInterval
           ? 'ADaPT · Interval session · ' + info.shortEn
-          : pacing
-            ? 'ADaPT · Gentle pacing · ' + info.shortEn
-            : 'ADaPT · ' + info.nameEn + ' · Level ' + (target.step + 1) + '/' + (info.maxStep + 1),
+          : opts.nextStageTrial
+            ? 'ADaPT · Try next posture · ' + info.shortEn
+            : pacing
+              ? 'ADaPT · Gentle pacing · ' + info.shortEn
+              : 'ADaPT · ' + info.nameEn + ' · Level ' + (target.step + 1) + '/' + (info.maxStep + 1),
       subtitleSv: opts.gentle
         ? 'Skonsamt dagspass (ändrar inte ditt ordinarie steg eller måltid). ' + info.examplesSv
         : opts.oneOffInterval
           ? 'Enstaka intervallpass (ändrar inte ditt ordinarie tempo). ' + info.examplesSv
-          : pacing
-            ? 'Försiktigt tempo — håll dig under pulstaket utan krav på upptrappning. ' + info.examplesSv
-            : info.examplesSv,
+          : opts.nextStageTrial
+            ? 'Kort testpass i nästa ställning (ändrar inte ditt aktiva steg). ' + info.examplesSv
+            : pacing
+              ? 'Försiktigt tempo — håll dig under pulstaket utan krav på upptrappning. ' + info.examplesSv
+              : info.examplesSv,
       subtitleEn: opts.gentle
         ? 'Gentle day session (does not alter your regular stage or target duration). ' + info.examplesEn
         : opts.oneOffInterval
           ? 'One-off interval session (does not alter your regular steady mode). ' + info.examplesEn
-          : pacing
-            ? 'Gentle pacing — stay below the HR cap with no escalation. ' + info.examplesEn
-            : info.examplesEn
+          : opts.nextStageTrial
+            ? 'Brief trial in the next posture (does not change your active stage). ' + info.examplesEn
+            : pacing
+              ? 'Gentle pacing — stay below the HR cap with no escalation. ' + info.examplesEn
+              : info.examplesEn
     };
   }
 
@@ -995,6 +1095,7 @@
       latestCardioAge: latestCardio ? diffDays(String(latestCardio.date).slice(0, 10), today) : null,
       latestEditable: latestEditable,
       daysSinceLast: daysSinceLast,
+      shortGapSuggested: daysSinceLast != null && daysSinceLast >= SHORT_GAP_DAYS && daysSinceLast < REENTRY_GAP_DAYS,
       reentrySuggested: daysSinceLast != null && daysSinceLast >= REENTRY_GAP_DAYS,
       cardioDoneToday: !!cardioDaySet[today],
       strengthDoneToday: !!strengthDaySet[today]
@@ -1778,6 +1879,7 @@
       position: (entry && entry.position) || null,
       avgHr: entry && entry.avgHr != null ? Math.round(Number(entry.avgHr)) : null,
       maxHr: entry && entry.maxHr != null ? Math.round(Number(entry.maxHr)) : null,
+      inZonePct: (entry && entry.inZonePct != null && Number.isFinite(Number(entry.inZonePct))) ? clampInt(entry.inZonePct, 0, 100, null) : null,
       passName: (entry && entry.passName) || null
     };
     var prevLog = Array.isArray(s.log) ? s.log.filter(function (x) { return x && x.id !== rec.id; }) : [];
@@ -2023,7 +2125,9 @@
     PACING_OFFSET_HIGH: PACING_OFFSET_HIGH,
     SYMPTOM_EDIT_MAX_DAYS: SYMPTOM_EDIT_MAX_DAYS,
     PACING_SUGGEST_WORSE_21: PACING_SUGGEST_WORSE_21,
+    SHORT_GAP_DAYS: SHORT_GAP_DAYS,
     REENTRY_GAP_DAYS: REENTRY_GAP_DAYS,
+    GENTLE_STRENGTH_SKIP: GENTLE_STRENGTH_SKIP,
     CALIBRATION_MIN_DAYS: CALIBRATION_MIN_DAYS,
     CALIBRATION_MIN_SESSIONS: CALIBRATION_MIN_SESSIONS,
     todayStr: todayStr,
@@ -2039,6 +2143,9 @@
     restingHrTrend: restingHrTrend,
     buildGentleOverride: buildGentleOverride,
     buildIntervalOverride: buildIntervalOverride,
+    gentleStrengthPassId: gentleStrengthPassId,
+    buildGentleStrengthPlan: buildGentleStrengthPlan,
+    buildNextStageTrialOverride: buildNextStageTrialOverride,
     targetFor: targetFor,
     orthostaticSummary: orthostaticSummary,
     checkTransitionSafety: checkTransitionSafety,

@@ -690,7 +690,7 @@
   }
 
   // ---------- ADAPT HEMKORT (ZON 2) ----------
-  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartIntervalCardio = null, onRemoveSession = null, onStartStrength, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
+  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartIntervalCardio = null, onStartTrialCardio = null, onRemoveSession = null, onStartStrength, onStartGentleStrength = null, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
     const { state, today, actions } = adapt;
     const removeSession = onRemoveSession || actions.removeSession;
     const [showAltStrength, setShowAltStrength] = useState(false);
@@ -706,6 +706,7 @@
     const rec = useMemo(() => A.recommendToday(state, today, recentHistory), [state, today, recentHistory]);
     const sessionPreview = useMemo(() => A.buildCardioSession(state), [state]);
     const gentleOverride = useMemo(() => A.buildGentleOverride(state), [state]);
+    const nextStageTrialOverride = useMemo(() => (A.buildNextStageTrialOverride ? A.buildNextStageTrialOverride(state) : null), [state]);
     const recPostureLabel = state.stage <= 2
       ? tr('bara liggande', 'lying only')
       : state.stage === 3
@@ -909,6 +910,18 @@
             <span className="text-[10px] font-bold text-amber-200 shrink-0">{tr('Starta ›', 'Start ›')}</span>
           </button>
         )}
+        {onStartTrialCardio && nextStageTrialOverride && !state.pacingMode && !state.maintenanceMode && target.step >= Math.max(1, info.maxStep - 1) && (
+          <button
+            type="button"
+            onClick={() => onStartTrialCardio(nextStageTrialOverride)}
+            className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[#7EB7CE]/[0.08] border border-[#7EB7CE]/20 hover:bg-[#7EB7CE]/[0.15] text-[10.5px] text-[#DCEFF6] transition-colors text-left"
+          >
+            <span>
+              {tr('Prova nästa ställning', 'Try next posture')}: <strong className="text-white font-semibold">{nextStageTrialOverride.durationMin} min · {stageShort(A.getStage(nextStageTrialOverride.stage))}</strong>
+            </span>
+            <span className="text-[10px] font-bold text-[#BFE2EE] shrink-0">{tr('Testa ›', 'Try ›')}</span>
+          </button>
+        )}
         {onStartGentleCardio && (state.stage > 0 || state.durationMin > 4) && (
           <button
             type="button"
@@ -999,6 +1012,20 @@
             </button>
           ) : null}
         </div>
+        {onStartGentleStrength && (
+          <button
+            type="button"
+            onClick={() => onStartGentleStrength(strength ? strength.next.id : 'chopOrigA')}
+            className="mt-2.5 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-[10.5px] text-[#C8C3B9] transition-colors text-left"
+          >
+            <span>
+              {tr('Skonsam styrka', 'Gentle strength')}: <strong className="text-[#F4F1EA] font-semibold">{strength && strength.gentleMinutes ? `~${strength.gentleMinutes} min · ` : ''}{tr('Liggande · 1 set', 'Lying · 1 set')}</strong>
+            </span>
+            <span className="text-[10px] font-bold text-[#F4D6B0] shrink-0">
+              {(state.stage === 0 || state.pacingMode) ? tr('Förfas / tung dag ›', 'Pre / rough day ›') : tr('Tung dag ›', 'Rough day ›')}
+            </span>
+          </button>
+        )}
         {onToggleStandingTrack && strength && strength.isStandingTrack && (
           <div className="mt-2">
             <button
@@ -1427,6 +1454,26 @@
                 </button>
               )}
             </div>
+          </div>
+        )}
+
+        {stats.shortGapSuggested && !stats.cardioDoneToday && !stats.strengthDoneToday && readiness.status !== 'backoff' && (
+          <div className="rounded-[12px] bg-[#7EB7CE]/[0.08] border border-[#7EB7CE]/20 px-3 py-2 flex items-center justify-between gap-2">
+            <span className="text-[10.5px] text-[#CFE6EE] leading-snug">
+              {tr(
+                `${stats.daysSinceLast} dagar sedan sist — Skonsamt pass finns här om du vill mjukstarta.`,
+                `${stats.daysSinceLast} days since last — Gentle session is here if you want to ease back in.`
+              )}
+            </span>
+            {onStartGentleCardio && (state.stage > 0 || state.durationMin > 4) && (
+              <button
+                type="button"
+                onClick={() => onStartGentleCardio(gentleOverride)}
+                className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-[#7EB7CE]/20 text-[#DCEFF6] hover:bg-[#7EB7CE]/30 transition-colors shrink-0"
+              >
+                {tr('Skonsamt pass', 'Gentle session')}
+              </button>
+            )}
           </div>
         )}
 
@@ -2088,7 +2135,7 @@
     );
   }
 
-  function AdaptProgramView({ adapt, chopState, onSwitchToChop, onClose, onStartCardio, onStartIntervalCardio = null, onRemoveSession = null }) {
+  function AdaptProgramView({ adapt, chopState, onSwitchToChop, onClose, onStartCardio, onStartIntervalCardio = null, onStartTrialCardio = null, onRemoveSession = null }) {
     const { state, today, actions } = adapt;
     const removeSession = onRemoveSession || actions.removeSession;
     const [editStageRhr, setEditStageRhr] = useState(null);
@@ -2101,6 +2148,7 @@
     const chopSug = useMemo(() => A.suggestChopFromAdapt(state), [state]);
     const ivOverride = useMemo(() => (A.buildIntervalOverride ? A.buildIntervalOverride(state) : null), [state]);
     const ivPreview = useMemo(() => (ivOverride && info.id >= 1 && !state.pacingMode ? A.buildCardioSession(state, ivOverride) : null), [state, ivOverride, info.id]);
+    const nextStageTrialOverride = useMemo(() => (A.buildNextStageTrialOverride ? A.buildNextStageTrialOverride(state) : null), [state]);
     const recentLogs = (state.log || []).slice(0, 10);
 
     const hasOrthoDelta = ortho.deltaSeated != null || ortho.deltaStanding != null || ortho.deltaRecumbent != null;
@@ -2205,6 +2253,18 @@
                     : tr('Nästa ställning ›', 'Next posture ›')}
                 </button>
               </div>
+              {!state.pacingMode && nextStageTrialOverride && onStartTrialCardio && (
+                <button
+                  type="button"
+                  onClick={() => onStartTrialCardio(nextStageTrialOverride)}
+                  className="w-full py-2 px-3 rounded-[12px] bg-[#7EB7CE]/[0.08] border border-[#7EB7CE]/20 hover:bg-[#7EB7CE]/[0.15] text-[10.5px] font-semibold text-[#DCEFF6] transition-colors"
+                >
+                  ▶ {tr(
+                    `Prova ${nextStageTrialOverride.durationMin} min i ${stageShort(A.getStage(nextStageTrialOverride.stage))} (ändrar inte ditt steg)`,
+                    `Try ${nextStageTrialOverride.durationMin} min in ${stageShort(A.getStage(nextStageTrialOverride.stage))} (keeps your stage)`
+                  )}
+                </button>
+              )}
               {info.id === 1 && (
                 <p className="text-[10.5px] text-white/55 leading-snug">
                   {tr(
@@ -2606,6 +2666,7 @@
                         ? tr('Styrka', 'Strength') + (item.passName ? ` · ${I18N ? I18N.txPassName(item.passName) : item.passName}` : '')
                         : `${stageShort(stInfo)} · ${item.workMinutes || item.minutes} min`}
                       {item.avgHr ? <span className="font-mono text-white/45 font-normal"> · ♥ {item.avgHr}</span> : null}
+                      {item.inZonePct != null ? <span className="font-mono text-emerald-300/75 font-normal"> · {item.inZonePct}% {tr('i zon', 'in zone')}</span> : null}
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-[10px] font-mono text-white/40">{item.date}</span>

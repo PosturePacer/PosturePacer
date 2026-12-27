@@ -81,6 +81,16 @@
   "web": [
     {
       "date": "2026-12-27",
+      "title": "ADaPT gentle strength, posture trial & HR zone logging",
+      "notes": [
+        "Added a gentle strength option (lying-only, 1 set, Level 1, excluding planks/prone) for rough days, Stage 0, and Pacing mode.",
+        "Added a one-off 5-minute next-posture cardio trial from the home card and ADaPT overview without changing the active stage.",
+        "Saved and displayed % time in target HR zone (inZonePct) alongside average HR in the ADaPT session log.",
+        "Added a compact 4-9 day return reminder on the ADaPT home card with a one-tap shortcut to a gentle cardio session."
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "title": "ADaPT fixes and wellness-friendly refinements",
       "notes": [
         "Fixed interval recovery segments to target below resting HR + 15 bpm (recovery zone) and added configurable 2-5 min 1:1 intervals plus one-off interval sessions without changing steady mode.",

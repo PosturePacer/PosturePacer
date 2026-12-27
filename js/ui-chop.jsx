@@ -1558,7 +1558,7 @@
       if (finalSummary) {
         const entry = hrSavedRef.current || HR.log.save(undefined, { program: isOpen ? ((openSession.day && openSession.day.program) || 'open') : isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, finalSummary);
         hrSavedRef.current = entry;
-        hrInfo = { avgHr: finalSummary.avg, maxHr: finalSummary.max, hrLogId: entry.id };
+        hrInfo = { avgHr: finalSummary.avg, maxHr: finalSummary.max, inZonePct: finalSummary.inZonePct != null ? Math.round(finalSummary.inZonePct) : null, hrLogId: entry.id };
       }
       const workStats = isAdapt ? computeActualWorkSec() : null;
       const adaptWorkMeta = workStats ? {

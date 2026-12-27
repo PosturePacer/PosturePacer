@@ -823,5 +823,97 @@ test('weekStats räknar oskattade pass (symptom: null) separat i unratedCardio7'
   assert.strictEqual(stats.unratedCardio7, 1);
 });
 
+test('buildGentleStrengthPlan bygger liggande 1-set nivå 1 pass utan plankor/magläge', () => {
+  const fs = require('fs');
+  const vm = require('vm');
+  const ctx = vm.createContext({ console });
+  ctx.window = ctx;
+  ['pots-registry.js', 'exercises-legacy.js', 'exercises-groin.js', 'exercises-chop-strength.js', 'exercises-standing-strength.js', 'passes.js'].forEach((f) => {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', f), 'utf8'), ctx, { filename: f });
+  });
+  const pApi = ctx.POTS;
+  const bank = JSON.parse(JSON.stringify(pApi.EXERCISE_BANK));
+
+  ['chopOrigA', 'chopOrigB', 'chopA', 'chopB', 'standingOrigA'].forEach((pid) => {
+    const plan = A.buildGentleStrengthPlan(pid, bank, { level: 5, allowedPostures: { liggande: true, sittande: true, 'stående': true } }, pApi);
+    assert.ok(plan && plan.gentle === true, pid);
+    assert.ok(plan.ids.length > 0, pid + ' har övningar');
+    assert.ok(plan.minutes >= 1 && plan.minutes <= 30, pid + ' rimlig tid: ' + plan.minutes);
+    if (pid === 'standingOrigA') {
+      assert.strictEqual(plan.passId, 'chopOrigA');
+    }
+    plan.ids.forEach((id) => {
+      const ex = plan.exercises[id];
+      assert.ok(ex, id + ' löst');
+      assert.strictEqual(ex.sets, 1, id + ' sets=1');
+      assert.strictEqual(ex.progression, undefined, id + ' progression borttagen');
+      assert.ok(!ex.posture || ex.posture === 'liggande', id + ' bara liggande');
+      assert.strictEqual(!!A.GENTLE_STRENGTH_SKIP[id], false, id + ' ska vara exkluderad');
+    });
+  });
+
+  // Respekterar bortvalda övningar (chopSkipped)
+  const withSkip = A.buildGentleStrengthPlan('chopOrigA', bank, { chopSkipped: { chop_brygga: true } }, pApi);
+  assert.ok(withSkip && withSkip.ids.length > 0);
+  withSkip.ids.forEach((id) => {
+    assert.notStrictEqual((bank[id] && bank[id].skipKey), 'chop_brygga');
+  });
+});
+
+test('buildNextStageTrialOverride skapar 5 min testpass i nästa steg utan att ändra state', () => {
+  const s2 = A.start(A.defaultState(), { stage: 2, step: 3, restingHr: 72, durationMin: 20 }, '2026-09-01');
+  const ov = A.buildNextStageTrialOverride(s2);
+  assert.ok(ov);
+  assert.strictEqual(ov.stage, 3);
+  assert.strictEqual(ov.step, 0);
+  assert.strictEqual(ov.durationMin, 5);
+  assert.strictEqual(ov.splitBlocks, 1);
+  assert.strictEqual(ov.sessionMode, 'steady');
+  assert.strictEqual(ov.nextStageTrial, true);
+  assert.strictEqual(s2.stage, 2);
+  assert.strictEqual(s2.step, 3);
+
+  const sess = A.buildCardioSession(s2, ov);
+  assert.strictEqual(sess.nextStageTrial, true);
+  assert.strictEqual(sess.stageInfo.id, 3);
+  assert.strictEqual(sess.workMinutes, 5);
+  assert.ok(sess.kickerSv.includes('Prova nästa ställning'));
+  assert.ok(sess.subtitleSv.includes('ändrar inte ditt aktiva steg'));
+  assert.strictEqual(s2.stage, 2);
+
+  // På Steg 4 finns inget nästa steg
+  const s4 = A.start(A.defaultState(), { stage: 4, step: 0, restingHr: 85 }, '2026-09-01');
+  assert.strictEqual(A.buildNextStageTrialOverride(s4), null);
+});
+
+test('recordSession sparar och klämmer inZonePct till 0–100 eller null', () => {
+  let s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 20 }, '2026-09-01');
+  s = A.recordSession(s, { id: 'iz1', date: '2026-09-02', type: 'cardio', workMinutes: 20, inZonePct: 78.4 }, '2026-09-02');
+  s = A.recordSession(s, { id: 'iz2', date: '2026-09-03', type: 'cardio', workMinutes: 20, inZonePct: 120 }, '2026-09-03');
+  s = A.recordSession(s, { id: 'iz3', date: '2026-09-04', type: 'cardio', workMinutes: 20, inZonePct: -5 }, '2026-09-04');
+  s = A.recordSession(s, { id: 'iz4', date: '2026-09-05', type: 'cardio', workMinutes: 20 }, '2026-09-05');
+  assert.strictEqual(s.log.find(x => x.id === 'iz1').inZonePct, 78);
+  assert.strictEqual(s.log.find(x => x.id === 'iz2').inZonePct, 100);
+  assert.strictEqual(s.log.find(x => x.id === 'iz3').inZonePct, 0);
+  assert.strictEqual(s.log.find(x => x.id === 'iz4').inZonePct, null);
+});
+
+test('weekStats sätter shortGapSuggested vid 4–9 dagars uppehåll och reentrySuggested vid ≥10 dagar', () => {
+  let s = A.start(A.defaultState(), { stage: 1, restingHr: 70, durationMin: 10 }, '2026-09-01');
+  s = A.recordSession(s, { id: 'g1', date: '2026-09-01', type: 'cardio', workMinutes: 10, symptom: 'ok' }, '2026-09-01');
+
+  assert.strictEqual(A.weekStats(s, '2026-09-04').shortGapSuggested, false); // 3 d
+  assert.strictEqual(A.weekStats(s, '2026-09-04').reentrySuggested, false);
+
+  assert.strictEqual(A.weekStats(s, '2026-09-05').shortGapSuggested, true);  // 4 d
+  assert.strictEqual(A.weekStats(s, '2026-09-05').reentrySuggested, false);
+
+  assert.strictEqual(A.weekStats(s, '2026-09-10').shortGapSuggested, true);  // 9 d
+  assert.strictEqual(A.weekStats(s, '2026-09-10').reentrySuggested, false);
+
+  assert.strictEqual(A.weekStats(s, '2026-09-11').shortGapSuggested, false); // 10 d
+  assert.strictEqual(A.weekStats(s, '2026-09-11').reentrySuggested, true);
+});
+
 console.log(`\n${passed} lyckades, ${failed} misslyckades`);
 process.exit(failed ? 1 : 0);

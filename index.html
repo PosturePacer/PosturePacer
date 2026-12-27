@@ -94,7 +94,7 @@
     <script defer src="js/breathing-helpers.js?v=1"></script>
     <script defer src="js/breathing-audio.js?v=3"></script>
     <script defer src="js/chop-engine.js?v=4"></script>
-    <script defer src="js/adapt-engine.js?v=23"></script>
+    <script defer src="js/adapt-engine.js?v=24"></script>
     <script defer src="js/base-engine.js?v=3"></script>
     <script defer src="js/custom-passes.js?v=14"></script>
     <script defer src="js/jsx-loader.js?v=1"></script>
@@ -102,8 +102,8 @@
     <script type="text/babel" src="js/ui-hr.jsx?v=16"></script>
     <script type="text/babel" src="js/ui-bike.jsx?v=3"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=43"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=42"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=67"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=43"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=68"></script>
     <script type="text/babel" src="js/ui-base.jsx?v=5"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=9"></script>
     <script type="text/babel" src="js/ui-breathing-shared.jsx?v=1"></script>
@@ -1039,6 +1039,7 @@
               ...(meta?.hrLogId ? { hrLogId: meta.hrLogId } : {}),
               ...(meta?.avgHr != null ? { avgHr: meta.avgHr } : {}),
               ...(meta?.maxHr != null ? { maxHr: meta.maxHr } : {}),
+              ...(session.gentle ? { gentle: true } : {}),
               ...(activePassName === "Pass 3: POTS-Cirkel" ? { rounds: settings.cirkelRounds || 5 } : {})
             };
             const firstTimeChoice = settings.stretchAfterCardio == null;
@@ -1058,7 +1059,8 @@
                     id: session.id,
                     type: 'strength',
                     minutes: meta?.minutes != null ? meta.minutes : 25,
-                    passName: activePassName,
+                    passName: session.gentle ? (activePassName + ' · ' + tr('Skonsam', 'Gentle')) : activePassName,
+                    gentle: !!session.gentle,
                     avgHr: meta?.avgHr ?? null,
                     maxHr: meta?.maxHr ?? null,
                     symptom: meta?.symptom ?? null
@@ -1236,7 +1238,7 @@
               minutes,
               kind: session.day.cardio.kind,
               code: session.day.cardio.code,
-              ...(hrInfo ? { avgHr: hrInfo.avgHr, maxHr: hrInfo.maxHr, hrLogId: hrInfo.hrLogId } : {})
+              ...(hrInfo ? { avgHr: hrInfo.avgHr, maxHr: hrInfo.maxHr, hrLogId: hrInfo.hrLogId, ...(hrInfo.inZonePct != null ? { inZonePct: hrInfo.inZonePct } : {}) } : {})
             };
             const next = { ...settings, workoutHistory: [entry, ...(settings.workoutHistory || [])].slice(0, POTS.MAX_WORKOUT_HISTORY), pendingStretches: showStretch && recovery ? window.ChopStretch.enqueue(settings.pendingStretches, recovery) : (settings.pendingStretches || []) };
             if (!save(next, null)) return false;
@@ -1261,7 +1263,8 @@
               activity: context.activity,
               position: context.position || null,
               avgHr: hrInfo ? hrInfo.avgHr : null,
-              maxHr: hrInfo ? hrInfo.maxHr : null
+              maxHr: hrInfo ? hrInfo.maxHr : null,
+              inZonePct: hrInfo && hrInfo.inZonePct != null ? hrInfo.inZonePct : null
             });
             if (firstTimeChoice && recovery) { setActiveRecovery(recovery); setView('stretch_choice'); }
             else if (showStretch && recovery) { setActiveRecovery(recovery); setView('recovery'); }
@@ -1552,10 +1555,14 @@
             ? POTS.altStandingStrengthIds(nextStrengthId)
             : POTS.altChopStrengthIds(nextStrengthId);
           const pass2Def = POTS.getPassById('pass2');
+          const gentleStrengthPlan = (activeProgram === 'adapt' && window.AdaptEngine && window.AdaptEngine.buildGentleStrengthPlan)
+            ? window.AdaptEngine.buildGentleStrengthPlan(nextStrengthId, exercises, settings, POTS)
+            : null;
           const strengthInfo = {
             level: settings.level,
             isStandingTrack,
             canStand,
+            gentleMinutes: gentleStrengthPlan ? gentleStrengthPlan.minutes : null,
             next: { id: nextStrengthId, label: strengthLabel(nextStrengthId), trackLabel: strengthTrackLabel(nextStrengthId), minutes: passMinutes(POTS.getPassById(nextStrengthId)) },
             sameSlot: { id: altStrength.sameSlotId, label: strengthLabel(altStrength.sameSlotId) },
             otherSlot: { id: altStrength.otherSlotId, label: strengthLabel(altStrength.otherSlotId) },
@@ -1566,6 +1573,28 @@
             const p = POTS.getPassById(id);
             if (!p) return;
             handleStartWorkout(() => POTS.passIds(p, settings), p.name, returnTo);
+          };
+          const startGentleStrength = (id) => {
+            const plan = (window.AdaptEngine && window.AdaptEngine.buildGentleStrengthPlan)
+              ? window.AdaptEngine.buildGentleStrengthPlan(id || nextStrengthId, exercises, settings, POTS)
+              : null;
+            if (!plan || !plan.ids.length) {
+              setToastMessage(tr("Alla övningar i passet är bortfiltrerade (se Inställningar).", "All exercises in this workout are filtered out (see Settings)."));
+              setTimeout(() => setToastMessage(""), 3500);
+              return;
+            }
+            try {
+              unlockAudio();
+            } catch (e) {}
+            const chopRest = { ...plan.pass.rest, ...settings.chopRest };
+            setActiveExercises({ ...exercises, ...plan.exercises });
+            setActiveRest(plan.pass.rest ? { setRest: chopRest.setRest, exRest: chopRest.exRest, sideRest: chopRest.sideRest } : null);
+            const day = window.ChopEngine.currentDay(chop.state);
+            sessionRef.current = { id: window.ChopStretch.newSessionId(), dayIdx: day?.index, stretch: true, saved: false, gentle: true };
+            setActivePassIds(plan.ids);
+            setActivePassName(plan.pass.name);
+            setWorkoutReturnView(null);
+            setView('workout');
           };
           // Grupperade övningslistor (en rad per skipKey så vänster/höger-par slås av och på tillsammans) för aktiv styrkeprofil.
           const activeChopPasses = isStandingTrack
@@ -1737,8 +1766,10 @@
                           onStartCardio={() => startAdaptCardio(null)}
                           onStartGentleCardio={(opts) => startAdaptCardio(opts)}
                           onStartIntervalCardio={(opts) => startAdaptCardio(opts)}
+                          onStartTrialCardio={(opts) => startAdaptCardio(opts)}
                           onRemoveSession={removeAdaptSession}
                           onStartStrength={startPassById}
+                          onStartGentleStrength={startGentleStrength}
                           onChangeLevel={setLevelValue}
                           strength={strengthInfo}
                           onContinueBase={() => { if (!base.state.started) base.actions.start(6); switchProgram('base'); }}
@@ -2034,13 +2065,14 @@
                       onClose={() => setView('home')}
                       onStartCardio={() => startAdaptCardio(null)}
                       onStartIntervalCardio={(opts) => startAdaptCardio(opts)}
+                      onStartTrialCardio={(opts) => startAdaptCardio(opts)}
                       onRemoveSession={removeAdaptSession}
                     />
                 )}
 
                 {view === 'adapt_cardio' && (() => {
                     const adaptSession = window.AdaptEngine.buildCardioSession(adapt.state, adaptCardioOpts || undefined);
-                    return <ChopCardioView key={'adapt-' + adaptSession.stageInfo.id + (adaptSession.gentle ? '-g' : '') + (adaptSession.oneOffInterval ? '-iv' : '')} chop={chop} adaptSession={adaptSession} adaptActions={adaptSession.gentle || adaptSession.oneOffInterval ? null : adapt.actions} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'adapt_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setAdaptCardioOpts(null); setView('home'); }} onComplete={completeAdaptCardio} />;
+                    return <ChopCardioView key={'adapt-' + adaptSession.stageInfo.id + (adaptSession.gentle ? '-g' : '') + (adaptSession.oneOffInterval ? '-iv' : '') + (adaptSession.nextStageTrial ? '-trial' : '')} chop={chop} adaptSession={adaptSession} adaptActions={adaptSession.gentle || adaptSession.oneOffInterval || adaptSession.nextStageTrial ? null : adapt.actions} audio={chopAudio} choice={settings.cardioChoice} groinConfig={settings.groinPrep} preCardioWarmup={settings.preCardioWarmup || 'none'} personalWarmupId={settings.personalWarmupId || null} onPreCardioWarmup={value => persistSetting('preCardioWarmup', value)} stretchAfterCardio={settings.stretchAfterCardio === true} customPasses={settings.customPasses || []} removedPassIds={settings.removedPassIds || []} onStartPrepPass={(t) => startPreCardioPass(t, 'adapt_cardio')} autoReady={cardioAutoReady} postures={settings.allowedPostures} exercises={exercises} cardioTiming={null} onChoice={value => persistSetting('cardioChoice', value)} notificationsEnabled={settings.notifications?.cardio !== false} workoutNotificationsEnabled={settings.notifications?.workout !== false} vibrateAlerts={settings.notifications?.vibrate === true} onToggleNotificationsSetting={val => updateNotificationSetting('cardio', val)} onClose={() => { setCardioAutoReady(false); setAdaptCardioOpts(null); setView('home'); }} onComplete={completeAdaptCardio} />;
                 })()}
                 {view === 'open_cardio_setup' && (
                     <OpenCardioSetupView initialConfig={openCardioCfg || settings.openCardio || null} onStart={startOpenCardio} onClose={() => setView('home')} />
