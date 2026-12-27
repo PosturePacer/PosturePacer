@@ -1000,20 +1000,43 @@
   }
 
   // Kör 60 fps requestAnimationFrame i förgrund och växlar automatiskt till setInterval när appen/fliken är i bakgrunden.
+  // Inkluderar felisolering, focus/pageshow-återhämtning och en lätt watchdog om Android WebView pausar rAF i förgrund.
   function startDualTicker(onTick, onVisibilityResume, bgIntervalMs = 120, onVisibilityHide = null) {
     let alive = true;
     let rafId = null;
     let bgId = null;
+    let watchdogId = null;
+    let lastTickMs = Date.now();
+    let wasHidden = typeof document !== 'undefined' ? !!document.hidden : false;
 
     const clearDrivers = () => {
       if (rafId != null) { cancelAnimationFrame(rafId); rafId = null; }
       if (bgId != null) { clearInterval(bgId); bgId = null; }
     };
 
+    const safeTick = () => {
+      lastTickMs = Date.now();
+      try {
+        return onTick();
+      } catch (e) {
+        return true;
+      }
+    };
+
     const runRaf = () => {
-      if (!alive || (typeof document !== 'undefined' && document.hidden)) return;
-      const keep = onTick();
-      if (keep === false || !alive) return;
+      rafId = null;
+      if (!alive) return;
+      if (typeof document !== 'undefined' && document.hidden) {
+        startAppropriate();
+        return;
+      }
+      const keep = safeTick();
+      if (keep === false || !alive) {
+        alive = false;
+        clearDrivers();
+        if (watchdogId != null) { clearInterval(watchdogId); watchdogId = null; }
+        return;
+      }
       rafId = requestAnimationFrame(runRaf);
     };
 
@@ -1023,22 +1046,42 @@
       if (typeof document !== 'undefined' && document.hidden) {
         bgId = setInterval(() => {
           if (!alive) return;
-          if (onTick() === false) clearDrivers();
+          if (safeTick() === false) {
+            alive = false;
+            clearDrivers();
+            if (watchdogId != null) { clearInterval(watchdogId); watchdogId = null; }
+          }
         }, bgIntervalMs);
       } else {
         rafId = requestAnimationFrame(runRaf);
       }
     };
 
+    const handleResume = () => {
+      if (!alive) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (wasHidden) {
+        wasHidden = false;
+        if (onVisibilityResume) {
+          try { onVisibilityResume(); } catch (e) {}
+        }
+      }
+      if (rafId == null) startAppropriate();
+    };
+
     const onVis = () => {
       if (!alive) return;
       if (typeof document !== 'undefined') {
         if (document.hidden) {
+          wasHidden = true;
           if (onVisibilityHide) {
             try { onVisibilityHide(); } catch (e) {}
           }
-        } else if (onVisibilityResume) {
-          try { onVisibilityResume(); } catch (e) {}
+        } else {
+          wasHidden = false;
+          if (onVisibilityResume) {
+            try { onVisibilityResume(); } catch (e) {}
+          }
         }
       }
       startAppropriate();
@@ -1047,13 +1090,37 @@
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVis);
     }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('focus', handleResume);
+      window.addEventListener('pageshow', handleResume);
+    }
+    // Watchdog: om Android WebView tappar/stryper requestAnimationFrame i förgrund, väck loopen igen.
+    watchdogId = setInterval(() => {
+      if (!alive) return;
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (Date.now() - lastTickMs > 600) {
+        if (safeTick() === false) {
+          alive = false;
+          clearDrivers();
+          if (watchdogId != null) { clearInterval(watchdogId); watchdogId = null; }
+          return;
+        }
+        startAppropriate();
+      }
+    }, 700);
+
     startAppropriate();
 
     return () => {
       alive = false;
       clearDrivers();
+      if (watchdogId != null) { clearInterval(watchdogId); watchdogId = null; }
       if (typeof document !== 'undefined') {
         document.removeEventListener('visibilitychange', onVis);
+      }
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('focus', handleResume);
+        window.removeEventListener('pageshow', handleResume);
       }
     };
   }

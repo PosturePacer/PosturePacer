@@ -169,14 +169,57 @@ test('startDualTicker switches between rAF and setInterval on visibilitychange a
   try {
     const stop = BA.startDualTicker(() => true, null, 120, null);
     assert.strictEqual(rafCount, 1);
-    assert.strictEqual(setICount, 0);
+    assert.strictEqual(setICount, 1); // foreground watchdog interval
     doc.hidden = true;
     visListener();
     assert.strictEqual(cafCount, 1);
-    assert.strictEqual(setICount, 1);
+    assert.strictEqual(setICount, 2); // watchdog + background interval
     stop();
-    assert.strictEqual(clrICount, 1);
+    assert.strictEqual(clrICount, 2); // clears both bgId and watchdogId
     assert.strictEqual(visListener, null);
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.requestAnimationFrame = prevRaf;
+    globalThis.cancelAnimationFrame = prevCaf;
+    globalThis.setInterval = prevSetI;
+    globalThis.clearInterval = prevClrI;
+  }
+});
+
+test('startDualTicker survives an error thrown inside onTick in foreground rAF', () => {
+  const prevDoc = globalThis.document;
+  const prevRaf = globalThis.requestAnimationFrame;
+  const prevCaf = globalThis.cancelAnimationFrame;
+  const prevSetI = globalThis.setInterval;
+  const prevClrI = globalThis.clearInterval;
+
+  let queuedRaf = null;
+  let rafCount = 0;
+  let calls = 0;
+  globalThis.document = {
+    hidden: false,
+    addEventListener() {},
+    removeEventListener() {}
+  };
+  globalThis.requestAnimationFrame = (fn) => { queuedRaf = fn; return ++rafCount; };
+  globalThis.cancelAnimationFrame = () => { queuedRaf = null; };
+  globalThis.setInterval = () => 1;
+  globalThis.clearInterval = () => {};
+
+  try {
+    const stop = BA.startDualTicker(() => {
+      calls++;
+      if (calls === 1) throw new Error('transient tick error');
+      return true;
+    }, null, 120, null);
+    assert.strictEqual(rafCount, 1);
+    queuedRaf(); // frame 1 throws -> should still schedule frame 2
+    assert.strictEqual(calls, 1);
+    assert.strictEqual(rafCount, 2);
+    queuedRaf(); // frame 2 succeeds -> schedules frame 3
+    assert.strictEqual(calls, 2);
+    assert.strictEqual(rafCount, 3);
+    stop();
   } finally {
     globalThis.document = prevDoc;
     globalThis.requestAnimationFrame = prevRaf;

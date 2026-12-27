@@ -80,6 +80,13 @@
   ],
   "web": [
     {
+      "date": "2026-12-27",
+      "title": "Breathing foreground ticker reliability",
+      "notes": [
+        "Hardened the breathing pacer's foreground requestAnimationFrame loop with error isolation, focus/pageshow recovery, and a lightweight stall watchdog so the in-app breathing view does not freeze when Android WebView throttles or drops frames."
+      ]
+    },
+    {
       "date": "2026-12-26",
       "title": "Heart rate Bluetooth stability fixes",
       "notes": [
