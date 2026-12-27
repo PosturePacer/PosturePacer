@@ -754,6 +754,18 @@
             </>
           )}
         </div>
+        {summary.hrRecovery && summary.hrRecovery.drop1Min != null && (() => {
+          const fmtDrop = (d) => `${d > 0 ? '−' : d < 0 ? '+' : ''}${Math.abs(d)} bpm`;
+          return (
+            <div className="text-[11px] text-white/65 leading-snug bg-black/15 border border-white/[0.06] rounded-[12px] px-3 py-2 flex items-center justify-between gap-2">
+              <span className="text-white/55">{tr('Pulsfall i nedvarvning', 'Cool-down HR recovery')}</span>
+              <span className="font-mono tabular-nums text-white/85">
+                {fmtDrop(summary.hrRecovery.drop1Min)} <span className="text-white/45">(1 min)</span>
+                {summary.hrRecovery.drop2Min != null && <> · {fmtDrop(summary.hrRecovery.drop2Min)} <span className="text-white/45">(2 min)</span></>}
+              </span>
+            </div>
+          );
+        })()}
         <HrLine curve={summary.curve} labels={summary.labels} interactive maxHr={maxHr} chopZones={activeChopZones} totalSec={resolvedTotalSec} height={96} />
         {activeChopZones
           ? <ChopZonesBar curve={summary.curve} chopZones={activeChopZones} />

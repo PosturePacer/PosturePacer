@@ -87,20 +87,21 @@
   var MODE_INFO = {
     '1': { label: 'Läge 1', text: 'Helt liggande eller tillbakalutad – recumbent cykel, liggande cykling, simning (eller rodd/sittande stepper om sittande tolereras)' },
     '2': { label: 'Läge 2', text: 'Upprätt cykel – stanna i Läge 1 eller dela upp passet om du inte är redo än' },
-    '3': { label: 'Läge 3', text: 'Gång på band (plant) eller crosstrainer – stanna gärna på upprätt eller tillbakalutad cykel om det passar bättre' },
+    '3': { label: 'Läge 3', text: 'Gång på plant löpband eller crosstrainer (stilla armar först) – stanna gärna på upprätt eller tillbakalutad cykel om det passar bättre' },
+    '4': { label: 'Läge 4', text: 'Löpband med lutning, crosstrainer med armar — ev. jogg först när lutning/armar tolereras utan symtomökning' },
     '1 or 2': { label: 'Läge 1 eller 2', text: 'Tillbakalutad eller upprätt cykel – välj efter dagsform' },
     '1-2': { label: 'Läge 1–2', text: 'Tillbakalutad eller upprätt cykel – välj efter dagsform' },
     '2 or 3': { label: 'Läge 2 eller 3', text: 'Upprätt cykel (eller gång/crosstrainer) – Läge 1 går alltid bra vid behov' },
     '2-3': { label: 'Läge 2–3', text: 'Upprätt cykel (eller gång/crosstrainer) – Läge 1 går alltid bra vid behov' },
-    'any': { label: 'Valfritt läge', text: 'Fortsätt mot upprätt träning i den takt du tolererar. Intervaller: börja på tillbakalutad/upprätt cykel, rodd eller crosstrainer.' }
+    'any': { label: 'Valfritt läge', text: 'Fortsätt mot upprätt träning (Läge 3 → Läge 4: crosstrainer med armar / lutning, ev. jogg först när det tolereras). Intervaller: börja på tillbakalutad/upprätt cykel, rodd eller crosstrainer.' }
   };
 
   // Klassificerar hur upprätt ett rekommenderat CHOP-läge är:
-  // 'recumbent' (Läge 1), 'transition' (1–2 / 2), 'upright' (2–3 / 3) eller 'any' (M6–8).
+  // 'recumbent' (Läge 1), 'transition' (1–2 / 2), 'upright' (2–3 / 3 / 4) eller 'any' (M6–8).
   function modeStage(mode) {
     if (mode === '1') return 'recumbent';
     if (mode === '1 or 2' || mode === '1-2' || mode === '2') return 'transition';
-    if (mode === '2 or 3' || mode === '2-3' || mode === '3') return 'upright';
+    if (mode === '2 or 3' || mode === '2-3' || mode === '3' || mode === '4') return 'upright';
     return 'any';
   }
 
@@ -111,10 +112,10 @@
     warmup:       { name: 'Uppvärmning', short: 'UV', rpe: [1, 3], color: 'sky',     instruction: 'Börja mycket lätt utan motstånd. Öka gradvis så att pulsen närmar sig Base Pace när uppvärmningen är slut.' },
     base:         { name: 'Base Pace', short: 'BP', rpe: [2, 4], color: 'emerald', instruction: 'Jämnt och kontrollerat tempo. Håll pulsen i Base Pace-zonen hela blocket.' },
     active_rest:  { name: 'Aktiv vila', short: 'Vila', rpe: [0, 2], color: 'slate', instruction: 'Sänk motståndet och takten, ta en klunk vatten – men sluta inte trampa.' },
-    mss:          { name: 'Maximal Steady State', short: 'MSS', rpe: [5, 8], color: 'amber', instruction: 'Hårt men jämnt. Ett tempo du precis kan hålla hela blocket. Recovery-pass imorgon!' },
+    mss:          { name: 'Maximal Steady State', short: 'MSS', rpe: [5, 8], color: 'amber', instruction: 'Hårt men jämnt. Ett tempo du precis kan hålla hela blocket. Planera lugn återhämtning efteråt (Recovery-pass imorgon i månad 3–5).' },
     race:         { name: 'Hård intervall', short: 'RP', rpe: [7, 9], color: 'rose', instruction: 'Öka motstånd och fart kontrollerat mot Race Pace-zonen. Avbryt direkt vid yrsel, svimningskänsla eller bröstsmärta.' },
     interval_rest:{ name: 'Aktiv vila', short: 'Vila', rpe: [0, 2], color: 'slate', instruction: 'Ta bort motståndet, sakta ner, drick – fortsätt röra dig. Pulsen spelar ingen roll nu.' },
-    cooldown:     { name: 'Nedvarvning', short: 'NV', rpe: [1, 2], color: 'indigo', instruction: 'Ta bort allt motstånd och sakta ner. Hoppa aldrig över nedvarvningen.' },
+    cooldown:     { name: 'Nedvarvning', short: 'NV', rpe: [1, 2], color: 'indigo', instruction: 'Ta bort allt motstånd och sakta ner. Det är normalt att pulsen sjunker långsamt i början — hoppa aldrig över nedvarvningen.' },
     recovery:     { name: 'Recovery', short: 'REC', rpe: [0, 2], color: 'teal', instruction: 'Lugn, kontinuerlig rörelse. Håll pulsen under recovery-gränsen.' }
   };
 
@@ -331,10 +332,107 @@
     afterNote: 'Tips efter passet: Stannar pulsen högt efter nedvarvningen? Ligg ner några minuter med lugn andning (t.ex. under Andning & HRV).'
   };
 
+  // Förväntanshantering och praktiska råd enligt CHOP (s. 1–2, 10–11).
+  var EXPECTATIONS_GUIDE = {
+    title: 'Månad 1–2: Vad du kan förvänta dig',
+    intro: 'Många upplever att första och andra månaden känns tuffa — även med ökad trötthet. Tydliga förbättringar kommer oftast först efter 3–5 månaders regelbunden träning.',
+    points: [
+      { title: 'Värme & vätska', text: 'Träna svalt, drick rikligt med vatten (gärna med elektrolyter) före och under passet, och undvik hårda pass direkt efter stor måltid.' },
+      { title: 'Rodd ger stark hjärteffekt', text: 'CHOP lyfter särskilt fram roddmaskin som ett av de bästa horisontella lägena för att stärka hjärtmuskeln — om sittande tolereras.' },
+      { title: 'Skriv ner dina mål', text: 'Skriv ner 2–3 saker du vill orka igen i vardagen och påminn dig själv under de tuffare första veckorna.' },
+      { title: 'Kontakta vården vid nya symtom', text: 'Får du plötsligt nya eller förvärrade symtom (t.ex. bröstsmärta, svimning eller kraftig andnöd) ska du avbryta och rådgöra med läkare.' }
+    ]
+  };
+
+  // Bygger tillfälligt justerade segment för ett CHOP-pass utan att ändra CHOP.DAYS.
+  function buildCardioSegments(day, opts) {
+    if (!day || !day.cardio || !Array.isArray(day.cardio.segments)) return [];
+    opts = opts || {};
+    var warmupMin = opts.warmupMin;
+    var cooldownMin = opts.cooldownMin;
+    var workScale = (opts.workScale === 0.5 || opts.workScale === 0.75) ? opts.workScale : 1;
+    var asBasePace = !!opts.asBasePace;
+    var intervalRestFactor = (opts.intervalRestFactor === 1.5 || opts.intervalRestFactor === 2) ? opts.intervalRestFactor : 1;
+    var skipIntervalRecovery = !!opts.skipIntervalRecovery;
+    var orig = day.cardio.segments;
+
+    if (asBasePace && (day.cardio.kind === 'mss' || day.cardio.kind === 'interval')) {
+      var out = [];
+      var workMinutesSum = 0;
+      orig.forEach(function (s) {
+        if (s.zone === 'warmup') {
+          var wMin = warmupMin != null ? warmupMin : s.minutes;
+          out.push(seg('warmup', wMin));
+        } else if (s.zone === 'cooldown') {
+          var cMin = cooldownMin != null ? cooldownMin : s.minutes;
+          out.push(seg('cooldown', cMin));
+        } else if (day.cardio.kind === 'mss' && s.zone === 'mss') {
+          var bMin = Math.max(1, Math.round(s.minutes * workScale));
+          out.push(seg('base', bMin));
+        } else if (day.cardio.kind === 'interval' && (s.zone === 'race' || s.zone === 'interval_rest')) {
+          workMinutesSum += s.minutes;
+        }
+      });
+      if (day.cardio.kind === 'interval') {
+        var capped = Math.min(30, Math.max(1, Math.round(workMinutesSum)));
+        var scaled = Math.max(1, Math.round(capped * workScale));
+        var cdIdx = out.findIndex(function (x) { return x.zone === 'cooldown'; });
+        var baseSeg = seg('base', scaled);
+        if (cdIdx >= 0) out.splice(cdIdx, 0, baseSeg);
+        else out.push(baseSeg);
+      }
+      return out;
+    }
+
+    var result = [];
+    if (day.cardio.kind === 'interval') {
+      var raceSegs = orig.filter(function (s) { return s.zone === 'race'; });
+      var totalReps = raceSegs.length;
+      var targetReps = Math.max(1, Math.round(totalReps * workScale));
+      var raceLen = raceSegs.length ? raceSegs[0].minutes : 1;
+      orig.forEach(function (s) {
+        if (s.zone === 'warmup') {
+          result.push(seg('warmup', warmupMin != null ? warmupMin : s.minutes));
+        } else if (s.zone === 'cooldown') {
+          result.push(seg('cooldown', cooldownMin != null ? cooldownMin : s.minutes));
+        } else if (s.zone === 'recovery') {
+          if (!skipIntervalRecovery) {
+            result.push(seg('recovery', Math.max(1, Math.round(s.minutes * workScale))));
+          }
+        }
+      });
+      var insertPos = result.findIndex(function (x) { return x.zone === 'cooldown'; });
+      if (insertPos < 0) insertPos = result.length;
+      var ivSegs = [];
+      for (var i = 1; i <= targetReps; i++) {
+        ivSegs.push(seg('race', raceLen, { rep: i, reps: targetReps }));
+        if (i < targetReps) {
+          var restMin = raceLen * intervalRestFactor;
+          ivSegs.push(seg('interval_rest', restMin, { rep: i, reps: targetReps }));
+        }
+      }
+      Array.prototype.splice.apply(result, [insertPos, 0].concat(ivSegs));
+      return result;
+    }
+
+    orig.forEach(function (s) {
+      if (s.zone === 'warmup') {
+        result.push(seg('warmup', warmupMin != null ? warmupMin : s.minutes));
+      } else if (s.zone === 'cooldown') {
+        result.push(seg('cooldown', cooldownMin != null ? cooldownMin : s.minutes));
+      } else if (s.zone === 'base' || s.zone === 'mss' || s.zone === 'recovery') {
+        result.push(seg(s.zone, Math.max(1, Math.round(s.minutes * workScale))));
+      } else {
+        result.push(Object.assign({}, s));
+      }
+    });
+    return result;
+  }
+
   // Bygger ett fristående "Fri kondition / Open Cardio"-pass utan koppling till CHOP/ADaPT-scheman.
   function buildOpenCardioSession(cfg) {
     cfg = cfg || {};
-    var VALID_ACTIVITIES = { cycling: 1, rowing: 1, cross: 1, walking: 1 };
+    var VALID_ACTIVITIES = { cycling: 1, rowing: 1, swimming: 1, stepper: 1, cross: 1, walking: 1, jogging: 1 };
     var activity = VALID_ACTIVITIES[cfg.activity] ? cfg.activity : 'cycling';
     var position = cfg.position === 'upright' ? 'upright' : 'reclined';
 
@@ -397,6 +495,13 @@
       rpHigh: hrHigh + 25,
       recMax: hrLow
     };
+    var openMode = (activity === 'rowing' || activity === 'swimming' || activity === 'stepper' || (activity === 'cycling' && position === 'reclined'))
+      ? '1'
+      : activity === 'cycling'
+        ? '2'
+        : activity === 'jogging'
+          ? '4'
+          : '3';
 
     return {
       isOpen: true,
@@ -411,7 +516,7 @@
         parts: ['cardio'],
         cardio: {
           code: 'OPEN-' + durationMin + 'M',
-          mode: (activity === 'cycling' && position === 'reclined') ? '1' : (activity === 'cycling' ? '2' : '3'),
+          mode: openMode,
           kind: 'base',
           segments: segments,
           totalSec: totalSec,
@@ -452,12 +557,14 @@
     DEFAULT_ZONES: DEFAULT_ZONES,
     RPE_GUIDE: RPE_GUIDE,
     POSTURE_TRANSITION_GUIDE: POSTURE_TRANSITION_GUIDE,
+    EXPECTATIONS_GUIDE: EXPECTATIONS_GUIDE,
     DAY_NAMES: DAY_NAMES,
     DAY_SHORT: DAY_SHORT,
     DAYS: DAYS,
     MONTH_START: MONTH_START,
     parseDay: parseDay,
     parseSegments: parseSegments,
+    buildCardioSegments: buildCardioSegments,
     zoneTarget: zoneTarget,
     rpeText: rpeText,
     estimateZonesByAge: estimateZonesByAge,

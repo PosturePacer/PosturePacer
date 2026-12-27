@@ -16,7 +16,7 @@ let passed = 0;
 function test(name, fn) { fn(); passed++; console.log('ok ' + name); }
 test('full A/B and actual cardio variants each take 3–5 minutes with compact transitions', () => {
   const contexts = ['chopOrigA', 'chopOrigB', 'chopA', 'chopB', 'pass2'].map(id => ({ label: id, performedIds: P.passIds(P.getPassById(id), {}) }));
-  ['cycling', 'rowing', 'cross', 'walking'].forEach(activity => ['upright', 'reclined'].forEach(position => contexts.push({ label: activity, activity, position })));
+  ['cycling', 'rowing', 'swimming', 'stepper', 'cross', 'walking', 'jogging'].forEach(activity => ['upright', 'reclined'].forEach(position => contexts.push({ label: activity, activity, position })));
   contexts.forEach(context => {
     const r = S.build(context, all), seconds = S.seconds(r);
     assert.ok(seconds >= 180 && seconds <= 300, JSON.stringify(context) + ': ' + seconds);
@@ -275,5 +275,13 @@ test('applyTiming clamps hold and transition durations within safe bounds withou
   const backReps = custom.stages.filter(s => s.stretchKey === 'back' && s.name.indexOf('Övre rygg') === 0);
   assert.ok(backReps.length > 0 && backReps.every(s => s.seconds === 5));
   assert.strictEqual(custom.stages[custom.stages.length - 1].seconds, 30);
+  const clampedSets = S.clampTiming({ sets: 5 });
+  assert.deepStrictEqual(plain(clampedSets), { sets: 3 });
+  const twoSets = S.applyTiming(base, { holdSec: 30, sets: 2 });
+  const hamWork = twoSets.stages.filter(s => s.stretchKey === 'ham' && s.name.indexOf('Gör dig redo:') !== 0 && s.name !== 'Släpp sträckningen');
+  assert.strictEqual(hamWork.length, 4); // 2 sides × 2 sets
+  assert.ok(hamWork.every(s => s.seconds === 30));
+  const hamRel = twoSets.stages.filter(s => s.stretchKey === 'ham' && s.name === 'Släpp sträckningen');
+  assert.strictEqual(hamRel.length, 2); // 1 brief release per side between sets
 });
 console.log(passed + ' recovery tests passed');

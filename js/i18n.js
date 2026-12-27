@@ -177,6 +177,7 @@
     mss: 'MSS',
     recovery: 'Recovery',
     race: 'Intervals',
+    interval: 'Intervals',
     strength: 'Strength',
     rest: 'Rest day'
   };
@@ -194,8 +195,11 @@
   var ACTIVITY_EN = {
     cycling: 'Cycling',
     rowing: 'Rowing',
+    swimming: 'Swimming',
+    stepper: 'Seated stepper',
     cross: 'Elliptical',
-    walking: 'Walking'
+    walking: 'Walking',
+    jogging: 'Jogging'
   };
 
   var POSITION_EN = {
@@ -1058,12 +1062,13 @@
   var CHOP_MODE_EN = {
     '1': { label: 'Mode 1', text: 'Supine or reclined – recumbent bike, supine cycling, swimming (or rowing/seated stepper if sitting is well tolerated)' },
     '2': { label: 'Mode 2', text: 'Upright bike – stay in Mode 1 or split the session if you are not ready yet' },
-    '3': { label: 'Mode 3', text: 'Flat treadmill walking or elliptical – staying on an upright or recumbent bike is completely fine' },
+    '3': { label: 'Mode 3', text: 'Flat treadmill walking or elliptical (stationary arms first) – staying on an upright or recumbent bike is completely fine' },
+    '4': { label: 'Mode 4', text: 'Incline treadmill walking, elliptical with arms — jogging only after incline/arms are tolerated without symptom flare' },
     '1 or 2': { label: 'Mode 1 or 2', text: 'Recumbent or upright bike – pick based on how you feel today' },
     '1-2': { label: 'Mode 1–2', text: 'Recumbent or upright bike – pick based on how you feel today' },
     '2 or 3': { label: 'Mode 2 or 3', text: 'Upright bike (or walking/elliptical) – Mode 1 is always fine if needed' },
     '2-3': { label: 'Mode 2–3', text: 'Upright bike (or walking/elliptical) – Mode 1 is always fine if needed' },
-    'any': { label: 'Any mode', text: 'Progress toward upright exercise at your own pace. Intervals: start on a recumbent/upright bike, rower, or elliptical.' }
+    'any': { label: 'Any mode', text: 'Progress toward upright exercise (Mode 3 → Mode 4: elliptical with arms / incline, jogging only when tolerated). Intervals: start on a recumbent/upright bike, rower, or elliptical.' }
   };
 
   var POSTURE_TRANSITION_GUIDE_EN = {
@@ -1082,14 +1087,25 @@
     afterNote: 'Post-session tip: Heart rate staying high after cool-down? Lie down for a few minutes with calm breathing (e.g. in Breathing & HRV).'
   };
 
+  var EXPECTATIONS_GUIDE_EN = {
+    title: 'Months 1–2: What to expect',
+    intro: 'Many people find the first two months difficult — including increased fatigue. Clearer improvements usually come after 3–5 months of consistent training.',
+    points: [
+      { title: 'Heat & hydration', text: 'Train in a cool room, drink plenty of water (with electrolytes if helpful) before and during the session, and avoid hard workouts right after a large meal.' },
+      { title: 'Rowing builds strong cardiac fitness', text: 'CHOP specifically highlights rowing as one of the best horizontal modes for strengthening the heart muscle — if sitting is tolerated.' },
+      { title: 'Write down your goals', text: 'Jot down 2–3 everyday activities you want to get back to and revisit them during the tougher first weeks.' },
+      { title: 'Check in for sudden new symptoms', text: 'If you experience sudden new or worsening symptoms (such as chest pain, fainting, or severe shortness of breath), stop and contact a doctor.' }
+    ]
+  };
+
   var CHOP_ZONE_EN = {
     warmup:       { name: 'Warm-up', short: 'WU', instruction: 'Start very easy with no resistance. Gradually increase so your heart rate approaches Base Pace by the end of the warm-up.' },
     base:         { name: 'Base Pace', short: 'BP', instruction: 'Steady, controlled pace. Keep your heart rate in the Base Pace zone for the entire block.' },
     active_rest:  { name: 'Active rest', short: 'Rest', instruction: 'Lower resistance and cadence, take a sip of water – but keep pedaling.' },
-    mss:          { name: 'Maximal Steady State', short: 'MSS', instruction: 'Hard but steady. A pace you can just sustain for the full block. Recovery session tomorrow!' },
+    mss:          { name: 'Maximal Steady State', short: 'MSS', instruction: 'Hard but steady. A pace you can just sustain for the full block. Plan calm recovery afterward (Recovery workout tomorrow in Months 3–5).' },
     race:         { name: 'Hard interval', short: 'RP', instruction: 'Increase resistance and cadence steadily toward the Race Pace zone. Stop immediately if you feel dizzy, faint, or have chest pain.' },
     interval_rest:{ name: 'Active rest', short: 'Rest', instruction: 'Drop resistance, slow down, hydrate – keep moving. Heart rate does not matter right now.' },
-    cooldown:     { name: 'Cool-down', short: 'CD', instruction: 'Remove all resistance and slow down. Never skip the cool-down.' },
+    cooldown:     { name: 'Cool-down', short: 'CD', instruction: 'Remove all resistance and slow down. It is normal for heart rate to drop slowly at first — never skip the cool-down.' },
     recovery:     { name: 'Recovery', short: 'REC', instruction: 'Easy, continuous movement. Keep your heart rate below the recovery limit.' }
   };
 
@@ -1112,6 +1128,11 @@
   function txTransitionGuide(fallback) {
     if (!isEn()) return fallback || {};
     return POSTURE_TRANSITION_GUIDE_EN;
+  }
+
+  function txExpectationsGuide(fallback) {
+    if (!isEn()) return fallback || {};
+    return EXPECTATIONS_GUIDE_EN;
   }
 
   function txZoneInfo(key, fallback) {
@@ -1208,6 +1229,7 @@
     txMonthInfo: txMonthInfo,
     txModeInfo: txModeInfo,
     txTransitionGuide: txTransitionGuide,
+    txExpectationsGuide: txExpectationsGuide,
     txZoneInfo: txZoneInfo,
     txDescribeDay: txDescribeDay,
     txGroinLabel: txGroinLabel,

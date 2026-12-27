@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  var activities = { cycling: 'Cykling', rowing: 'Rodd', cross: 'Crosstrainer', walking: 'Gång' };
+  var activities = { cycling: 'Cykling', rowing: 'Rodd', swimming: 'Simning', stepper: 'Sittande stepper', cross: 'Crosstrainer', walking: 'Gång', jogging: 'Jogg' };
   var catalog = {
     ham: { name: 'Baksida lår', posture: 'liggande', bilateral: true, gif: 'assets/exercises/str_ham_{side}.gif', instruction: 'Ligg på rygg med andra benet böjt. Stöd bakom låret och lyft benet varsamt med mjukt knä. Bara lätt, smärtfri sträckning.' },
     quad: { name: 'Framsida lår', posture: 'liggande', bilateral: true, gif: 'assets/exercises/str_quad_{side}.gif', instruction: 'Ligg på sidan med stöd under huvudet. För övre hälen varsamt mot sätet utan att vrida knät. Hoppa över vid obehag.' },
@@ -29,7 +29,19 @@
     }
     if (context.activity) {
       if (!activities[context.activity]) throw new Error('Okänd träningsaktivitet.');
-      var keys = context.activity === 'rowing' ? ['ham', 'glute', 'back'] : (context.activity === 'cross' || context.activity === 'walking') ? ['calf', 'quad', 'glute'] : context.position === 'upright' ? ['quad', 'calf', 'glute'] : ['ham', 'quad', 'glute'];
+      var keys = context.activity === 'rowing'
+        ? ['ham', 'glute', 'back']
+        : context.activity === 'swimming'
+          ? ['ham', 'quad', 'chest']
+          : context.activity === 'stepper'
+            ? ['quad', 'glute', 'calf']
+            : context.activity === 'jogging'
+              ? ['calf', 'ham', 'quad']
+              : (context.activity === 'cross' || context.activity === 'walking')
+                ? ['calf', 'quad', 'glute']
+                : context.position === 'upright'
+                  ? ['quad', 'calf', 'glute']
+                  : ['ham', 'quad', 'glute'];
       keys.forEach(function (key) { include(key); });
     } else {
       (context.performedIds || []).forEach(function (id) {
@@ -205,7 +217,8 @@
   var TIMING_DEFAULTS = { holdSec: 20, transitionSec: 10 };
   var TIMING_BOUNDS = {
     holdSec: { min: 10, max: 60, step: 5 },
-    transitionSec: { min: 5, max: 30, step: 5 }
+    transitionSec: { min: 5, max: 30, step: 5 },
+    sets: { min: 1, max: 3, step: 1 }
   };
   function clampVal(v, b) {
     var n = Math.round(Number(v));
@@ -223,21 +236,46 @@
       var t = clampVal(timing.transitionSec, TIMING_BOUNDS.transitionSec);
       if (t != null) out.transitionSec = t;
     }
+    if (timing.sets != null) {
+      var s = clampVal(timing.sets, TIMING_BOUNDS.sets);
+      if (s != null) out.sets = s;
+    }
     return Object.keys(out).length ? out : null;
   }
   function applyTiming(routine, timing) {
     var cfg = clampTiming(timing);
     if (!routine || !routine.stages || !cfg) return routine;
-    return Object.assign({}, routine, {
-      stages: routine.stages.map(function (stage) {
-        if (stage.name.indexOf('Gör dig redo: ') === 0) {
-          return cfg.transitionSec != null ? Object.assign({}, stage, { seconds: cfg.transitionSec }) : stage;
+    var stages = [];
+    routine.stages.forEach(function (stage) {
+      if (stage.name.indexOf('Gör dig redo: ') === 0) {
+        stages.push(cfg.transitionSec != null ? Object.assign({}, stage, { seconds: cfg.transitionSec }) : stage);
+        return;
+      }
+      if (stage.name === 'Släpp sträckningen' || stage.name === 'Avsluta lugnt') {
+        stages.push(stage);
+        return;
+      }
+      if (stage.stretchKey === 'back' || stage.name.indexOf('Övre rygg') === 0) {
+        stages.push(stage);
+        return;
+      }
+      var workStage = cfg.holdSec != null ? Object.assign({}, stage, { seconds: cfg.holdSec }) : stage;
+      var sets = cfg.sets && cfg.sets > 1 ? cfg.sets : 1;
+      for (var rep = 1; rep <= sets; rep++) {
+        stages.push(sets > 1 ? Object.assign({}, workStage, { name: workStage.name + ' · ' + rep + '/' + sets }) : workStage);
+        if (rep < sets) {
+          stages.push({
+            name: 'Släpp sträckningen',
+            instruction: 'Slappna av kort och andas lugnt före nästa set.',
+            seconds: 5,
+            posture: workStage.posture,
+            stretchKey: workStage.stretchKey,
+            side: workStage.side
+          });
         }
-        if (stage.name === 'Släpp sträckningen' || stage.name === 'Avsluta lugnt') return stage;
-        if (stage.stretchKey === 'back' || stage.name.indexOf('Övre rygg') === 0) return stage;
-        return cfg.holdSec != null ? Object.assign({}, stage, { seconds: cfg.holdSec }) : stage;
-      })
+      }
     });
+    return Object.assign({}, routine, { stages: stages });
   }
   root.ChopStretch = { activities: activities, catalog: catalog, TIMING_DEFAULTS: TIMING_DEFAULTS, TIMING_BOUNDS: TIMING_BOUNDS, clampTiming: clampTiming, applyTiming: applyTiming, build: build, compactTransitions: compactTransitions, seconds: seconds, playerStep: playerStep, playerMove: playerMove, playerAdvance: playerAdvance, playerRestore: playerRestore, playerCue: playerCue, stageGif: stageGif, enqueue: enqueue, current: current, remove: remove, recordWork: recordWork, newSessionId: newSessionId };
   if (typeof module !== 'undefined' && module.exports) module.exports = root.ChopStretch;

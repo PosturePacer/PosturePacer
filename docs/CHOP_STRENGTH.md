@@ -114,6 +114,7 @@ För övningar med hantlar, ankelvikter eller gummiband (t.ex. bröstpress, vadp
 - Media-länkar (gif) kan läggas in per övning under Inställningar → *Media*.
 
 ## Tolkningar och antaganden
-- Hemmautrustning: långt Theraband, loopband, hantlar. Maskinövningar (legpress) ersatta med bandvariant. "Leg press inward" och "Wall sit" utelämnade.
+- Hemmautrustning: långt Theraband, loopband, hantlar. Maskinövningar (legpress) ersatta med bandvariant. "Leg press inward" ingår som `Knäpress med kudde` (`st_p_knapress`) i Kroppsvikt A; "Wall sit" är utelämnad (stående övning).
+- **Fria vikter & överrörlighet (CHOP s. 2):** Börja gärna med kroppsvikt, gummiband eller sittande maskiner innan tyngre fria vikter. Vid ledhypermobilitet (t.ex. EDS/HSD) rekommenderar CHOP avstämning med fysioterapeut innan start.
 - "Plankan" startar på knä och går till tå först på nivå 4–5, för att passa POTS/uthållighet.
 - Doserna för nivå 3 är valda för att passa 20–30 min tillsammans med vilor, inte kopierade ordagrant från PDF:ens set/reps.

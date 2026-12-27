@@ -212,8 +212,19 @@ test('zonstatus', () => {
   assert.strictEqual(HR.zoneStatus(150, 'base', t), 'above');
   assert.strictEqual(HR.zoneStatus(110, 'base', t), 'below');
   assert.strictEqual(HR.zoneStatus(110, 'warmup', { low: null, high: 125 }), null);
+  assert.strictEqual(HR.zoneStatus(150, 'cooldown', { low: null, high: 125 }, null, { unjudged: HR.CHOP_UNJUDGED }), null);
+  assert.strictEqual(HR.zoneStatus(150, 'active_rest', { low: null, high: 125 }, null, { unjudged: HR.CHOP_UNJUDGED }), null);
   assert.strictEqual(HR.zoneStatus(130, 'recovery', { low: null, high: 125 }), 'above');
   assert.strictEqual(HR.zoneStatus(null, 'base', t), null);
+});
+test('hrRecovery beräknar pulsfall efter 1 och 2 min i nedvarvning', () => {
+  const rec = HR.createRecorder();
+  rec.add(595, 162, { zone: 'mss', status: 'in' });
+  rec.add(600, 158, { zone: 'cooldown', status: null });
+  rec.add(660, 138, { zone: 'cooldown', status: null });
+  rec.add(720, 122, { zone: 'cooldown', status: null });
+  const res = rec.result(780);
+  assert.deepStrictEqual(res.hrRecovery, { startBpm: 162, drop1Min: 24, drop2Min: 40 });
 });
 test('varning kräver fördröjning och respekterar graceperiod', () => {
   const a = HR.createAlertTracker({ delaySec: 15, repeatSec: 30, graceSec: 30 });

@@ -7,14 +7,17 @@
   var MIN_AGGREGATE_COVERAGE_PCT = 60;
   // Zoner där pulsen bedöms. Uppvärmning och intervallvila är fria.
   var JUDGED = { base: 1, mss: 1, race: 1, active_rest: 1, cooldown: 1, recovery: 1 };
+  // I CHOP-läget bedöms inte nedvarvning och aktiv vila mot pulstak så att pulsen får sjunka naturligt.
+  var CHOP_UNJUDGED = { cooldown: 1, active_rest: 1 };
 
   var ADAPT_ZONE_TOLERANCE = { low: 4, high: 2 };
 
   // target = {low, high} (null = ingen gräns).
   // tolerance = valfri mjuk marginal (tal eller {low, high}); ger 'near' precis utanför målet.
+  // opts = { unjudged } valfri tabell för att undanta zoner (t.ex. CHOP_UNJUDGED).
   // Returnerar below | near | in | above | null.
-  function zoneStatus(bpm, zoneKey, target, tolerance) {
-    if (!bpm || !target || !JUDGED[zoneKey]) return null;
+  function zoneStatus(bpm, zoneKey, target, tolerance, opts) {
+    if (!bpm || !target || !JUDGED[zoneKey] || (opts && opts.unjudged && opts.unjudged[zoneKey])) return null;
     var tolLow = 0, tolHigh = 0;
     if (typeof tolerance === 'number' && tolerance > 0) {
       tolLow = tolerance;
@@ -230,6 +233,39 @@
           var z = zones[zk];
           byZone[zk] = { avg: Math.round(z.sum / z.n), max: z.max, inZonePct: z.judged ? Math.round(z.inZone / z.judged * 100) : null };
         });
+        var hrRecovery = null;
+        var cdIdx = -1;
+        for (var ci = 0; ci < curve.length; ci++) {
+          if (curve[ci][2] === 'cooldown') { cdIdx = ci; break; }
+        }
+        if (cdIdx >= 0) {
+          var cdStartSec = curve[cdIdx][0];
+          var startBpm = curve[cdIdx][1];
+          if (cdIdx > 0) {
+            var prevPt = curve[cdIdx - 1];
+            var prevZone = prevPt[2];
+            if ((prevZone === 'base' || prevZone === 'mss' || prevZone === 'race') && (cdStartSec - prevPt[0]) <= 15 && prevPt[1] > startBpm) {
+              startBpm = prevPt[1];
+            }
+          }
+          var findClosestBpm = function (targetSec) {
+            var best = null, bestDiff = 16;
+            for (var j = cdIdx; j < curve.length; j++) {
+              var diff = Math.abs(curve[j][0] - targetSec);
+              if (diff <= 15 && diff < bestDiff) { bestDiff = diff; best = curve[j][1]; }
+            }
+            return best;
+          };
+          var bpm60 = findClosestBpm(cdStartSec + 60);
+          var bpm120 = findClosestBpm(cdStartSec + 120);
+          if (bpm60 != null) {
+            hrRecovery = {
+              startBpm: startBpm,
+              drop1Min: startBpm - bpm60,
+              drop2Min: bpm120 != null ? startBpm - bpm120 : null
+            };
+          }
+        }
         var out = {
           samples: n,
           avg: n ? Math.round(sum / n) : null,
@@ -241,6 +277,7 @@
           byZone: byZone,
           curve: curve
         };
+        if (hrRecovery) out.hrRecovery = hrRecovery;
         if (labels.length) out.labels = labels;
         return out;
       }
@@ -389,6 +426,7 @@
     MIN_AGGREGATE_COVERAGE_PCT: MIN_AGGREGATE_COVERAGE_PCT,
     STANDARD_ZONES: STANDARD_ZONES,
     ADAPT_ZONE_TOLERANCE: ADAPT_ZONE_TOLERANCE,
+    CHOP_UNJUDGED: CHOP_UNJUDGED,
     zoneStatus: zoneStatus,
     createHrSmoother: createHrSmoother,
     createAlertTracker: createAlertTracker,

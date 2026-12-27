@@ -27,11 +27,44 @@
   const modeInfo = (m) => I18N ? I18N.txModeInfo(m, CHOP.MODE_INFO[m] || {}) : (CHOP.MODE_INFO[m] || {});
   const monthInfo = (m) => I18N ? I18N.txMonthInfo(m, CHOP.MONTH_INFO[m] || {}) : (CHOP.MONTH_INFO[m] || {});
   const transitionGuide = () => I18N ? I18N.txTransitionGuide(CHOP.POSTURE_TRANSITION_GUIDE) : CHOP.POSTURE_TRANSITION_GUIDE;
+  const expectationsGuide = () => I18N && I18N.txExpectationsGuide ? I18N.txExpectationsGuide(CHOP.EXPECTATIONS_GUIDE) : CHOP.EXPECTATIONS_GUIDE;
   const zoneTargetText = (z, zones) => {
     const t = CHOP.zoneTarget(z, zones).text;
     if (!(I18N && I18N.isEn())) return t;
     return t.replace(/^upp mot /i, 'Up to ').replace(/^under /i, '<').replace(/^valfri$/i, 'Optional');
   };
+
+  function ExpectationsGuide({ defaultOpen = false, className = '' }) {
+    const [open, setOpen] = useState(!!defaultOpen);
+    const g = expectationsGuide();
+    if (!g || !g.title) return null;
+    return (
+      <div className={className}>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(v => !v)}
+          className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[14px] bg-white/[0.04] border border-white/10 text-[11px] font-semibold text-white/80 hover:bg-white/[0.08] transition-colors text-left"
+        >
+          <span>{g.title}</span>
+          <span className="text-[10px] text-white/50 shrink-0">{open ? tr('Dölj ▲', 'Hide ▲') : tr('Råd ▼', 'Tips ▼')}</span>
+        </button>
+        {open && (
+          <div className="mt-2 rounded-[16px] bg-white/[0.03] border border-white/10 p-3.5 space-y-2.5 text-left">
+            <p className="text-[11px] text-white/70 leading-relaxed">{g.intro}</p>
+            <div className="space-y-1.5">
+              {(g.points || []).map((pt, idx) => (
+                <div key={idx} className="rounded-[10px] bg-slate-950/40 border border-white/[0.06] px-2.5 py-2">
+                  <div className="text-[11px] font-bold text-white/90">{pt.title}</div>
+                  <p className="text-[10.5px] text-white/60 leading-snug mt-0.5">{pt.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   function PostureTransitionGuide({ defaultOpen = false, className = '' }) {
     const [open, setOpen] = useState(!!defaultOpen);
@@ -70,7 +103,7 @@
               </p>
             )}
             {g.afterNote && (
-              <p className="text-[10.5px] text-white/55 leading-snug">{g.afterNote}</p>
+              <p className="text-[10px] text-white/55 leading-snug">{g.afterNote}</p>
             )}
           </div>
         )}
@@ -95,17 +128,20 @@
     const actions = useMemo(() => ({
       start: (m, w) => setState(s => E.start(s, m, w)),
       goTo: (i) => setState(s => E.goTo(s, i)),
+      selectDay: (i) => setState(s => E.goTo(s, i, undefined, { keepDone: true })),
       step: (d) => setState(s => E.step(s, d)),
       shiftWeek: (d) => setState(s => E.shiftWeek(s, d)),
       restartMonth: () => setState(s => E.restartMonth(s)),
       skipRest: () => setState(s => E.skipRestNow(s)),
       completePart: (p) => setState(s => E.completePart(s, p)),
+      completePartAt: (i, p) => setState(s => E.completePartAt(s, i, p)),
       completePartIfPending: (p) => setState(s => {
         const d = E.currentDay(s);
         if (!d || E.status(s) !== 'today' || d.parts.indexOf(p) === -1 || E.isPartDone(s, s.idx, p)) return s;
         return E.completePart(s, p);
       }),
       undoPart: (i, p) => setState(s => E.undoPart(s, i, p)),
+      undoLastToday: () => setState(s => E.undoLastToday(s)),
       setZones: (z) => setState(s => ({ ...s, zones: { ...s.zones, ...z }, zonesConfigured: true })),
       resetZones: () => setState(s => ({ ...s, zones: { ...CHOP.DEFAULT_ZONES }, zonesConfigured: true })),
       setBetaBlocker: (v) => setState(s => ({ ...s, betaBlocker: v, zonesConfigured: true })),
@@ -123,7 +159,7 @@
     base: 'bg-[#7EB7CE]/15 text-[#C5E3EF]',
     mss: 'bg-[#E2AE72]/20 text-[#F4D6B0]',
     race: 'bg-[#E5807E]/20 text-[#F6C5C4]',
-    intervals: 'bg-[#E5807E]/20 text-[#F6C5C4]',
+    interval: 'bg-[#E5807E]/20 text-[#F6C5C4]',
     strength: 'bg-[#E2AE72]/20 text-[#F4D6B0]'
   };
 
@@ -144,12 +180,12 @@
   }
 
   const NORDIC_ZONE_DOT = {
-    wu: 'bg-[#8FA9B5]',
-    rec: 'bg-[#88BC9E]',
-    cd: 'bg-[#8FA9B5]',
-    bp: 'bg-[#7EB7CE]',
+    warmup: 'bg-[#8FA9B5]',
+    active_rest: 'bg-[#8FA9B5]',
+    recovery: 'bg-[#88BC9E]',
+    cooldown: 'bg-[#8FA9B5]',
+    base: 'bg-[#7EB7CE]',
     mss: 'bg-[#E2AE72]',
-    rp: 'bg-[#D99B5E]',
     race: 'bg-[#E5807E]'
   };
 
@@ -157,7 +193,7 @@
     if (!day.cardio) return null;
     const seen = [];
     day.cardio.segments.forEach(s => { if (seen.indexOf(s.zone) === -1 && s.zone !== 'interval_rest') seen.push(s.zone); });
-    const primaryZones = { bp: 1, mss: 1, rp: 1, race: 1 };
+    const primaryZones = { base: 1, mss: 1, race: 1 };
     return (
       <div className="flex flex-wrap gap-1.5">
         {seen.map(z => {
@@ -348,6 +384,8 @@
     }
 
     const missed = E.missedInfo(state, today);
+    const weekSt = state.started && status !== 'finished' ? E.weekStatus(state, today) : null;
+    const canUndoToday = !!(state.log && state.log[0] && state.log[0].date === today);
 
     if (status === 'done') {
       return shell(
@@ -357,7 +395,25 @@
             <span className="font-bold text-[#DCEFE3] text-[15px]">{tr('Dagens träning är klar', "Today's training is done")}</span>
           </div>
           <p className="text-[12px] text-[#A6A198]">{tr('Nästa', 'Next')}: <span className="text-[#F4F1EA] font-medium">{day.rest ? tr('Vilodag', 'Rest day') : describeDay(day)}</span> <span className="text-[#7E7A72]">({posLabel(day)})</span></p>
-          <button type="button" onClick={() => actions.goTo(state.idx)} className="mt-3 text-[11px] font-semibold text-[#A6D3B8] hover:text-[#F4F1EA] transition-colors">{tr('Gör nästa pass redan idag ›', 'Do next session today ›')}</button>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" onClick={() => actions.goTo(state.idx)} className="text-[11px] font-semibold text-[#A6D3B8] hover:text-[#F4F1EA] transition-colors">{tr('Gör nästa pass redan idag ›', 'Do next session today ›')}</button>
+            {canUndoToday && (
+              <button
+                type="button"
+                onClick={async () => {
+                  if (await askConfirm({
+                    title: tr('Ångra senaste passet?', 'Undo latest session?'),
+                    message: tr('Klarmarkeringen för ditt senaste pass idag tas bort.', 'The completion mark for your latest session today will be removed.'),
+                    confirmLabel: tr('Ångra', 'Undo'),
+                    tone: 'warning'
+                  })) actions.undoLastToday();
+                }}
+                className="text-[11px] font-medium text-[#A6A198] hover:text-[#F4F1EA] transition-colors"
+              >
+                {tr('Ångra senaste', 'Undo latest')}
+              </button>
+            )}
+          </div>
         </div>
       );
     }
@@ -398,7 +454,9 @@
         {missed && (
           <div className="bg-[#29231B] rounded-[16px] p-3 mb-3">
             <p className="text-[11px] text-[#F1DFC2] leading-relaxed">
-              {tr(`${missed.days} dagar sedan senaste träningen.`, `${missed.days} days since your last workout.`)}{' '}
+              {state.lastTrainingDate
+                ? tr(`${missed.daysSinceLast} dagar sedan senaste träningen.`, `${missed.daysSinceLast} days since your last workout.`)
+                : tr(`Dagens pass har väntat i ${missed.days} dagar.`, `Today's session has been waiting for ${missed.days} days.`)}{' '}
               {missed.advice === 'repeat_week' && tr('Pauser och skov händer alla. Välj om du vill mjukstarta om veckan, eller fortsätta lugnt där du är (gärna tillbakalutad).', 'Breaks and flares happen to everyone. Choose whether to restart this week gently, or continue calmly where you are (recumbent is always fine).')}
               {missed.advice === 'back_week' && tr('Efter omkring en veckas paus brukar en mjuk omstart fungera bäst — backa gärna en vecka eller ta dagens pass lugnare i Läge 1.', 'After about a week off, a gentle restart usually works best — consider stepping back a week or doing today’s session easier in Mode 1.')}
               {missed.advice === 'restart_month' && tr('Efter ett längre uppehåll kan det vara skönt att börja om månaden eller backa några veckor och trappa upp i lugn takt.', 'After a longer break, restarting the month or stepping back a few weeks lets you build back up calmly.')}
@@ -407,6 +465,42 @@
               {missed.advice === 'repeat_week' && <button type="button" onClick={async () => { if (await askConfirm({ title: tr('Gör om veckan?', 'Repeat week?'), message: tr('Du flyttas tillbaka till första dagen i veckan.', 'You will move back to the first day of this week.'), confirmLabel: tr('Gör om veckan', 'Repeat week'), tone: 'warning' })) actions.shiftWeek(0); }} className="text-[10px] font-bold px-3 py-1.5 rounded-full bg-[#E2AE72]/20 text-[#F4D6B0] hover:bg-[#E2AE72]/30 transition-colors">{tr('Gör om veckan', 'Repeat week')}</button>}
               {missed.advice === 'back_week' && <button type="button" onClick={async () => { if (await askConfirm({ title: tr('Backa en vecka?', 'Go back 1 week?'), message: tr('Du flyttas tillbaka en vecka i programmet.', 'You will move back one week in the program.'), confirmLabel: tr('Backa 1 vecka', 'Back 1 week'), tone: 'warning' })) actions.shiftWeek(-1); }} className="text-[10px] font-bold px-3 py-1.5 rounded-full bg-[#E2AE72]/20 text-[#F4D6B0] hover:bg-[#E2AE72]/30 transition-colors">{tr('Backa 1 vecka', 'Back 1 week')}</button>}
               {missed.advice === 'restart_month' && <button type="button" onClick={async () => { if (await askConfirm({ title: tr('Börja om månaden?', 'Restart month?'), message: tr('Du flyttas tillbaka till första dagen i månaden.', 'You will move back to the first day of this month.'), confirmLabel: tr('Börja om', 'Restart'), tone: 'warning' })) actions.restartMonth(); }} className="text-[10px] font-bold px-3 py-1.5 rounded-full bg-[#E2AE72]/20 text-[#F4D6B0] hover:bg-[#E2AE72]/30 transition-colors">{tr('Börja om månaden', 'Restart month')}</button>}
+            </div>
+          </div>
+        )}
+        {!missed && weekSt && !day.rest && weekSt.daysOffInRow >= 3 && (
+          <div className="bg-[#29231B] rounded-[16px] p-3 mb-3">
+            <p className="text-[11px] text-[#F1DFC2] leading-relaxed">
+              {tr(
+                `${weekSt.daysOffInRow} vilodagar i rad — CHOP rekommenderar högst 2 vilodagar i rad. Ta gärna dagens pass lugnt idag.`,
+                `${weekSt.daysOffInRow} rest days in a row — CHOP recommends no more than 2 rest days in a row. Feel free to take today's session easy.`
+              )}
+            </p>
+          </div>
+        )}
+        {!missed && weekSt && !day.rest && weekSt.daysOffInRow < 3 && weekSt.weekStretched && (
+          <div className="bg-[#29231B] rounded-[16px] p-3 mb-3">
+            <p className="text-[11px] text-[#F1DFC2] leading-relaxed">
+              {tr(
+                `Den här veckan har pågått i ${weekSt.weekSpanDays} dagar (${weekSt.doneTrainingDays}/${weekSt.totalTrainingDays} träningsdagar klara). Vill du göra om veckan enligt CHOP:s 7-dagarsprincip?`,
+                `This week has spanned ${weekSt.weekSpanDays} days (${weekSt.doneTrainingDays}/${weekSt.totalTrainingDays} training days done). Want to repeat the week per CHOP's 7-day guideline?`
+              )}
+            </p>
+            <div className="flex gap-2 mt-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  if (await askConfirm({
+                    title: tr('Gör om veckan?', 'Repeat week?'),
+                    message: tr('Du flyttas tillbaka till första dagen i veckan.', 'You will move back to the first day of this week.'),
+                    confirmLabel: tr('Gör om veckan', 'Repeat week'),
+                    tone: 'warning'
+                  })) actions.shiftWeek(0);
+                }}
+                className="text-[10px] font-bold px-3 py-1.5 rounded-full bg-[#E2AE72]/20 text-[#F4D6B0] hover:bg-[#E2AE72]/30 transition-colors"
+              >
+                {tr('Gör om veckan', 'Repeat week')}
+              </button>
             </div>
           </div>
         )}
@@ -489,31 +583,44 @@
                 <p className="text-[12px] text-[#A6A198] mb-3 leading-snug">{cMode.label}: {cMode.text}</p>
                 <ZoneChips day={day} zones={state.zones} betaBlocker={state.betaBlocker} />
                 {cardioDone ? (
-                  <p className="text-[12px] text-[#A6D3B8] font-semibold mt-3">{tr('✓ Cardio klar', '✓ Cardio done')}</p>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <p className="text-[12px] text-[#A6D3B8] font-semibold">{tr('✓ Cardio klar', '✓ Cardio done')}</p>
+                    {hasBoth && !strengthDone && (
+                      <button type="button" onClick={() => actions.undoPart(state.idx, 'cardio')} className="text-[11px] text-[#A6A198] hover:text-[#F4F1EA] transition-colors">{tr('Ångra', 'Undo')}</button>
+                    )}
+                  </div>
                 ) : (
                   <button
                     type="button"
                     onClick={onStartCardio}
                     className="pt-btn-fjord w-full mt-4 py-3 rounded-[16px] font-bold text-[13px] tracking-wide active:scale-[0.98] transition-all"
                   >
-                    {tr('▶ Starta cykling', '▶ Start cardio')}
+                    {c.kind === 'recovery' ? tr('▶ Starta recovery', '▶ Start recovery') : tr('▶ Starta kondition', '▶ Start cardio')}
                   </button>
                 )}
               </div>
             )}
-            {onOpenZones && !state.zonesConfigured && !state.betaBlocker && isDefaultZones(state.zones) && (
+            {onOpenZones && !state.zonesConfigured && isDefaultZones(state.zones) && (
               <div className="rounded-[16px] bg-white/[0.045] px-3.5 py-2.5 flex items-center gap-2">
                 <button
                   type="button"
                   onClick={onOpenZones}
                   className="flex-1 text-left min-w-0 active:scale-[0.99] transition-transform"
                 >
-                  <div className="text-[11px] font-semibold text-[#C8E2ED] leading-snug">{tr('♥ Anpassa pulszoner efter ålder eller välj RPE ›', '♥ Customize HR zones by age or choose RPE ›')}</div>
-                  <div className="text-[10px] text-[#8E8A82] leading-snug mt-0.5">{tr('Standardzonerna (125–145) är exempel för ~20 år.', 'Default zones (125–145) are examples for ~20 yrs old.')}</div>
+                  <div className="text-[11px] font-semibold text-[#C8E2ED] leading-snug">
+                    {state.betaBlocker
+                      ? tr('♥ Styr med puls eller RPE? Ställ in pulszoner eller bekräfta RPE ›', '♥ Pace by HR or RPE? Set HR zones or confirm RPE ›')
+                      : tr('♥ Anpassa pulszoner efter ålder eller välj RPE ›', '♥ Customize HR zones by age or choose RPE ›')}
+                  </div>
+                  <div className="text-[10px] text-[#8E8A82] leading-snug mt-0.5">
+                    {state.betaBlocker
+                      ? tr('RPE är valt just nu — pulszoner används som standard utan betablockerare.', 'RPE is currently active — HR zones are standard off beta blockers.')
+                      : tr('Standardzonerna (125–145) är exempel för ~20 år.', 'Default zones (125–145) are examples for ~20 yrs old.')}
+                  </div>
                 </button>
                 <button
                   type="button"
-                  aria-label={tr('Behåll standardzoner', 'Keep default zones')}
+                  aria-label={state.betaBlocker ? tr('Behåll RPE-läge', 'Keep RPE mode') : tr('Behåll standardzoner', 'Keep default zones')}
                   onClick={actions.markZonesConfigured}
                   className="w-7 h-7 rounded-full hover:bg-white/10 text-[#8E8A82] hover:text-[#F4F1EA] text-xs flex items-center justify-center shrink-0"
                 >✕</button>
@@ -533,9 +640,19 @@
                   </span>
                 </div>
                 {strengthDone ? (
-                  <p className="text-[12px] text-[#A6D3B8] font-semibold">{tr('✓ Styrka klar', '✓ Strength done')}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12px] text-[#A6D3B8] font-semibold">{tr('✓ Styrka klar', '✓ Strength done')}</p>
+                    {hasBoth && !cardioDone && (
+                      <button type="button" onClick={() => actions.undoPart(state.idx, 'strength')} className="text-[11px] text-[#A6A198] hover:text-[#F4F1EA] transition-colors">{tr('Ångra', 'Undo')}</button>
+                    )}
+                  </div>
                 ) : (
                   <div>
+                    {weekSt && weekSt.strengthYesterday && (
+                      <p className="text-[10.5px] text-amber-200/85 leading-snug mb-2">
+                        {tr('Tips: Du tränade styrka igår — CHOP rekommenderar minst en dags vila mellan styrkepass.', 'Tip: You did strength training yesterday — CHOP recommends at least one rest day between strength sessions.')}
+                      </p>
+                    )}
                     {StrengthLevelSlider && onChangeLevel && strength && strength.level != null && (
                       <StrengthLevelSlider
                         level={strength.level}
@@ -764,10 +881,35 @@
                     <SegmentList day={d} zones={state.zones} betaBlocker={state.betaBlocker} />
                     {d.strength && <p className="text-[12px] text-violet-300">{tr('+ Styrketräning (ben & bål, 20–30 min)', '+ Strength training (legs & core, 20–30 min)')}</p>}
                     {d.rest && <p className="text-[12px] text-white/50">{tr('Ingen träning. Vila och återhämtning.', 'No workout. Rest and recovery.')}</p>}
-                    <div className="flex gap-2">
-                      {!isCur && <button onClick={() => { actions.goTo(d.index); setOpenIdx(null); }} className="flex-1 py-2.5 rounded-[12px] bg-cyan-500/20 text-cyan-200 text-[10px] font-bold uppercase tracking-widest">{tr('Gör till dagens', "Set as today's")}</button>}
+                    <div className="flex flex-wrap gap-2">
+                      {!isCur && (() => {
+                        const sameWeek = d.month === cur.month && d.week === cur.week;
+                        return (
+                          <button
+                            onClick={() => {
+                              if (sameWeek) actions.selectDay(d.index);
+                              else actions.goTo(d.index);
+                              setOpenIdx(null);
+                            }}
+                            className="flex-1 py-2.5 px-3 rounded-[12px] bg-cyan-500/20 text-cyan-200 text-[10px] font-bold uppercase tracking-widest"
+                          >
+                            {tr('Gör till dagens', "Set as today's")}
+                          </button>
+                        );
+                      })()}
+                      {!isCur && d.month === cur.month && d.week === cur.week && d.strength && !E.isPartDone(state, d.index, 'strength') && (
+                        <button
+                          type="button"
+                          onClick={() => actions.completePartAt(d.index, 'strength')}
+                          className="py-2.5 px-3 rounded-[12px] bg-violet-500/20 text-violet-200 text-[10px] font-bold uppercase tracking-widest"
+                        >
+                          {tr('✓ Styrka klar', '✓ Strength done')}
+                        </button>
+                      )}
                       {d.cardio && isCur && !E.isPartDone(state, d.index, 'cardio') && (
-                        <button onClick={() => { if (E.status(state, today) === 'done') actions.goTo(d.index); onStartCardio(); }} className="flex-1 py-2.5 rounded-[12px] bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-widest">{tr('▶ Starta cykling', '▶ Start cardio')}</button>
+                        <button onClick={() => { if (E.status(state, today) === 'done') actions.goTo(d.index); onStartCardio(); }} className="flex-1 py-2.5 rounded-[12px] bg-cyan-500 text-slate-950 text-[10px] font-black uppercase tracking-widest">
+                          {d.cardio.kind === 'recovery' ? tr('▶ Starta recovery', '▶ Start recovery') : tr('▶ Starta kondition', '▶ Start cardio')}
+                        </button>
                       )}
                       {(st === 'done' || st === 'partial') && d.parts.map(p => E.isPartDone(state, d.index, p) && (
                         <span key={p} className="text-[10px] text-white/40 self-center">{p === 'cardio' ? tr('Cardio', 'Cardio') : tr('Styrka', 'Strength')}: {state.done[d.index][p]}</span>
@@ -934,19 +1076,48 @@
       : (cardioTiming && cardioTiming.cooldownMin != null
         ? Math.min(CARDIO_TIMING_BOUNDS.cooldownMin.max, Math.max(CARDIO_TIMING_BOUNDS.cooldownMin.min, Math.round(cardioTiming.cooldownMin)))
         : CARDIO_TIMING_BOUNDS.cooldownMin.def);
+    const [sessionMod, setSessionMod] = useState({ workScale: 1, asBasePace: false, intervalRestFactor: 1, skipIntervalRecovery: false });
+    const [chopRpe, setChopRpe] = useState(null);
+    const [chopSymptom, setChopSymptom] = useState(null);
+    const [showPartialSave, setShowPartialSave] = useState(false);
+    const [showPulseCalc, setShowPulseCalc] = useState(false);
+    const [pulseCalc, setPulseCalc] = useState({ running: false, startedAt: null, count: 0, remaining: 15, bpm: null });
     const segs = useMemo(() => {
       if (isCustom) return day.cardio.segments;
+      if (CHOP.buildCardioSegments) {
+        return CHOP.buildCardioSegments(day, {
+          warmupMin: cardioTiming && cardioTiming.warmupMin != null ? warmupMin : undefined,
+          cooldownMin: cardioTiming && cardioTiming.cooldownMin != null ? cooldownMin : undefined,
+          workScale: sessionMod.workScale,
+          asBasePace: sessionMod.asBasePace,
+          intervalRestFactor: sessionMod.intervalRestFactor,
+          skipIntervalRecovery: sessionMod.skipIntervalRecovery
+        });
+      }
       return day.cardio.segments.map(s => {
         if (s.zone === 'warmup' && cardioTiming && cardioTiming.warmupMin != null) return { ...s, minutes: warmupMin, seconds: warmupMin * 60 };
         if (s.zone === 'cooldown' && cardioTiming && cardioTiming.cooldownMin != null) return { ...s, minutes: cooldownMin, seconds: cooldownMin * 60 };
         return s;
       });
-    }, [isCustom, day.cardio.segments, cardioTiming, warmupMin, cooldownMin]);
+    }, [isCustom, day, cardioTiming, warmupMin, cooldownMin, sessionMod]);
     const zones = isCustom ? customSession.zones : state.zones;
     const beta = isCustom ? !!customSession.betaBlocker : state.betaBlocker;
     const [showSettings, setShowSettings] = useState(false);
     const [showRpeInfo, setShowRpeInfo] = useState(false);
     const [adaptSymptom, setAdaptSymptom] = useState(null);
+
+    useEffect(() => {
+      if (!pulseCalc.running || !pulseCalc.startedAt) return;
+      const t = setInterval(() => {
+        const rem = Math.max(0, 15 - (Date.now() - pulseCalc.startedAt) / 1000);
+        if (rem <= 0) {
+          setPulseCalc(p => ({ ...p, running: false, remaining: 0, bpm: p.count * 4 }));
+        } else {
+          setPulseCalc(p => ({ ...p, remaining: rem }));
+        }
+      }, 150);
+      return () => clearInterval(t);
+    }, [pulseCalc.running, pulseCalc.startedAt]);
 
     const starts = useMemo(() => {
       const a = []; let t = 0;
@@ -1108,7 +1279,8 @@
     const smoothStats = smootherRef.current.stats ? smootherRef.current.stats() : null;
     const evalBpm = smoothLive != null ? smoothLive : live;
     const zoneTolerance = isAdapt ? HR.ADAPT_ZONE_TOLERANCE : null;
-    const hrStatus = beta ? null : HR.zoneStatus(evalBpm, seg.zone, target, zoneTolerance);
+    const zoneOpts = !isCustom && HR.CHOP_UNJUDGED ? { unjudged: HR.CHOP_UNJUDGED } : null;
+    const hrStatus = beta ? null : HR.zoneStatus(evalBpm, seg.zone, target, zoneTolerance, zoneOpts);
     const recRef = useRef(null);
     if (!recRef.current) {
       let restore = null;
@@ -1241,7 +1413,7 @@
           segments: segs.map((s, i) => {
             const sRpe = segRpe(s);
             const zTarget = beta ? null : CHOP.zoneTarget(s.zone, zones);
-            const isJudged = !!(zTarget && HR.zoneStatus(100, s.zone, zTarget) !== null);
+            const isJudged = !!(zTarget && HR.zoneStatus(100, s.zone, zTarget, zoneTolerance, zoneOpts) !== null);
             return {
               start: starts[i],
               seconds: s.seconds,
@@ -1348,7 +1520,7 @@
           const sSeg = segs[sIdx];
           if (!sSeg) continue;
           const sTarget = CHOP.zoneTarget(sSeg.zone, zones);
-          const sStatus = beta ? null : HR.zoneStatus(bpm, sSeg.zone, sTarget, zoneTolerance);
+          const sStatus = beta ? null : HR.zoneStatus(bpm, sSeg.zone, sTarget, zoneTolerance, zoneOpts);
           recRef.current.add(sec, bpm, { zone: sSeg.zone, status: sStatus });
         }
         try { localStorage.setItem(HR_SESSION_KEY, JSON.stringify({ idx: day.index, code: day.cardio.code, rec: recRef.current.serialize() })); } catch (e) {}
@@ -1540,6 +1712,11 @@
 
     const clearTimer = () => { try { localStorage.removeItem(TIMER_KEY); localStorage.removeItem(HR_SESSION_KEY); localStorage.removeItem(ROUTINE_PLAYER_KEY + timer.id); } catch (e) {} };
     const close = async () => {
+      if (!isCustom && elapsed >= 60 && !finished) {
+        if (timer.running) pause();
+        setShowPartialSave(true);
+        return;
+      }
       if (elapsed > 0 && !finished && !(await askConfirm({
         title: tr('Avsluta passet?', 'End workout?'),
         message: tr('Passet avbryts och räknas inte som genomfört.', 'The session will be cancelled and will not count as completed.'),
@@ -1551,23 +1728,30 @@
     };
     const finalSummary = finished && recRef.current.count() >= 6 ? recRef.current.result(total) : null;
     const finalCmp = useMemo(() => finalSummary ? HR.log.compare(HR.log.list(), { id: 'new', date: new Date().toISOString(), code: day.cardio.code, kind: day.cardio.kind, activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, summary: finalSummary }) : null, [finished]);
-    const complete = () => {
+    const complete = (overrideOpts = null) => {
       if (completeRef.current) return;
+      const isPartial = !!(overrideOpts && overrideOpts.partial);
+      const markDone = isPartial ? (overrideOpts.markDone !== false) : true;
       const minutes = Math.round(elapsed / 60);
+      const summaryToSave = isPartial ? (recRef.current.count() >= 6 ? recRef.current.result(Math.max(1, elapsed)) : null) : finalSummary;
       let hrInfo = null;
-      if (finalSummary) {
-        const entry = hrSavedRef.current || HR.log.save(undefined, { program: isOpen ? ((openSession.day && openSession.day.program) || 'open') : isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, finalSummary);
+      if (summaryToSave) {
+        const entry = hrSavedRef.current || HR.log.save(undefined, { program: isOpen ? ((openSession.day && openSession.day.program) || 'open') : isAdapt ? 'adapt' : 'chop', ...(isAdapt ? { stage: adaptSession.stageInfo.id } : {}), code: day.cardio.code, kind: day.cardio.kind, label: sessionKicker + ' · ' + window.ChopStretch.activities[timer.activity], activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, minutes, dayIdx: day.index, device: hr.deviceName || null, zones: zones }, summaryToSave);
         hrSavedRef.current = entry;
-        hrInfo = { avgHr: finalSummary.avg, maxHr: finalSummary.max, inZonePct: finalSummary.inZonePct != null ? Math.round(finalSummary.inZonePct) : null, hrLogId: entry.id };
+        hrInfo = { avgHr: summaryToSave.avg, maxHr: summaryToSave.max, inZonePct: summaryToSave.inZonePct != null ? Math.round(summaryToSave.inZonePct) : null, hrLogId: entry.id };
       }
       const workStats = isAdapt ? computeActualWorkSec() : null;
       const adaptWorkMeta = workStats ? {
         symptom: adaptSymptom,
         actualWorkMinutes: workStats.actualWorkSec > 0 ? Math.max(1, Math.round(workStats.actualWorkSec / 60)) : 0,
         completedWorkRatio: workStats.plannedWorkSec > 0 ? workStats.actualWorkSec / workStats.plannedWorkSec : 1
-      } : {};
+      } : (!isCustom ? {
+        ...(chopRpe != null ? { rpe: chopRpe } : {}),
+        ...(chopSymptom ? { symptom: chopSymptom } : {}),
+        ...(isPartial ? { partial: true, markDone } : {})
+      } : {});
       if (onComplete(minutes, hrInfo, { id: timer.id, activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, prepStatus: timer.prepStatus, ...adaptWorkMeta }) !== false) {
-        completeRef.current = true; clearTimer();
+        completeRef.current = true; setShowPartialSave(false); clearTimer();
       }
     };
 
@@ -1599,10 +1783,38 @@
         return;
       }
       if (onCardioTiming) onCardioTiming(null);
+      setSessionMod({ workScale: 1, asBasePace: false, intervalRestFactor: 1, skipIntervalRecovery: false });
       actions.resetZones();
     };
     const hasWarmup = day.cardio.segments.some(s => s.zone === 'warmup');
     const hasCooldown = day.cardio.segments.some(s => s.zone === 'cooldown');
+    const partialSaveModal = showPartialSave ? (
+      <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={tr('Avsluta passet', 'End session')}>
+        <div className="w-full max-w-sm rounded-[24px] bg-[#1a1d21] border border-white/10 p-5 space-y-3 text-left shadow-2xl">
+          <div className="text-sm font-bold text-white">{tr('Spara delvis genomfört pass?', 'Save partially completed session?')}</div>
+          <p className="text-[11.5px] text-white/65 leading-relaxed">
+            {tr(
+              `Du har kört ${Math.round(elapsed / 60)} min av ${totalMin} min. Välj hur du vill göra — inspelad pulsdata sparas om du väljer något av sparalternativen.`,
+              `You completed ${Math.round(elapsed / 60)} min of ${totalMin} min. Choose how to proceed — recorded HR data is kept with either save option.`
+            )}
+          </p>
+          <div className="space-y-2 pt-1">
+            <button type="button" onClick={() => complete({ partial: true, markDone: true })} className="pt-btn-fjord w-full py-3 rounded-[14px] text-[12px] font-bold">
+              {tr('Spara & markera dagens cardio klar', 'Save & mark today’s cardio done')}
+            </button>
+            <button type="button" onClick={() => complete({ partial: true, markDone: false })} className="w-full py-2.5 rounded-[14px] bg-white/[0.08] hover:bg-white/[0.14] text-[12px] font-semibold text-white transition-colors">
+              {tr('Spara i historik (behåll dagens pass kvar)', 'Save to history (keep today pending)')}
+            </button>
+            <button type="button" onClick={() => { setShowPartialSave(false); clearTimer(); onClose(); }} className="w-full py-2.5 rounded-[14px] bg-rose-500/15 hover:bg-rose-500/25 text-[12px] font-semibold text-rose-200 transition-colors">
+              {tr('Släng passet', 'Discard session')}
+            </button>
+            <button type="button" onClick={() => setShowPartialSave(false)} className="w-full py-2 text-[11px] font-semibold text-white/55 hover:text-white transition-colors">
+              {tr('Fortsätt passet', 'Continue workout')}
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null;
     const zoneRow = (title, color, lowKey, highKey) => (
       <div className="grid grid-cols-[1fr_64px_64px] gap-2 items-end">
         <span className={`text-xs font-semibold ${COLORS[color].text} pb-2`}>{title}</span>
@@ -1613,7 +1825,7 @@
     const cardioSettingsModal = (
       <QuickSettingsModal
         open={showSettings}
-        title={isOpen ? tr('Fri kondition · Inställningar', 'Open Cardio · Settings') : isAdapt ? tr('ADaPT · Passinställningar', 'ADaPT · Session settings') : tr('Cykelinställningar', 'Cardio settings')}
+        title={isOpen ? tr('Fri kondition · Inställningar', 'Open Cardio · Settings') : isAdapt ? tr('ADaPT · Passinställningar', 'ADaPT · Session settings') : tr('Konditionsinställningar', 'Cardio settings')}
         onClose={() => setShowSettings(false)}
         onReset={isOpen || (isAdapt && elapsed > 0) ? undefined : resetCardioQuickSettings}
       >
@@ -1695,6 +1907,79 @@
           </div>
         ) : (
           <>
+            {elapsed === 0 && (
+              <div className="space-y-2.5 pb-3 border-b border-white/10">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Anpassa dagens pass (tillfälligt)', "Adjust today's session (temporary)")}</div>
+                <div className="space-y-1.5">
+                  <div className="text-[11px] text-white/75">{tr('Längd på huvudblock', 'Main block length')}</div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {[1, 0.75, 0.5].map(sc => (
+                      <button
+                        key={sc}
+                        type="button"
+                        aria-pressed={sessionMod.workScale === sc}
+                        onClick={() => setSessionMod(m => ({ ...m, workScale: sc }))}
+                        className={`py-1.5 rounded-[10px] text-[11px] font-bold border transition-colors ${sessionMod.workScale === sc ? 'bg-sky-500/25 border-sky-400/50 text-white' : 'bg-white/[0.04] border-white/10 text-white/60 hover:bg-white/[0.08]'}`}
+                      >
+                        {Math.round(sc * 100)}%
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {(day.cardio.kind === 'mss' || day.cardio.kind === 'interval') && (
+                  <div className="flex justify-between items-center gap-3 pt-1">
+                    <div>
+                      <div className="text-xs text-white/90 font-semibold">{tr('Kör som Base Pace idag', 'Do as Base Pace today')}</div>
+                      <div className="text-[10px] text-white/50 leading-snug">{tr('Skonsammare alternativ vid trötthet eller skov.', 'Gentler option on fatigue or flare days.')}</div>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={sessionMod.asBasePace}
+                      onClick={() => setSessionMod(m => ({ ...m, asBasePace: !m.asBasePace }))}
+                      className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${sessionMod.asBasePace ? 'bg-emerald-500 border-emerald-300/40' : 'bg-white/10 border-white/10'}`}
+                    >
+                      <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${sessionMod.asBasePace ? 'right-[1px]' : 'left-[1px]'}`} />
+                    </button>
+                  </div>
+                )}
+                {day.cardio.kind === 'interval' && !sessionMod.asBasePace && (
+                  <>
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[11px] text-white/75">{tr('Aktiv vila mellan intervaller', 'Active rest between intervals')}</div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {[1, 1.5, 2].map(f => (
+                          <button
+                            key={f}
+                            type="button"
+                            aria-pressed={sessionMod.intervalRestFactor === f}
+                            onClick={() => setSessionMod(m => ({ ...m, intervalRestFactor: f }))}
+                            className={`py-1.5 rounded-[10px] text-[11px] font-bold border transition-colors ${sessionMod.intervalRestFactor === f ? 'bg-sky-500/25 border-sky-400/50 text-white' : 'bg-white/[0.04] border-white/10 text-white/60 hover:bg-white/[0.08]'}`}
+                          >
+                            {String(f).replace('.', ',')}×
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center gap-3 pt-1">
+                      <div>
+                        <div className="text-xs text-white/90 font-semibold">{tr('Gör 20 min Recovery separat senare', 'Do 20 min Recovery separately later')}</div>
+                        <div className="text-[10px] text-white/50 leading-snug">{tr('Delar upp intervallpasset (t.ex. promenad senare).', 'Splits the interval session (e.g. walk later).')}</div>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={sessionMod.skipIntervalRecovery}
+                        onClick={() => setSessionMod(m => ({ ...m, skipIntervalRecovery: !m.skipIntervalRecovery }))}
+                        className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${sessionMod.skipIntervalRecovery ? 'bg-sky-500 border-sky-300/40' : 'bg-white/10 border-white/10'}`}
+                      >
+                        <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${sessionMod.skipIntervalRecovery ? 'right-[1px]' : 'left-[1px]'}`} />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
             {(hasWarmup || hasCooldown) && (
               <div className="space-y-2.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Uppvärmning & nedvarvning', 'Warm-up & cool-down')}</div>
@@ -1754,6 +2039,17 @@
             <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${prefs.hideLiveHr ? 'right-[1px]' : 'left-[1px]'}`} />
           </button>
         </div>
+        {!isCustom && elapsed >= 60 && !finished && (
+          <div className="border-t border-white/10 pt-3">
+            <button
+              type="button"
+              onClick={() => { setShowSettings(false); if (timer.running) pause(); setShowPartialSave(true); }}
+              className="w-full py-2.5 rounded-[12px] bg-amber-500/15 border border-amber-400/30 text-[11px] font-bold uppercase tracking-wider text-amber-200 hover:bg-amber-500/25 active:scale-[0.98] transition-all"
+            >
+              {tr('Avsluta & spara delvis', 'End & save partial')}
+            </button>
+          </div>
+        )}
         {timer.ready && !finished && (
           <div className="border-t border-white/10 pt-3">
             <button type="button" onClick={() => { setShowSettings(false); returnToPrep(); }} className="glass-btn w-full py-2.5 rounded-[12px] text-[11px] font-bold uppercase tracking-wider text-white/80 hover:text-white hover:bg-white/10 active:scale-[0.98] transition-all">
@@ -1769,13 +2065,17 @@
       const modeText = modeInfo(day.cardio.mode).text;
       const stage = CHOP.modeStage ? CHOP.modeStage(day.cardio.mode) : 'recumbent';
       const isTransitionPhase = !isCustom && (stage === 'transition' || stage === 'upright' || day.month === 4 || day.month === 5);
-      const isUprightPrep = (isAdapt && adaptSession.stageInfo.id >= 3) || (!isAdapt && (stage === 'upright' || (cycling && timer.position === 'upright') || timer.activity === 'walking' || timer.activity === 'cross'));
+      const isUprightPrep = (isAdapt && adaptSession.stageInfo.id >= 3) || (!isAdapt && (stage === 'upright' || (cycling && timer.position === 'upright') || timer.activity === 'walking' || timer.activity === 'cross' || timer.activity === 'jogging'));
+      const isUprightSelected = timer.activity === 'cross' || timer.activity === 'walking' || timer.activity === 'jogging' || (cycling && timer.position === 'upright');
+      const showMode1Warning = !isCustom && stage === 'recumbent' && isUprightSelected;
+      const showMonth2TimingWarning = !isCustom && day.month >= 2 && (hasWarmup || hasCooldown) && (warmupMin < 10 || cooldownMin < 10);
       const heroSubtitle = isCustom
         ? tr(customSession.subtitleSv, customSession.subtitleEn)
         : (modeText ? `${tr('Rekommendation', 'Recommended')}: ${modeText}` : null);
       return <div className="h-full flex flex-col p-4 sm:p-6 overflow-hidden text-left w-full mx-auto">
         {cardioSettingsModal}
-        <FlowHeader onBack={close} backLabel={tr('Avbryt', 'Cancel')} center={`${totalMin} min`} right={<div className="flex items-center justify-end gap-1.5">{HrHeaderButton && <HrHeaderButton compact />}<GearButton onClick={() => setShowSettings(true)} label={tr('Cykelinställningar', 'Cardio settings')} /></div>} />
+        {partialSaveModal}
+        <FlowHeader onBack={close} backLabel={tr('Avbryt', 'Cancel')} center={`${totalMin} min`} right={<div className="flex items-center justify-end gap-1.5">{HrHeaderButton && <HrHeaderButton compact />}<GearButton onClick={() => setShowSettings(true)} label={tr('Konditionsinställningar', 'Cardio settings')} /></div>} />
         <div className="flex-1 overflow-y-auto scrollbar-hide space-y-2.5 pb-3">
           <FlowHero compact icon="pulse" tone={isAdapt ? 'emerald' : 'blue'} kicker={sessionKicker} title={tr('Före passet', 'Before workout')} subtitle={heroSubtitle} />
           {isCustom && (
@@ -1814,6 +2114,18 @@
               { value: 'reclined', label: tr('Tillbakalutad', 'Recumbent'), hint: tr('Liggande / med stöd', 'Reclined / supported') },
               { value: 'upright', label: tr('Upprätt', 'Upright'), hint: tr('Sittande på cykeln', 'Seated upright') }
             ]} />}
+          {showMode1Warning && (
+            <div className="rounded-[14px] bg-amber-500/12 border border-amber-400/30 px-3.5 py-2.5 flex items-start justify-between gap-2 text-[11px] text-amber-100 leading-snug">
+              <span>{tr('CHOP rekommenderar liggande/tillbakalutad träning (Läge 1) i månad 1–3 för att undvika onödig yrsel och pulsstegring.', 'CHOP recommends supine/recumbent training (Mode 1) in Months 1–3 to avoid unnecessary dizziness and HR spikes.')}</span>
+              <button
+                type="button"
+                onClick={() => selectActivity({ activity: 'cycling', position: 'reclined' })}
+                className="shrink-0 px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-[10px] font-bold text-amber-100 transition-colors"
+              >
+                {tr('Byt till Läge 1', 'Use Mode 1')}
+              </button>
+            </div>
+          )}
           {cycling && isTransitionPhase && timer.position === 'reclined' ? (
             <p className="text-[11px] pt-text-sage px-1 leading-relaxed">
               {tr('Helt okej att stanna tillbakalutad — du får full träningseffekt även när schemat föreslår upprätt. Schemat ändras inte.', 'Staying recumbent is completely fine — you get full training benefit even when the schedule suggests upright. Your schedule stays intact.')}
@@ -1823,11 +2135,16 @@
               {tr('Upprätt ställning höjer ofta vilopulsen jämfört med liggande. Börja med lägre motstånd, styr gärna efter RPE/samtalstest och byt tillbaka till tillbakalutad vid yrsel.', 'Sitting upright often raises resting heart rate compared to lying down. Start with lower resistance, pace by RPE/talk test, and switch back to recumbent if dizzy.')}
             </p>
           ) : null}
-          {isUprightPrep && (
+          {!isCustom && timer.activity === 'rowing' && (
+            <p className="text-[11px] pt-text-sage px-1 leading-relaxed">
+              {tr('CHOP lyfter särskilt fram roddmaskin som ett starkt alternativ för att bygga hjärtkapacitet — håll jämn, lugn teknik och andas ut i draget.', 'CHOP highlights rowing as a strong option for building cardiac fitness — keep steady, relaxed form and exhale on the drive.')}
+            </p>
+          )}
+          {(!isCustom || isUprightPrep) && (
             <p className="text-[11px] text-white/55 px-1 leading-relaxed">
               {tr(
-                'Tips före upprätt pass: drick gärna ett stort glas kallt vatten 15–30 min före, ha svalt i rummet och undvik att träna direkt efter en stor måltid.',
-                'Tip before upright sessions: try drinking a large glass of cold water 15–30 min beforehand, keep the room cool, and avoid training right after a heavy meal.'
+                'Tips före passet: träna svalt, drick ett stort glas vatten (gärna med elektrolyter) 15–30 min före, och undvik hårda pass direkt efter en stor måltid.',
+                'Pre-workout tip: keep the room cool, drink a large glass of water (with electrolytes if helpful) 15–30 min beforehand, and avoid hard workouts right after a heavy meal.'
               )}
             </p>
           )}
@@ -1841,6 +2158,19 @@
               {tr('Tryck här (eller på ⚙) för att korta uppvärmning/nedvarvning till t.ex. 5 min.', 'Tap here (or ⚙) to shorten warm-up/cool-down to e.g. 5 min.')}
             </button>
           )}
+          {showMonth2TimingWarning && (
+            <div className="rounded-[14px] bg-sky-500/10 border border-sky-400/25 px-3.5 py-2.5 flex items-center justify-between gap-2 text-[11px] text-sky-100/90 leading-snug">
+              <span>{tr(`Uppvärmning/nedvarvning är satt till ${warmupMin}/${cooldownMin} min. Från månad 2 rekommenderar CHOP 10 min.`, `Warm-up/cool-down is set to ${warmupMin}/${cooldownMin} min. From Month 2, CHOP recommends 10 min.`)}</span>
+              <button
+                type="button"
+                onClick={() => updateCardioTiming({ warmupMin: 10, cooldownMin: 10 })}
+                className="shrink-0 px-2.5 py-1 rounded-full bg-sky-400/20 hover:bg-sky-400/30 text-[10px] font-bold text-sky-100 transition-colors"
+              >
+                {tr('Återställ 10 min', 'Reset to 10 min')}
+              </button>
+            </div>
+          )}
+          {!isCustom && day.month <= 2 && <ExpectationsGuide />}
           {isTransitionPhase && <PostureTransitionGuide />}
           {(() => {
             const warmup = resolvePreCardioWarmup(preCardioWarmup, customPasses);
@@ -1897,6 +2227,7 @@
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide select-none" onPointerDown={audio.unlock}>
         <div className="sr-only" aria-live="polite" aria-atomic="true">{cardioLiveAnnouncement}</div>
         {cardioSettingsModal}
+        {partialSaveModal}
         <RpeInfoModal
           open={showRpeInfo}
           onClose={() => setShowRpeInfo(false)}
@@ -1911,7 +2242,7 @@
             <div className={`text-[10px] font-bold uppercase tracking-widest truncate ${isAdapt ? 'pt-eyebrow-rest' : 'pt-eyebrow-cardio'}`}>{sessionKicker}</div>
             <div className="text-[11px] pt-ink-3 truncate">{activityLabel(timer.activity)}{timer.activity === 'cycling' ? timer.position === 'upright' ? tr(' · upprätt', ' · upright') : tr(' · tillbakalutad med stöd', ' · recumbent') : ''}</div>
           </div>
-          <GearButton onClick={() => setShowSettings(true)} label={tr('Cykelinställningar', 'Cardio settings')} />
+          <GearButton onClick={() => setShowSettings(true)} label={tr('Konditionsinställningar', 'Cardio settings')} />
         </header>
 
         <div className="shrink-0 mb-3">
@@ -1960,9 +2291,43 @@
                 </p>
               </div>
             )}
+            {!isCustom && (
+              <div className="w-full max-w-sm glass-card rounded-[18px] p-3.5 text-left space-y-3">
+                <div>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <span className="text-[11px] font-bold text-white/85">{tr('Passets ansträngning (RPE, valfritt)', 'Session effort (RPE, optional)')}</span>
+                    {chopRpe != null && <span className="text-[10px] font-mono text-sky-200">{chopRpe}/10</span>}
+                  </div>
+                  <div className="grid grid-cols-10 gap-1" role="group" aria-label={tr('Välj RPE 1 till 10', 'Select RPE 1 to 10')}>
+                    {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => (
+                      <button
+                        key={n}
+                        type="button"
+                        aria-pressed={chopRpe === n}
+                        onClick={() => setChopRpe(prev => prev === n ? null : n)}
+                        className={`py-1.5 rounded-[8px] text-[10.5px] font-bold tabular-nums border transition-colors ${chopRpe === n ? 'bg-sky-500/30 border-sky-400/60 text-white' : 'bg-white/[0.04] border-white/10 text-white/60 hover:bg-white/[0.08]'}`}
+                      >
+                        {n}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {AdaptSymptomPicker && (
+                  <div className="space-y-1.5 pt-1 border-t border-white/10">
+                    <div className="text-[11px] font-bold text-white/85">{tr('Hur kändes symtomen? (valfritt)', 'How did symptoms feel? (optional)')}</div>
+                    <AdaptSymptomPicker value={chopSymptom} onChange={setChopSymptom} compact />
+                    {chopSymptom === 'worse' && (
+                      <p className="text-[10.5px] text-amber-200/90 bg-amber-500/10 border border-amber-400/20 rounded-[10px] px-2.5 py-2 leading-snug">
+                        {tr('Ökade symtom? Enligt CHOP är det klokt att backa till Läge 1 eller Base Pace nästa pass och testa igen om någon vecka.', 'Increased symptoms? Per CHOP, consider stepping back to Mode 1 or Base Pace next session and retrying in a week or two.')}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
             <div className="w-full max-w-sm mt-auto pt-2 flex gap-2 min-[400px]:gap-3">
               <button onClick={() => jumpTo(starts[segs.length - 1])} aria-label={tr('Tillbaka till sista segmentet', 'Back to last segment')} className="glass-btn p-3 min-[400px]:p-4 sm:p-5 rounded-[16px] sm:rounded-[20px] flex-1 text-white/60 hover:text-white hover:bg-white/10 transition-all active:scale-95 text-center text-lg font-bold">{"<"}</button>
-              <button onClick={complete} className={`${BTN_PRIMARY} flex-[3]`}>{tr('✓ Spara som genomfört', '✓ Save as completed')}</button>
+              <button onClick={() => complete()} className={`${BTN_PRIMARY} flex-[3]`}>{tr('✓ Spara som genomfört', '✓ Save as completed')}</button>
             </div>
           </div>
         ) : (
@@ -2032,7 +2397,57 @@
                   </div>
                 )
               ) : null}
-              <div className="mb-3"><HrConnect hr={hr} compact={true} /></div>
+              <div className="mb-3 flex items-center gap-2 flex-wrap">
+                <div className="flex-1 min-w-0"><HrConnect hr={hr} compact={true} /></div>
+                {hr.status !== 'connected' && !beta && (
+                  <button
+                    type="button"
+                    aria-expanded={showPulseCalc}
+                    onClick={() => setShowPulseCalc(v => !v)}
+                    className="px-2.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] font-semibold text-white/70 transition-colors shrink-0"
+                  >
+                    {tr('Räkna puls (15 s)', 'Count pulse (15s)')}
+                  </button>
+                )}
+              </div>
+              {showPulseCalc && hr.status !== 'connected' && !beta && (
+                <div className="mb-3 rounded-[14px] bg-black/25 border border-white/10 p-3 flex items-center justify-between gap-2.5 text-[11px]">
+                  <div className="min-w-0">
+                    {pulseCalc.running ? (
+                      <div className="text-white/85">
+                        {tr('Tryck för varje slag:', 'Tap each beat:')}{' '}
+                        <span className="font-mono font-bold text-sky-200">{pulseCalc.count}</span>{' '}
+                        <span className="text-white/45 font-mono">({Math.ceil(pulseCalc.remaining)} s)</span>
+                      </div>
+                    ) : pulseCalc.bpm != null ? (
+                      <div className="text-white/85">
+                        {tr('Uppskattad puls:', 'Estimated HR:')}{' '}
+                        <span className="font-mono font-bold text-emerald-300">{pulseCalc.bpm} bpm</span>{' '}
+                        <span className="text-white/45">({pulseCalc.count} × 4)</span>
+                      </div>
+                    ) : (
+                      <div className="text-white/60 leading-snug">{tr('Känn pulsen vid handled eller hals och tryck i 15 s.', 'Feel your pulse at wrist or neck and tap for 15s.')}</div>
+                    )}
+                  </div>
+                  {pulseCalc.running ? (
+                    <button
+                      type="button"
+                      onClick={() => setPulseCalc(p => ({ ...p, count: p.count + 1 }))}
+                      className="px-4 py-2 rounded-[12px] bg-rose-500/25 border border-rose-400/40 text-rose-100 font-bold text-[11px] shrink-0 active:scale-95 transition-transform"
+                    >
+                      ♥ {tr('Slag', 'Beat')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPulseCalc({ running: true, startedAt: Date.now(), count: 1, remaining: 15, bpm: null })}
+                      className="px-3 py-1.5 rounded-[12px] bg-sky-500/20 border border-sky-400/35 text-sky-100 font-bold text-[10.5px] shrink-0 active:scale-95 transition-transform"
+                    >
+                      {pulseCalc.bpm != null ? tr('Igen', 'Again') : tr('Starta 15 s', 'Start 15s')}
+                    </button>
+                  )}
+                </div>
+              )}
               {bikeEnabled && bikeState && bikePrefs && (
                 <BikeCardioBar
                   bikeState={bikeState}
@@ -2091,6 +2506,18 @@
                 </>
               ) : <span className="text-white/70">{tr('Klart! 🎉', 'Done! 🎉')}</span>}
             </div>
+
+            {!isCustom && !timer.running && elapsed >= 60 && (
+              <div className="mt-2.5 flex justify-center shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowPartialSave(true)}
+                  className="px-3.5 py-1.5 rounded-full bg-amber-500/12 border border-amber-400/25 text-[10.5px] font-semibold text-amber-200 hover:bg-amber-500/20 transition-colors"
+                >
+                  {tr('Avsluta & spara delvis', 'End & save partial')}
+                </button>
+              </div>
+            )}
 
             {/* Kontroller */}
             <div className="mt-auto pt-4 flex gap-2 min-[400px]:gap-3 shrink-0">
@@ -2519,8 +2946,8 @@
         title: tr('Band & hantlar (Hemma)', 'Bands & dumbbells (Home)'),
         badge: tr('Redskap', 'Gear'),
         desc: tr(
-          'Hemmaövningar med långt gummiband, loopband och hantlar — inklusive Dead bug och sittande rodd.',
-          'Home exercises using a long resistance band, loop band, and dumbbells — including Dead Bug and seated rows.'
+          'Hemmaövningar med långt gummiband, loopband och hantlar — inklusive omvänd crunch och sittande rodd.',
+          'Home exercises using a long resistance band, loop band, and dumbbells — including reverse crunches and seated rows.'
         )
       },
       {
@@ -3058,6 +3485,14 @@
                   </div>
                 </button>
               )}
+
+              <div className="rounded-[14px] bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-[10.5px] text-white/60 leading-relaxed mb-3">
+                <strong className="text-white/80">{tr('CHOP-råd för styrka:', 'CHOP strength note:')}</strong>{' '}
+                {tr(
+                  'Börja gärna med kroppsvikt, gummiband eller sittande maskiner innan tyngre fria vikter. Har du överrörliga leder (t.ex. EDS/HSD) bör du stämma av övningar och teknik med fysioterapeut.',
+                  'Start with bodyweight, bands, or seated machines before heavier free weights. If you have joint hypermobility (e.g. EDS/HSD), review exercises and technique with a physiotherapist.'
+                )}
+              </div>
 
               <p className="text-[11px] text-white/50 leading-snug mb-3 px-0.5">
                 {selectedProgram === 'adapt'

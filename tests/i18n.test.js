@@ -194,6 +194,13 @@ test('Base Builder, Open Cardio, classifySession labels, and Yogablock translate
   assert.strictEqual(I18N.txPassName('Övrigt pass'), 'Other workout');
   assert.strictEqual(I18N.txRoutineTitle('Stretch efter Basbyggare: Cykling'), 'Stretch after Base Builder: Cycling');
   assert.strictEqual(I18N.txEquipment('Yogablock'), 'Yoga block');
+  assert.strictEqual(I18N.txKind('interval', 'Intervaller'), 'Intervals');
+  assert.strictEqual(I18N.txActivity('swimming', 'Simning'), 'Swimming');
+  assert.strictEqual(I18N.txActivity('stepper', 'Sittande stepper'), 'Seated stepper');
+  assert.strictEqual(I18N.txActivity('jogging', 'Jogg'), 'Jogging');
+  assert.strictEqual(I18N.txModeInfo('4', CHOP.MODE_INFO['4']).label, 'Mode 4');
+  const expEn = I18N.txExpectationsGuide(CHOP.EXPECTATIONS_GUIDE);
+  assert.ok(expEn && expEn.title && expEn.points.length === CHOP.EXPECTATIONS_GUIDE.points.length);
   I18N.setLang('sv');
 });
 

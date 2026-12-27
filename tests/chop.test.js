@@ -260,4 +260,80 @@ test('ChopEngine.load() sanerar korrupt JSON, array-rot, ogiltiga idx/datum/log/
   assert.deepStrictEqual(fin.done, { '0': { cardio: '2026-01-01' } });
 });
 
+test('zonesConfigured bevaras via ChopEngine.load()', () => {
+  const m = {};
+  const st = { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } };
+  const s = Object.assign(E.defaultState(), { zonesConfigured: true });
+  E.save(s, st);
+  assert.strictEqual(E.load(st).zonesConfigured, true);
+});
+
+test('missedInfo().daysSinceLast och weekStatus() fångar 2-dagarsregel, utdragen vecka och styrka igår', () => {
+  let s = E.start(E.defaultState(), 1, 1, '2026-11-09'); // måndag
+  s = E.goTo(s, 5, '2026-11-09'); // fredag
+  s = E.completePart(s, 'cardio', '2026-11-09'); // klar fredag, lör/sön vila
+  const mon = '2026-11-12';
+  s = E.sync(s, mon);
+  assert.strictEqual(E.weekStatus(s, mon).daysOffInRow, 2); // lör+sön = 2 dagar vila (OK)
+  const tue = '2026-11-13';
+  assert.strictEqual(E.weekStatus(s, tue).daysOffInRow, 3); // 3 dagar i rad utan träning!
+  const thu = '2026-11-15';
+  const mi = E.missedInfo(s, thu);
+  assert.strictEqual(mi.days, 3);
+  assert.strictEqual(mi.daysSinceLast, 6);
+
+  // Styrka igår + utdragen vecka (>7 dagar)
+  let s2 = E.start(E.defaultState(), 1, 1, '2026-11-09');
+  s2 = E.completePart(s2, 'cardio', '2026-11-09');
+  s2 = E.completePart(E.sync(s2, '2026-11-10'), 'strength', '2026-11-10');
+  const ws = E.weekStatus(s2, '2026-11-11');
+  assert.strictEqual(ws.strengthYesterday, true);
+  assert.strictEqual(ws.weekStretched, false);
+  const wsLate = E.weekStatus(s2, '2026-11-17');
+  assert.strictEqual(wsLate.weekSpanDays, 9);
+  assert.strictEqual(wsLate.weekStretched, true);
+});
+
+test('goTo keepDone, completePartAt med auto-skip och undoLastToday', () => {
+  let s = E.start(E.defaultState(), 1, 1, T); // måndag idx=1
+  // Klarmarkera tisdagens styrka (idx=2) i förtid
+  s = E.completePartAt(s, 2, 'strength', T);
+  assert.ok(E.isPartDone(s, 2, 'strength'));
+  assert.strictEqual(s.idx, 1);
+  // Hoppa tillbaka/fram med keepDone bevarar klarmarkeringar
+  s = E.goTo(s, 1, T, { keepDone: true });
+  assert.ok(E.isPartDone(s, 2, 'strength'));
+  // Klarmarkera måndagens cardio -> hoppar förbi redan klara tisdag (idx=2) till onsdag (idx=3)
+  s = E.completePart(s, 'cardio', T);
+  assert.strictEqual(s.idx, 3);
+  // Ångra senaste idag -> backar tillbaka till måndag (idx=1)
+  s = E.undoLastToday(s, T);
+  assert.strictEqual(s.idx, 1);
+  assert.ok(!E.isPartDone(s, 1, 'cardio'));
+  assert.ok(E.isPartDone(s, 2, 'strength'));
+});
+
+test('Mode 4, EXPECTATIONS_GUIDE och buildCardioSegments()', () => {
+  assert.ok(CHOP.MODE_INFO['4'] && CHOP.MODE_INFO['4'].label === 'Läge 4');
+  assert.strictEqual(CHOP.modeStage('4'), 'upright');
+  assert.ok(CHOP.EXPECTATIONS_GUIDE && CHOP.EXPECTATIONS_GUIDE.points.length === 4);
+
+  const mssDay = day(3, 2, 5); // WU10 MSS20 CD10
+  const scaled = CHOP.buildCardioSegments(mssDay, { warmupMin: 5, cooldownMin: 5, workScale: 0.5 });
+  assert.deepStrictEqual(scaled.map(x => [x.zone, x.minutes]), [['warmup', 5], ['mss', 10], ['cooldown', 5]]);
+
+  const asBp = CHOP.buildCardioSegments(mssDay, { asBasePace: true, workScale: 0.75 });
+  assert.deepStrictEqual(asBp.map(x => [x.zone, x.minutes]), [['warmup', 10], ['base', 15], ['cooldown', 10]]);
+
+  const ivDay = day(7, 2, 1); // WU10 I5x2 CD10 REC20
+  const ivMod = CHOP.buildCardioSegments(ivDay, { intervalRestFactor: 1.5, skipIntervalRecovery: true });
+  assert.strictEqual(ivMod.filter(x => x.zone === 'race').length, 5);
+  assert.strictEqual(ivMod.filter(x => x.zone === 'interval_rest')[0].minutes, 3);
+  assert.ok(!ivMod.some(x => x.zone === 'recovery'));
+
+  const ivBp = CHOP.buildCardioSegments(ivDay, { asBasePace: true });
+  assert.deepStrictEqual(ivBp.map(x => x.zone), ['warmup', 'base', 'cooldown']);
+  assert.strictEqual(ivBp[1].minutes, 18); // 5*2 + 4*2 = 18 min
+});
+
 console.log(`\n${passed} test(er) gick igenom${process.exitCode ? ', men några misslyckades' : ''}.`);
