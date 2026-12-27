@@ -81,6 +81,14 @@
   "web": [
     {
       "date": "2026-12-27",
+      "title": "Streamlined ADaPT posture ladder & Plan & goals layout",
+      "notes": [
+        "Merged the active position card into the 5-stage posture ladder so the current stage expands inline, inactive stages stay compact, and the 5-minute next-posture trial button sits directly on the next stage.",
+        "Split the ADaPT Plan & goals tab into three focused cards (Cardio session, Weekly rhythm & mode, Heart rate & strength) with side-by-side warm-up/cool-down controls, a unified Normal/Maintenance/Pacing mode selector, contextual interval length, and a clearly explained optional everyday goal."
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "title": "ADaPT 3-tab overview & direct symptom rating shortcut",
       "notes": [
         "Reorganized the ADaPT Stages & HR view into three tabs (Stages & HR, Plan & goals, and Log) with a collapsible step guide for faster navigation and overview.",
