@@ -229,5 +229,54 @@ test('startDualTicker survives an error thrown inside onTick in foreground rAF',
   }
 });
 
+test('updateContinuous handles breath_tone without ReferenceError', () => {
+  const prevWin = globalThis.window;
+  let oscStarts = 0;
+  function FakeAudioContext() {
+    this.currentTime = 0;
+    this.state = 'running';
+    this.destination = {};
+    this.resume = () => Promise.resolve();
+    this.close = () => Promise.resolve();
+    this.createDynamicsCompressor = () => ({
+      threshold: { setValueAtTime() {} },
+      knee: { setValueAtTime() {} },
+      ratio: { setValueAtTime() {} },
+      attack: { setValueAtTime() {} },
+      release: { setValueAtTime() {} },
+      connect() {}
+    });
+    this.createOscillator = () => ({
+      type: 'sine',
+      frequency: { setValueAtTime() {}, setTargetAtTime() {} },
+      connect() {},
+      start() { oscStarts++; },
+      stop() {},
+      disconnect() {}
+    });
+    this.createBiquadFilter = () => ({
+      type: 'lowpass',
+      frequency: { setValueAtTime() {}, setTargetAtTime() {} },
+      Q: { setValueAtTime() {} },
+      connect() {},
+      disconnect() {}
+    });
+    this.createGain = () => ({
+      gain: { setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} },
+      connect() {},
+      disconnect() {}
+    });
+  }
+  globalThis.window = { AudioContext: FakeAudioContext };
+  try {
+    const audio = BA.createBreathAudio();
+    audio.updateContinuous('breath_tone', 'inhale', 0.5, 0.4, 0.8);
+    assert.strictEqual(oscStarts, 2);
+    audio.dispose();
+  } finally {
+    globalThis.window = prevWin;
+  }
+});
+
 // Allow async test promise from createBreathAudio to settle cleanly
 setTimeout(() => console.log('\n' + passed + ' passed, 0 failed'), 40);

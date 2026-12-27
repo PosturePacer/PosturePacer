@@ -13,6 +13,13 @@
     return [];
   }
 
+  function isContinuousAudioMode(mode) {
+    if (root.BreathingHelpers && typeof root.BreathingHelpers.isContinuousAudioMode === "function") {
+      return root.BreathingHelpers.isContinuousAudioMode(mode);
+    }
+    return mode === 'breath_tone' || mode === 'human_breath' || mode === 'ocean';
+  }
+
   // ---------- MJUK WEB AUDIO-SYNTH FÖR ÖGON-STÄNGD ANDNING ----------
   function createBreathAudio() {
     let ctx = null;
