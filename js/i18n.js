@@ -556,11 +556,43 @@
       hardInstruction: 'Sit tall and hold your shoulder blades squeezed together for 2 sec at the back before slowly returning arms forward (2 sec).',
       details: 'Upper back, rear shoulders, and posture with no equipment.\n• Keep shoulders relaxed away from your ears.\n• Lightly brace your core so your lower back stays neutral.'
     },
+    st_p_halglidning: {
+      name: 'Supine Heel Slides (Hamstrings)',
+      skipLabel: 'Bodyweight B: Supine heel slides',
+      pushText: 'SLIDE OUT',
+      instruction: 'Lie on your back with knees bent and socks (or a small towel) under your heels. Lift your hips slightly, smoothly slide heels forward (3 sec), and pull them back with control (3 sec).',
+      hardInstruction: 'Lie on your back with hips lifted in a low bridge. Slide heels further forward (nearly straight legs, 3 sec) and draw them back without lowering your hips (3 sec).',
+      details: 'Hamstrings and glutes with no equipment.\n• Keep your pelvis steady and avoid arching your lower back.\n• Start with a short range of motion and expand only while fully controlled.'
+    },
+    st_p_knastrack_ligg: {
+      name: 'Supine Knee Extension Over Pillow',
+      skipLabel: 'Bodyweight: Supine knee extension',
+      pushText: 'EXTEND & HOLD',
+      instruction: 'Lie on your back with a rolled pillow or towel under your knees. Extend one leg and HOLD for 3 sec, lower slowly (2 sec). Alternate legs each rep.',
+      hardInstruction: 'Lie on your back with a pillow under your knees. Fully extend one leg, squeeze your quad and HOLD for 3 sec, lower slowly (2 sec). Alternate legs each rep.',
+      details: 'Quadriceps — supine replacement for seated knee extensions.\n• Keep your thigh resting on the pillow and extend smoothly without snapping the knee.\n• Breathe steadily throughout the hold.'
+    },
+    st_p_ligg_skulderdrag: {
+      name: 'Prone W-Pull (Upper Back)',
+      skipLabel: 'Bodyweight: Prone W-pull',
+      pushText: 'PULL BACK',
+      instruction: 'Lie face down with your forehead resting on the mat or a folded towel and arms in a W shape. Lift elbows lightly and squeeze shoulder blades together (3 sec), lower gently (2 sec).',
+      hardInstruction: 'Lie face down with arms in a W shape. Lift arms and shoulder blades, hold 2 sec at the top, and lower slowly (2 sec).',
+      details: 'Upper back, rear shoulders, and posture while lying with no equipment.\n• Keep shoulders relaxed away from your ears and your neck neutral.\n• Let feet and hips rest on the floor.'
+    },
+    st_eq_band_pull: {
+      name: 'Supine Band Pull-Apart (Upper Back)',
+      skipLabel: 'Equipment: Supine band pull-apart',
+      pushText: 'PULL APART',
+      instruction: 'Lie on your back with knees bent and arms straight up toward the ceiling holding the band. Pull the band apart to the sides squeezing shoulder blades together (3 sec), control back (3 sec).',
+      hardInstruction: 'Lie on your back with a heavier band between your hands. Pull the band wide toward the floor, squeeze shoulder blades together (3 sec), and control slowly back (3 sec).',
+      details: 'Upper back and rear shoulders — supine replacement for seated rows.\n• Keep shoulders down away from your ears and elbows softly bent.\n• Shorten your grip on the band for more resistance.'
+    },
     st_sp_knaboj: {
       name: 'Bodyweight Squat',
       skipLabel: 'Standing Bodyweight A: Squat',
       pushText: 'SQUAT & STAND',
-      instruction: 'Stand hip-width apart with toes slightly turned out. Lower hips back and down (3 sec) with a flat back, press up smoothly (2 sec).',
+      instruction: 'Stand hip-width apart with toes slightly turned out. Lower hips back and down (3 sec) with a flat back, press up smoothly (3 sec).',
       hardInstruction: 'Stand hip-width apart. Lower slowly until thighs are parallel to the floor, pause 1 sec at the bottom, and press up with control.',
       details: 'Quads, glutes, and hip control.\n• Keep weight balanced across your whole foot with knees tracking over toes.\n• Place a chair behind you for confidence or shorten depth if lightheaded.'
     },
@@ -568,15 +600,15 @@
       name: 'Incline Chair Push-Up',
       skipLabel: 'Standing Bodyweight A: Incline push-up',
       pushText: 'PRESS',
-      instruction: 'Place hands shoulder-width on a sturdy chair or bench. Straight body line — lower your chest toward the support (3 sec) and press up (2 sec).',
-      hardInstruction: 'Use a lower support (e.g. sturdy step) or the floor. Keep your body straight, lower with control (3 sec), and press up (2 sec).',
+      instruction: 'Place hands shoulder-width on a sturdy chair or bench. Straight body line — lower your chest toward the support (3 sec) and press up (3 sec).',
+      hardInstruction: 'Use a lower support (e.g. sturdy step) or the floor. Keep your body straight, lower with control (3 sec), and press up (3 sec).',
       details: 'Chest, shoulders, triceps, and core stability.\n• Brace the chair firmly against a wall so it cannot slide.\n• Keep elbows at ~45° from your torso and brace your core so hips do not sag.'
     },
     st_sp_hoftfallning: {
       name: 'Standing Hip Hinge',
       skipLabel: 'Standing Bodyweight A: Hip hinge',
       pushText: 'HINGE & STAND',
-      instruction: 'Stand hip-width apart with hands on hips and soft knees. Push hips back with a flat back (3 sec) and drive hips forward to stand (2 sec).',
+      instruction: 'Stand hip-width apart with hands on hips and soft knees. Push hips back with a flat back (3 sec) and drive hips forward to stand (3 sec).',
       hardInstruction: 'Cross arms over your chest (or hands by ears). Hinge smoothly until you feel a mild hamstring stretch and squeeze glutes to stand.',
       details: 'Hamstrings, glutes, and back extensors.\n• Think of pushing your hips straight back rather than rounding your spine.\n• Keep gaze angled slightly forward-down for a neutral neck.'
     },
@@ -592,7 +624,7 @@
       name: 'Split Squat (Bodyweight) – Left',
       skipLabel: 'Standing Bodyweight B: Split squat (left + right)',
       pushText: 'LOWER & UP',
-      instruction: 'Stand in a split stance with your left foot forward and right back. Lower straight down with an upright torso (3 sec) and press up through the front foot (2 sec).',
+      instruction: 'Stand in a split stance with your left foot forward and right back. Lower straight down with an upright torso (3 sec) and press up through the front foot (3 sec).',
       hardInstruction: 'Split stance with left foot forward. Lower deeper until the back knee nearly hovers above the mat, pause briefly, and press up smoothly.',
       details: 'Quads, glutes, and single-leg balance.\n• Use light hand support on a wall or chair as needed.\n• Keep front knee aligned over toes.'
     },
@@ -600,9 +632,17 @@
       name: 'Split Squat (Bodyweight) – Right',
       skipLabel: 'Standing Bodyweight B: Split squat (left + right)',
       pushText: 'LOWER & UP',
-      instruction: 'Stand in a split stance with your right foot forward and left back. Lower straight down with an upright torso (3 sec) and press up through the front foot (2 sec).',
+      instruction: 'Stand in a split stance with your right foot forward and left back. Lower straight down with an upright torso (3 sec) and press up through the front foot (3 sec).',
       hardInstruction: 'Split stance with right foot forward. Lower deeper until the back knee nearly hovers above the mat, pause briefly, and press up smoothly.',
       details: 'Quads, glutes, and single-leg balance.\n• Use light hand support on a wall or chair as needed.\n• Keep front knee aligned over toes.'
+    },
+    st_sp_skulderdrag: {
+      name: 'Standing W-Pull (Upper Back)',
+      skipLabel: 'Standing Bodyweight B: W-pull',
+      pushText: 'PULL BACK',
+      instruction: 'Stand hip-width with soft knees and arms angled forward at shoulder height. Draw elbows back and down into a W shape squeezing shoulder blades together (2 sec), return gently forward (3 sec).',
+      hardInstruction: 'Stand hip-width. Draw elbows back into a W shape, hold shoulder blades together for 2 sec, and return slowly forward (3 sec).',
+      details: 'Upper back, rear shoulders, and posture with no equipment — balances the push-up in Workout A.\n• Keep shoulders relaxed away from your ears and lightly brace your core so your lower back does not arch.'
     },
     st_sp_sidosteg_v: {
       name: 'Standing Hip Abduction – Left',

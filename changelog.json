@@ -81,6 +81,16 @@
   "web": [
     {
       "date": "2026-12-27",
+      "title": "CHOP & ADaPT strength workout balance and ordering",
+      "notes": [
+        "Cleaned up exercise order in Bodyweight A (supine -> side -> prone -> seated) and trimmed duplicate quad volume from Equipment A so Level 4 stays right around 30 min.",
+        "Added supine heel slides to Bodyweight B (replacing seated marches) and standing W-pulls to Standing Bodyweight B for better hamstring and upper-back balance.",
+        "Added supine replacements inserted into their matching posture blocks (supineInserts) for ADaPT Stages 0-2 so no workout flips back from prone to supine.",
+        "Fixed rep timing mismatches across seated and standing bodyweight exercises, synced docs/tests/i18n, and added 5 new 2D exercise GIFs."
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "title": "Breathing foreground ticker reliability",
       "notes": [
         "Fixed a ReferenceError in breathing-audio.js that prevented continuous breathing audio modes (Ambient pad / Klangmatta, Human breath, Ocean) from playing in the foreground.",

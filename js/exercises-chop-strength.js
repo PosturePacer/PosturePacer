@@ -145,7 +145,7 @@
   });
   add('st_a_benspark_band', {
     posture: 'sittande', name: 'Sittande benspark med band', skipKey: 'st_a_benspark_band', skipLabel: 'A: Sittande benspark (band)',
-    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [6, 8, 8, 10, 10, 10, 12, 12], baseDuration: 4, repPause: 0, brakeTime: 2, pushText: 'STRÄCK & HÅLL',
+    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [6, 8, 8, 10, 10, 10, 12, 12], baseDuration: 5, repPause: 0, brakeTime: 2, pushText: 'STRÄCK & HÅLL',
     equipment: EQ.band, loadMode: 'band',
     instruction: 'Sitt upprätt på en stadig stol med bandet fäst lågt runt fotleden. Sträck ut ett ben lugnt (3 sek) och bromsa tillbaka (2 sek). Växla ben varje rep.',
     hardInstruction: 'Sitt upprätt med kraftigare band runt fotleden. Sträck ut ett ben, håll 1 sek i toppen och bromsa tillbaka (2 sek). Växla ben varje rep.',
@@ -298,6 +298,14 @@
     details: 'Framsida lår och höftböjare.\n• Lyft bara till samma höjd som det böjda knät och håll höfterna stadigt mot golvet.\n• Svårare variant på armbågar ger extra belastning utan krav på ankelvikter.',
     gif: 'assets/exercises/st_b_raka_ben_{side}.gif'
   });
+  add('st_p_halglidning', {
+    posture: 'liggande', name: 'Liggande hälglidning (baksida lår)', skipKey: 'st_p_halglidning', skipLabel: 'Kroppsvikt B: Liggande hälglidning',
+    sets: SETS, reps: REPS_BW, baseDuration: 6, brakeTime: 3, pushText: 'GLID UT',
+    instruction: 'Ligg på rygg med böjda knän och strumpor (eller liten handduk) under hälarna. Lyft höften lätt, glid lugnt ut hälarna framåt (3 sek) och dra dem kontrollerat tillbaka (3 sek).',
+    hardInstruction: 'Ligg på rygg med höften lyft i låg brygga. Glid ut hälarna längre fram (nästan raka ben, 3 sek) och dra tillbaka utan att sänka höften (3 sek).',
+    details: 'Baksida lår och säte utan redskap.\n• Håll bäckenet stadigt och undvik att svanka i ländryggen.\n• Börja med kort rörelseutslag och öka bara så långt du har full kontroll.',
+    gif: 'assets/exercises/st_p_halglidning.gif'
+  });
   add('st_p_crunch', {
     posture: 'liggande', name: 'Situps (crunch)', skipKey: 'st_p_crunch', skipLabel: 'Kroppsvikt B: Situps',
     sets: CORE_SETS, reps: [8, 8, 10, 10, 11, 12, 13, 14], baseDuration: 5, repPause: 0, brakeTime: 3, pushText: 'LYFT',
@@ -332,7 +340,7 @@
   });
   add('st_p_skulderdrag', {
     posture: 'sittande', name: 'Sittande skulderdrag (kroppsvikt)', skipKey: 'st_p_skulderdrag', skipLabel: 'Kroppsvikt B: Skulderdrag',
-    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [8, 8, 10, 10, 10, 12, 12, 12], baseDuration: 4, repPause: 0, brakeTime: 2, pushText: 'DRA BAK',
+    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [8, 8, 10, 10, 10, 12, 12, 12], baseDuration: 5, repPause: 0, brakeTime: 2, pushText: 'DRA BAK',
     instruction: 'Sitt upprätt på en stadig stol med armarna sträckta rakt fram i axelhöjd. Dra armbågarna rakt bakåt och kläm ihop skulderbladen (3 sek), släpp lugnt fram (2 sek).',
     hardInstruction: 'Sitt upprätt och håll ihop skulderbladen 2 sek i bakre läget innan du långsamt för armarna fram (2 sek).',
     details: 'Övre rygg, bakre axlar och hållning utan redskap.\n• Håll axlarna sänkta bort från öronen.\n• Spänn magen lätt så ryggen inte svankar.',
@@ -355,7 +363,7 @@
     gif: 'assets/exercises/st_p_vadpress.gif'
   });
 
-  // ================= LIGGANDE VADERSÄTTNING (visas bara när Sittande är avstängt) =================
+  // ================= LIGGANDE ERSÄTTNINGAR (visas bara när Sittande är avstängt) =================
   add('st_eq_vadpress_ligg', {
     posture: 'liggande', onlyWhenNoSeated: true, name: 'Liggande vadpress med band', skipKey: 'st_eq_vadpress_ligg', skipLabel: 'Redskap: Liggande vadpress (band)',
     sets: SETS, reps: [8, 9, 10, 10, 11, 12, 12, 14], baseDuration: 5, brakeTime: 3, pushText: 'PRESSA', equipment: EQ.band, loadMode: 'band',
@@ -372,6 +380,32 @@
     hardInstruction: 'Ligg i en brygga med höften stilla (eller ett ben i taget). Pressa upp högt på tå (2 sek), håll kort i toppen och bromsa långsamt ner (3 sek).',
     details: 'Vadmuskeln (soleus) – effektiv liggande underbensträning med din egen kroppsvikt, helt utan redskap.\n• Håll höften lugn och stilla i en låg brygga medan hälarna jobbar upp och ner.\n• Pressa mjukt över stortådynan och bromsa hela vägen ner.',
     gif: 'assets/exercises/st_p_vadpump.gif'
+  });
+  add('st_p_knastrack_ligg', {
+    posture: 'liggande', onlyWhenNoSeated: true, name: 'Liggande knästräck över kudde', skipKey: 'st_p_knastrack_ligg', skipLabel: 'Kroppsvikt: Liggande knästräck',
+    sets: [2, 2, 2, 2, 3, 3, 3, 3], reps: [8, 8, 10, 10, 10, 12, 12, 14], baseDuration: 5, repPause: 0, brakeTime: 2, pushText: 'STRÄCK & HÅLL',
+    equipment: EQ_PILLOW,
+    instruction: 'Ligg på rygg med en ihoprullad kudde eller handduk under knäna. Sträck ut ett ben och HÅLL i 3 sek, bromsa tillbaka (2 sek). Växla ben varje rep.',
+    hardInstruction: 'Ligg på rygg med kudde under knäna. Sträck ut ett ben helt, spänn framsida lår och HÅLL i 3 sek, bromsa långsamt tillbaka (2 sek). Växla ben varje rep.',
+    details: 'Framsida lår (quadriceps) – liggande ersättning för sittande benspark.\n• Håll låret vilande mot kudden och sträck mjukt utan att rycka i knäleden.\n• Andas lugnt under hela hållet.',
+    gif: 'assets/exercises/st_p_knastrack_ligg.gif'
+  });
+  add('st_p_ligg_skulderdrag', {
+    posture: 'liggande', onlyWhenNoSeated: true, name: 'Liggande W-drag (övre rygg)', skipKey: 'st_p_ligg_skulderdrag', skipLabel: 'Kroppsvikt: Liggande W-drag',
+    sets: [1, 2, 2, 2, 2, 2, 2, 2], reps: [8, 8, 10, 10, 10, 12, 12, 12], baseDuration: 5, repPause: 0, brakeTime: 2, pushText: 'DRA BAK',
+    instruction: 'Ligg på mage med pannan vilande mot mattan eller hopvikt handduk och armarna i W-form. Lyft armbågarna lätt och kläm ihop skulderbladen (3 sek), sänk lugnt (2 sek).',
+    hardInstruction: 'Ligg på mage med armarna i W-form. Lyft armar och skulderblad, håll 2 sek i toppläget och sänk långsamt tillbaka (2 sek).',
+    details: 'Övre rygg, bakre axlar och hållning i liggande utan redskap.\n• Håll axlarna sänkta bort från öronen och nacken avslappnad.\n• Låt fötter och höft vila mot golvet.',
+    gif: 'assets/exercises/st_p_ligg_skulderdrag.gif'
+  });
+  add('st_eq_band_pull', {
+    posture: 'liggande', onlyWhenNoSeated: true, name: 'Liggande banddrag (övre rygg)', skipKey: 'st_eq_band_pull', skipLabel: 'Redskap: Liggande banddrag',
+    sets: SETS, reps: REPS_LOAD, baseDuration: 6, brakeTime: 3, pushText: 'DRA ISÄR', equipment: EQ.band, loadMode: 'band',
+    instruction: 'Ligg på rygg med böjda knän och armarna rakt upp mot taket med bandet mellan händerna. Dra isär bandet mot sidorna och kläm ihop skulderbladen (3 sek), bromsa tillbaka (3 sek).',
+    hardInstruction: 'Ligg på rygg med kraftigare band mellan händerna. Dra isär bandet brett mot golvet, kläm ihop skulderbladen (3 sek) och bromsa långsamt tillbaka (3 sek).',
+    details: 'Övre rygg och bakre axlar – liggande ersättning för sittande rodd.\n• Håll axlarna sänkta bort från öronen och armbågarna lätt mjuka.\n• Korta greppet på bandet för mer motstånd.',
+    hardExtra: { equipment: { name: 'Kraftigare gummiband', color: 'blue' } },
+    gif: 'assets/exercises/st_eq_band_pull.gif'
   });
 
   root.POTS.registerExercises(bank);

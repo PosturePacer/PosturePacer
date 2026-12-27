@@ -25,29 +25,30 @@ Appen erbjuder två fullständiga CHOP-styrkespår som speglar varandras muskelg
 2. Stora benmuskler först, sedan bål/höftstabilisering, och sittande övningar/vadpress som avslutning.
 3. Sista övningen är sittande och har en påminnelse om att resa sig långsamt.
 
-## CHOP Original A (kroppsvikt, nivå 4 ≈ 28 min)
+## CHOP Original A (kroppsvikt, nivå 4 ≈ 28,0 min)
 | # | Övning | Utrustning | Dos nivå 4 |
 |---|---|---|---|
 | 1 | Höftlyft (brygga) med 10 s håll | – | 3 × 5 |
 | 2 | Knäpress med kudde | Kudde / mjuk boll | 3 × 8 (5 s press, nivå 5+: 8–10 s) |
-| 3 | Sidolyft i sidoläge (vänster, höger) | – | 2 × 8 per sida |
-| 4 | Pilates-håll (bål) | – | 2 × 6 (10 s håll) |
+| 3 | Pilates-håll (bål) | – | 2 × 6 (10 s håll) |
+| 4 | Sidolyft i sidoläge (vänster, höger) | – | 2 × 8 per sida |
 | 5 | Plankan (på knä → tå) | – | 2 × 20 s |
 | 6 | Sittande benspark med håll | Stol | 2 × 10 (3 s håll, växelvis) |
 | 7 | Sittande vadpress (kroppsvikt) | Stol | 3 × 10 (2 s upp, 3 s broms) |
 
-## CHOP Original B (kroppsvikt, nivå 4 ≈ 27 min)
+## CHOP Original B (kroppsvikt, nivå 4 ≈ 31,3 min)
 | # | Övning | Utrustning | Dos nivå 4 |
 |---|---|---|---|
 | 1 | Raka benlyft (vänster, höger) | – | 2 × 8 per sida (nivå 5+: på armbågar) |
-| 2 | Situps (crunch) | – | 2 × 10 (2 s lyft, 3 s broms) |
-| 3 | Musslan (kroppsvikt, vänster, höger) | – | 2 × 8 per sida |
-| 4 | Ryggextension | – | 2 × 10 |
-| 5 | Sidoplankan (vänster, höger) | – | 2 × 20 s per sida (knä → raka ben) |
-| 6 | Sittande marsch | Stol | 3 × 12 (växelvis knälyft) |
-| 7 | Sittande vadpress (kroppsvikt) | Stol | 3 × 10 (2 s upp, 3 s broms) |
+| 2 | Liggande hälglidning (baksida lår) | Strumpor / handduk | 3 × 8 (3 s ut, 3 s in) |
+| 3 | Situps (crunch) | – | 2 × 10 (2 s lyft, 3 s broms) |
+| 4 | Musslan (kroppsvikt, vänster, höger) | – | 2 × 8 per sida |
+| 5 | Ryggextension | – | 2 × 10 |
+| 6 | Sidoplankan (vänster, höger) | – | 2 × 20 s per sida (knä → raka ben) |
+| 7 | Sittande skulderdrag (kroppsvikt) | Stol | 2 × 10 (3 s bak, 2 s fram) |
+| 8 | Sittande vadpress (kroppsvikt) | Stol | 3 × 10 (2 s upp, 3 s broms) |
 
-## Pass A (nivå 4 Standard ≈ 29 min)
+## Pass A (nivå 4 Standard ≈ 30,1 min)
 | # | Övning | Utrustning | Dos nivå 4 |
 |---|---|---|---|
 | 1 | Höftlyft (brygga) med 10 s håll | – | 3 × 5 |
@@ -58,7 +59,7 @@ Appen erbjuder två fullständiga CHOP-styrkespår som speglar varandras muskelg
 | 6 | Plankan (på knä) | – | 2 × 20 s |
 | 7 | Sittande vadpress med hantlar | Hantlar | 3 × 10 (2 s upp, 3 s broms) |
 
-## Pass B (nivå 4 Standard ≈ 30 min)
+## Pass B (nivå 4 Standard ≈ 30,7 min)
 | # | Övning | Utrustning | Dos nivå 4 |
 |---|---|---|---|
 | 1 | Raka benlyft (vänster, höger) | – | 2 × 8 per sida |
@@ -69,7 +70,13 @@ Appen erbjuder två fullständiga CHOP-styrkespår som speglar varandras muskelg
 | 6 | Sittande rodd | Långt Theraband | 3 × 8 |
 | 7 | Sittande vadpress med band | Långt Theraband | 3 × 10 (2 s press, 3 s broms) |
 
-**Vänster/höger:** alla övningar där sidorna kan skilja sig (benpress, hamstringcurl, sidolyft, raka benlyft, musslan) körs ett ben i taget, vänster först och sedan höger med 30 s sidbyte, så att svagare sida inte kompenseras av den starka. Enbensövningarna har 2 set per sida (4 set totalt) för att hålla passen under 30 min. Övriga övningar använder båda sidor samtidigt (symmetriska).
+**Liggande ersättare (`onlyWhenNoSeated` / ADaPT Steg 0–2):** När *Sittande* är avstängt infogas liggande ersättare automatiskt i rätt block (`supineInserts`) så att man slipper vända tillbaka från magläge:
+- `CHOP Original A`: `Liggande knästräck över kudde` + `Liggande vadpress i brygga` i ryggblocket (efter knäpress).
+- `CHOP Original B`: `Liggande vadpress i brygga` efter crunch och `Liggande W-drag (övre rygg)` efter ryggextension (magläge).
+- `Pass A`: `Liggande vadpress med band` efter omvänd crunch (ryggläge).
+- `Pass B`: `Liggande banddrag (övre rygg)` + `Liggande vadpress med band` efter crunch (ryggläge).
+
+**Vänster/höger:** alla övningar där sidorna kan skilja sig (benpress, hamstringcurl, sidolyft, raka benlyft, musslan) körs ett ben i taget, vänster först och sedan höger med 30 s sidbyte, så att svagare sida inte kompenseras av den starka. Enbensövningarna har 2 set per sida (4 set totalt) för att hålla passen runt 30 min. Övriga övningar använder båda sidor samtidigt (symmetriska).
 
 ## Tempo, vila och tid
 - Lyft/pressa 3 s, bromsa 3 s (visas som PRESSA/LYFT → BROMSA med ljud, som i övriga pass). Brygga: håll 10 s.
@@ -78,7 +85,7 @@ Appen erbjuder två fullständiga CHOP-styrkespår som speglar varandras muskelg
 - Standardvila **30 s mellan set, 45 s mellan övningar, 30 s vid sidbyte** (vänster → höger). Alla tre kan ändras i Inställningar → *CHOP* → *CHOP Styrka A/B*
   och gäller bara dessa pass.
 - Tid = 5 s förberedelse + arbete + vilor. `POTS.estimateSeconds` räknar samma sak som träningsmotorn; startsidan visar `~N MIN`.
-  Testerna kräver 20–30 min på Standard (nivå 4) och att tiden aldrig minskar med högre nivå. Estimat på nivå 4: 29,4 (A) och 29,7 (B) min, nivå 8 (Max) ca 43–44 min.
+  Testerna kräver 20–33 min på Standard (nivå 4) och att tiden aldrig minskar med högre nivå. Estimat på nivå 4: 28,0 (OA), 31,3 (OB), 30,1 (A) och 30,7 (B) min, nivå 8 (Max) ca 43,7–45,9 min.
 
 ## Nivåer (Träningsnivå-reglaget på startsidan, 1–8)
 | Nivå | Etikett | Bas-set | Par-set (ben) | Core-set | Reps vikt/band | Reps kroppsvikt | Plankan | Variant |

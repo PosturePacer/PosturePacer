@@ -158,11 +158,41 @@ test('nivå 4 (Standard): alla fyra CHOP-styrkepass tar 20–33 min', () => {
     assert.ok(m >= 20 && m <= 33, id + ' ' + m.toFixed(1));
   });
 });
-test('sittande mellansteg: st_a_benspark_band och st_p_skulderdrag ingår i chopA resp. chopOrigB', () => {
-  assert.ok(stIds('chopA').includes('st_a_benspark_band'));
-  assert.ok(stIds('chopOrigB').includes('st_p_skulderdrag'));
-  assert.strictEqual(POTS.EXERCISE_BANK.st_a_benspark_band.posture, 'sittande');
-  assert.strictEqual(POTS.EXERCISE_BANK.st_p_skulderdrag.posture, 'sittande');
+test('balans, ordning och liggande ersättare (ADaPT Steg 0–2) i CHOP- och stående pass', () => {
+  // chopOrigA: pilates före sidolyft (rent rygg → sida → mage → sittande)
+  const origA = stIds('chopOrigA');
+  assert.ok(origA.indexOf('st_p_pilates') < origA.indexOf('st_p_sidolyft_v'));
+  // chopOrigB: hälglidning + skulderdrag, utan marsch
+  const origB = stIds('chopOrigB');
+  assert.ok(origB.includes('st_p_halglidning'));
+  assert.ok(origB.includes('st_p_skulderdrag'));
+  assert.ok(!origB.includes('st_p_marsch'));
+  // chopA: ingen dubbel quad-volym via benspark, ≤ 31 min på nivå 4
+  assert.ok(!stIds('chopA').includes('st_a_benspark_band'));
+  assert.ok(stMin('chopA', POTS.DEFAULT_LEVEL) <= 31, 'chopA L4: ' + stMin('chopA', POTS.DEFAULT_LEVEL).toFixed(1));
+  // standingOrigB: stående W-drag balanserar armhävning i A
+  assert.ok(stIds('standingOrigB').includes('st_sp_skulderdrag'));
+  // noSeated (ADaPT Steg 0–2): ersättare infogas i rätt block
+  const noSeated = { allowedPostures: { liggande: true, sittande: false, 'stående': false } };
+  const oaNS = POTS.passIds(POTS.getPassById('chopOrigA'), noSeated);
+  assert.ok(oaNS.indexOf('st_p_knastrack_ligg') > oaNS.indexOf('st_p_knapress'));
+  assert.ok(oaNS.indexOf('st_p_vadpump') > oaNS.indexOf('st_p_knastrack_ligg'));
+  assert.ok(oaNS.indexOf('st_p_vadpump') < oaNS.indexOf('st_p_sidolyft_v'));
+  const obNS = POTS.passIds(POTS.getPassById('chopOrigB'), noSeated);
+  assert.ok(obNS.indexOf('st_p_vadpump') > obNS.indexOf('st_p_crunch'));
+  assert.ok(obNS.indexOf('st_p_ligg_skulderdrag') > obNS.indexOf('st_p_ryggextension'));
+  const aNS = POTS.passIds(POTS.getPassById('chopA'), noSeated);
+  assert.ok(aNS.indexOf('st_eq_vadpress_ligg') < aNS.indexOf('st_a_sidolyft_v'));
+  const bNS = POTS.passIds(POTS.getPassById('chopB'), noSeated);
+  assert.ok(bNS.indexOf('st_eq_band_pull') < bNS.indexOf('st_b_mussla_v'));
+  assert.ok(bNS.indexOf('st_eq_vadpress_ligg') < bNS.indexOf('st_b_mussla_v'));
+  // Timing-fixar och GIF-filer på disk
+  assert.strictEqual(POTS.EXERCISE_BANK.st_a_benspark_band.baseDuration, 5);
+  assert.strictEqual(POTS.EXERCISE_BANK.st_p_skulderdrag.baseDuration, 5);
+  ['st_p_halglidning', 'st_p_knastrack_ligg', 'st_p_ligg_skulderdrag', 'st_eq_band_pull', 'st_sp_skulderdrag'].forEach((id) => {
+    const gif = POTS.EXERCISE_BANK[id].gif;
+    assert.ok(gif && fs.existsSync(path.join(root, gif)), 'saknad GIF: ' + id + ' -> ' + gif);
+  });
 });
 test('Stående styrka A/B (två spår): alla övningar finns, stående → liggande ordning, 20–31 min (nivå 4), A→B→A→B', () => {
   const STANDING = ['standingOrigA', 'standingOrigB', 'standingA', 'standingB'];
@@ -498,9 +528,9 @@ test('tidsjusteringar (bromstid, aktiv fas, rep-vila): CHOP, äldre pass, gruppe
   assert.strictEqual(POTS.effDur(mageOverridden, 1, false), 30);
   assert.strictEqual(POTS.effDur(mageOverridden, 8, false), 30);
 
-  // Gruppering: CHOP A slår ihop vänster/höger-par (10 id -> 8 grupper), Pass 3 dedubblerar upprepade varv
+  // Gruppering: CHOP A slår ihop vänster/höger-par (9 id -> 7 grupper), Pass 3 dedubblerar upprepade varv
   const groupsA = POTS.groupPassExercisesForTiming(chopA, POTS.EXERCISE_BANK, {});
-  assert.strictEqual(groupsA.length, 8);
+  assert.strictEqual(groupsA.length, 7);
   const benpressGroup = groupsA.find(g => g.key === 'st_a_benpress');
   assert.ok(benpressGroup && benpressGroup.isPair);
   assert.deepStrictEqual(plain(benpressGroup.ids), ['st_a_benpress_v', 'st_a_benpress_h']);

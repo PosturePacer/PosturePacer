@@ -79,24 +79,24 @@
   // ================= STÅENDE KROPPSVIKT A =================
   add('st_sp_knaboj', {
     posture: 'stående', name: 'Knäböj (kroppsvikt)', skipKey: 'st_sp_knaboj', skipLabel: 'Stående Kroppsvikt A: Knäböj',
-    sets: SETS, reps: REPS_BW, baseDuration: 5, brakeTime: 3, pushText: 'BÖJ & RES',
-    instruction: 'Stå höftbrett med tårna lätt utåt. Sänk höften bakåt och ner (3 sek) med rak rygg, pressa upp kontrollerat (2 sek).',
+    sets: SETS, reps: REPS_BW, baseDuration: 6, brakeTime: 3, pushText: 'BÖJ & RES',
+    instruction: 'Stå höftbrett med tårna lätt utåt. Sänk höften bakåt och ner (3 sek) med rak rygg, pressa upp kontrollerat (3 sek).',
     hardInstruction: 'Stå höftbrett. Sänk långsamt till lår parallellt med golvet, pausa 1 sek i botten och pressa upp kontrollerat.',
     details: 'Framsida lår, säte och höftkontroll.\n• Håll vikten jämt över hela foten med knäna i linje över tårna.\n• Ha gärna en stol bakom dig som trygghet eller stanna högre upp vid yrsel.',
     gif: 'assets/exercises/st_sp_knaboj.gif'
   });
   add('st_sp_armhavning', {
     posture: 'stående', name: 'Lutande armhävning mot stol', skipKey: 'st_sp_armhavning', skipLabel: 'Stående Kroppsvikt A: Armhävning mot stol',
-    sets: SETS, reps: REPS_BW, baseDuration: 5, brakeTime: 3, pushText: 'PRESSA',
-    instruction: 'Placera händerna axelbrett mot en stadig stol eller bänk. Rak kropp — sänk bröstet mot stödet (3 sek) och pressa upp (2 sek).',
-    hardInstruction: 'Använd lägre stöd (t.ex. stadigt trappsteg) eller golv. Håll bålen rak, sänk kontrollerat (3 sek) och pressa upp (2 sek).',
+    sets: SETS, reps: REPS_BW, baseDuration: 6, brakeTime: 3, pushText: 'PRESSA',
+    instruction: 'Placera händerna axelbrett mot en stadig stol eller bänk. Rak kropp — sänk bröstet mot stödet (3 sek) och pressa upp (3 sek).',
+    hardInstruction: 'Använd lägre stöd (t.ex. stadigt trappsteg) eller golv. Håll bålen rak, sänk kontrollerat (3 sek) och pressa upp (3 sek).',
     details: 'Bröst, axlar, triceps och bålstabilitet.\n• Ställ stolen stadigt mot vägg så den inte glider.\n• Håll armbågarna i ca 45° vinkel från kroppen och spänn magen så höften inte hänger.',
     gif: 'assets/exercises/st_sp_armhavning.gif'
   });
   add('st_sp_hoftfallning', {
     posture: 'stående', name: 'Stående höftfällning', skipKey: 'st_sp_hoftfallning', skipLabel: 'Stående Kroppsvikt A: Höftfällning',
-    sets: SETS, reps: REPS_BW, baseDuration: 5, brakeTime: 3, pushText: 'FÄLL & RES',
-    instruction: 'Stå höftbrett med händerna på höfterna och mjuka knän. Skjut höften bakåt med rak rygg (3 sek) och pressa fram höften upp (2 sek).',
+    sets: SETS, reps: REPS_BW, baseDuration: 6, brakeTime: 3, pushText: 'FÄLL & RES',
+    instruction: 'Stå höftbrett med händerna på höfterna och mjuka knän. Skjut höften bakåt med rak rygg (3 sek) och pressa fram höften upp (3 sek).',
     hardInstruction: 'Korsa armarna över bröstet (eller händerna vid öronen). Fäll kontrollerat tills det sträcker lätt i baksida lår och pressa upp med sätet.',
     details: 'Baksida lår, säte och ryggsträckare.\n• Tänk "stänga en låda med rumpan" snarare än att böja i ryggen.\n• Håll blicken snett ner framför dig så nacken förblir neutral.',
     gif: 'assets/exercises/st_sp_hoftfallning.gif'
@@ -113,11 +113,19 @@
   // ================= STÅENDE KROPPSVIKT B =================
   pair('st_sp_utfall', {
     posture: 'stående', name: 'Splitböj (kroppsvikt)', skipLabel: 'Stående Kroppsvikt B: Splitböj (vänster + höger)',
-    sets: PAIR_SETS, reps: REPS_BW, baseDuration: 5, brakeTime: 3, pushText: 'SÄNK & UPP',
-    instruction: 'Stå i stegställning med {sida} foten fram och {andra} bak. Sänk rakt ner med rak överkropp (3 sek) och pressa upp genom främre foten (2 sek).',
+    sets: PAIR_SETS, reps: REPS_BW, baseDuration: 6, brakeTime: 3, pushText: 'SÄNK & UPP',
+    instruction: 'Stå i stegställning med {sida} foten fram och {andra} bak. Sänk rakt ner med rak överkropp (3 sek) och pressa upp genom främre foten (3 sek).',
     hardInstruction: 'Stå i stegställning med {sida} foten fram. Sänk djupare så bakre knät nästan nuddar mattan, pausa kort och pressa upp kontrollerat.',
     details: 'Framsida lår, säte och enbensbalans.\n• Håll gärna lätt handstöd mot vägg eller stol för stabilitet.\n• Låt främre knät följa tårnas riktning.',
     gif: '' // TODO: GIF after image quota -> assets/exercises/st_sp_utfall_{side}.gif
+  });
+  add('st_sp_skulderdrag', {
+    posture: 'stående', name: 'Stående W-drag (övre rygg)', skipKey: 'st_sp_skulderdrag', skipLabel: 'Stående Kroppsvikt B: W-drag',
+    sets: SETS, reps: REPS_BW, baseDuration: 5, brakeTime: 3, pushText: 'DRA BAK',
+    instruction: 'Stå höftbrett med mjuka knän och armarna snett framåt i axelhöjd. Dra armbågarna bakåt och ner i en W-form och kläm ihop skulderbladen (2 sek), bromsa lugnt fram (3 sek).',
+    hardInstruction: 'Stå höftbrett. Dra armbågarna bakåt i W-form, håll skulderbladen ihop i 2 sek och bromsa långsamt tillbaka (3 sek).',
+    details: 'Övre rygg, bakre axlar och hållning utan redskap – balanserar armhävningen i Pass A.\n• Håll axlarna sänkta bort från öronen och spänn magen lätt så ryggen inte svankar.',
+    gif: 'assets/exercises/st_sp_skulderdrag.gif'
   });
   pair('st_sp_sidosteg', {
     posture: 'stående', name: 'Stående sidolyft (höft)', skipLabel: 'Stående Kroppsvikt B: Sidolyft (vänster + höger)',

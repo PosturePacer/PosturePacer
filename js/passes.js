@@ -98,24 +98,27 @@
   var CHOP_STRENGTH_REST = { setRest: 30, exRest: 45 };
   POTS.registerPass({
     id: 'chopOrigA', name: 'Styrka A (Kroppsvikt)', aliases: ['CHOP Original A'], showOnHome: false,
-    ids: ['st_p_bro', 'st_p_knapress', 'st_p_sidolyft_v', 'st_p_sidolyft_h', 'st_p_pilates', 'st_p_plankan', 'st_p_benspark', 'st_p_vadpress_a'],
+    ids: ['st_p_bro', 'st_p_knapress', 'st_p_pilates', 'st_p_sidolyft_v', 'st_p_sidolyft_h', 'st_p_plankan', 'st_p_benspark', 'st_p_vadpress_a'],
     supineCalfId: 'st_p_vadpump',
+    supineInserts: [{ id: 'st_p_knastrack_ligg', after: 'st_p_knapress' }, { id: 'st_p_vadpump', after: 'st_p_knastrack_ligg' }],
     subtitle: 'Kroppsvikt · Golv & sittande', estimate: true, tag: 'OA', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
     chopStrength: true, chopStrengthGroup: 'protocol', chopSlot: 'A', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
   });
   POTS.registerPass({
     id: 'chopOrigB', name: 'Styrka B (Kroppsvikt)', aliases: ['CHOP Original B'], showOnHome: false,
-    ids: ['st_p_raka_ben_v', 'st_p_raka_ben_h', 'st_p_crunch', 'st_p_mussla_v', 'st_p_mussla_h', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h', 'st_p_skulderdrag', 'st_p_marsch', 'st_p_vadpress_b'],
+    ids: ['st_p_raka_ben_v', 'st_p_raka_ben_h', 'st_p_halglidning', 'st_p_crunch', 'st_p_mussla_v', 'st_p_mussla_h', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h', 'st_p_skulderdrag', 'st_p_vadpress_b'],
     supineCalfId: 'st_p_vadpump',
+    supineInserts: [{ id: 'st_p_vadpump', after: 'st_p_crunch' }, { id: 'st_p_ligg_skulderdrag', after: 'st_p_ryggextension' }],
     subtitle: 'Kroppsvikt · Golv & sittande', estimate: true, tag: 'OB', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
     chopStrength: true, chopStrengthGroup: 'protocol', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
   });
   POTS.registerPass({
     id: 'chopA', name: 'Styrka A (Redskap)', aliases: ['CHOP Styrka A'], showOnHome: false,
-    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_reversecrunch', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_benspark_band', 'st_a_vadpress'],
+    ids: ['st_a_bro', 'st_a_benpress_v', 'st_a_benpress_h', 'st_a_brostpress', 'st_a_reversecrunch', 'st_a_sidolyft_v', 'st_a_sidolyft_h', 'st_a_plankan', 'st_a_vadpress'],
     supineCalfId: 'st_eq_vadpress_ligg',
+    supineInserts: [{ id: 'st_eq_vadpress_ligg', after: 'st_a_reversecrunch' }],
     subtitle: 'Band & hantlar · Hemma', estimate: true, tag: 'CA', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
     chopStrength: true, chopStrengthGroup: 'equipment', chopSlot: 'A', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
@@ -124,6 +127,7 @@
     id: 'chopB', name: 'Styrka B (Redskap)', aliases: ['CHOP Styrka B'], showOnHome: false,
     ids: ['st_b_raka_ben_v', 'st_b_raka_ben_h', 'st_b_crunch', 'st_b_mussla_v', 'st_b_mussla_h', 'st_b_hamstringcurl_v', 'st_b_hamstringcurl_h', 'st_b_ryggextension', 'st_b_rodd', 'st_b_vadpress'],
     supineCalfId: 'st_eq_vadpress_ligg',
+    supineInserts: [{ id: 'st_eq_band_pull', after: 'st_b_crunch' }, { id: 'st_eq_vadpress_ligg', after: 'st_eq_band_pull' }],
     subtitle: 'Band & hantlar · Hemma', estimate: true, tag: 'CB', titleClass: 'text-violet-300', subtitleClass: 'text-violet-300/50',
     durationClass: 'text-violet-300/50', tagClass: 'bg-violet-500/20 text-violet-300 border border-violet-500/20',
     chopStrength: true, chopStrengthGroup: 'equipment', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST
@@ -139,7 +143,7 @@
   });
   POTS.registerPass({
     id: 'standingOrigB', name: 'Stående B (Kroppsvikt)', aliases: [], showOnHome: false,
-    ids: ['st_sp_utfall_v', 'st_sp_utfall_h', 'st_sp_sidosteg_v', 'st_sp_sidosteg_h', 'st_sp_vadpress_b', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h'],
+    ids: ['st_sp_utfall_v', 'st_sp_utfall_h', 'st_sp_skulderdrag', 'st_sp_sidosteg_v', 'st_sp_sidosteg_h', 'st_sp_vadpress_b', 'st_p_ryggextension', 'st_p_sidoplanka_v', 'st_p_sidoplanka_h'],
     subtitle: 'Kroppsvikt · Stående & bål', estimate: true, tag: 'SB', titleClass: 'text-amber-300', subtitleClass: 'text-amber-300/50',
     durationClass: 'text-amber-300/50', tagClass: 'bg-amber-500/20 text-amber-300 border border-amber-500/20',
     standingStrength: true, standingGroup: 'protocol', chopSlot: 'B', countsAsChopStrength: true, levelScaled: true, rest: CHOP_STRENGTH_REST

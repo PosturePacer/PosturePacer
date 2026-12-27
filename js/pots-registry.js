@@ -97,6 +97,16 @@
     if (!Array.isArray(raw)) return raw;
     var postures = settings && settings.allowedPostures;
     var noSeated = !!(postures && postures.sittande === false);
+    if (noSeated && Array.isArray(pass.supineInserts) && pass.supineInserts.length) {
+      var out = raw.slice();
+      pass.supineInserts.forEach(function (ins) {
+        if (!ins || !ins.id || out.indexOf(ins.id) !== -1) return;
+        var idx = ins.after ? out.indexOf(ins.after) : -1;
+        if (idx >= 0) out.splice(idx + 1, 0, ins.id);
+        else out.push(ins.id);
+      });
+      return out;
+    }
     if (noSeated && pass.supineCalfId && raw.indexOf(pass.supineCalfId) === -1) {
       return raw.concat([pass.supineCalfId]);
     }
