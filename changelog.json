@@ -81,6 +81,15 @@
   "web": [
     {
       "date": "2026-12-27",
+      "title": "ADaPT 3-tab overview & direct symptom rating shortcut",
+      "notes": [
+        "Reorganized the ADaPT Stages & HR view into three tabs (Stages & HR, Plan & goals, and Log) with a collapsible step guide for faster navigation and overview.",
+        "Added a direct 'Rate now' button next to the unrated-sessions notice on the ADaPT home card that jumps straight to the 72h rating box or opens the Log tab.",
+        "Highlighted unrated sessions in the ADaPT Log tab and added an unrated count badge on the Log tab."
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "title": "CHOP week flexibility, HR recovery & partial session save",
       "notes": [
         "Added non-destructive within-week day switching, week-level strength check-off, undo support, and accurate days-since-last-workout / 2-day rest / 7-day week nudges.",

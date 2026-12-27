@@ -697,6 +697,7 @@
     const [showQuickRhr, setShowQuickRhr] = useState(false);
     const [showAltPanel, setShowAltPanel] = useState(false);
     const [earlyFeedback, setEarlyFeedback] = useState(null); // 'too_hard' | 'just_right' | 'easy' | null
+    const latestEditRef = useRef(null);
 
     const info = A.getStage(state.stage);
     const target = A.targetFor(state);
@@ -1637,12 +1638,27 @@
                 : tr(`Loggat denna vecka: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} pass på ${info.goalMin} min.`, `Logged this week: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} sessions at ${info.goalMin} min.`)}
             </p>
             {stats.unratedCardio7 > 0 && (
-              <p className="text-[10px] text-[#C5E3EF]/85 leading-snug">
-                {tr(
-                  `${stats.unratedCardio7} oskattat pass denna vecka — markera hur det kändes nedan eller i Steg-vyn för att räkna med det.`,
-                  `${stats.unratedCardio7} unrated ${stats.unratedCardio7 === 1 ? 'session' : 'sessions'} this week — rate how it felt below or in Stages to count it.`
-                )}
-              </p>
+              <div className="flex items-center justify-between gap-2 rounded-[10px] bg-sky-500/[0.08] border border-sky-400/20 px-2.5 py-1.5">
+                <span className="text-[10px] text-[#C5E3EF] leading-snug">
+                  {tr(
+                    `${stats.unratedCardio7} ${stats.unratedCardio7 === 1 ? 'oskattat pass' : 'oskattade pass'} denna vecka — markera hur det kändes för att räkna med det.`,
+                    `${stats.unratedCardio7} unrated ${stats.unratedCardio7 === 1 ? 'session' : 'sessions'} this week — rate how it felt to count it.`
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (latestEdit && latestEdit.symptom == null && stats.unratedCardio7 === 1 && latestEditRef.current) {
+                      latestEditRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    } else if (onOpenProgram) {
+                      onOpenProgram('logs');
+                    }
+                  }}
+                  className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-sky-400/20 text-[#DCEFF6] hover:bg-sky-400/30 transition-colors shrink-0"
+                >
+                  {tr('Skatta nu ›', 'Rate now ›')}
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -1821,7 +1837,7 @@
 
         {/* Fördröjd symtomcheck (PEM-vänlig, senaste 72 h) */}
         {latestEdit && (
-          <div className={`rounded-[14px] border p-2.5 space-y-1.5 ${latestEdit.symptom == null ? 'bg-sky-500/[0.08] border-sky-400/25' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+          <div ref={latestEditRef} className={`rounded-[14px] border p-2.5 space-y-1.5 ${latestEdit.symptom == null ? 'bg-sky-500/[0.08] border-sky-400/25' : 'bg-white/[0.03] border-white/[0.06]'}`}>
             <div className="flex items-center justify-between gap-2 text-[10px] px-0.5">
               <span className={latestEdit.symptom == null ? 'text-[#C5E3EF] font-semibold' : 'text-[#A6A198]'}>
                 {latestEdit.symptom
@@ -2135,11 +2151,14 @@
     );
   }
 
-  function AdaptProgramView({ adapt, chopState, onSwitchToChop, onClose, onStartCardio, onStartIntervalCardio = null, onStartTrialCardio = null, onRemoveSession = null }) {
+  function AdaptProgramView({ adapt, chopState, onSwitchToChop, onClose, onStartCardio, onStartIntervalCardio = null, onStartTrialCardio = null, onRemoveSession = null, focusSection = null }) {
     const { state, today, actions } = adapt;
     const removeSession = onRemoveSession || actions.removeSession;
     const [editStageRhr, setEditStageRhr] = useState(null);
     const [showRhrHistory, setShowRhrHistory] = useState(false);
+    const [showGuide, setShowGuide] = useState(false);
+    const [activeTab, setActiveTab] = useState(focusSection === 'logs' ? 'logs' : 'stages');
+    const recentLogsRef = useRef(null);
     const info = A.getStage(state.stage);
     const target = A.targetFor(state);
     const stats = useMemo(() => A.weekStats(state, today), [state, today]);
@@ -2151,11 +2170,17 @@
     const nextStageTrialOverride = useMemo(() => (A.buildNextStageTrialOverride ? A.buildNextStageTrialOverride(state) : null), [state]);
     const recentLogs = (state.log || []).slice(0, 10);
 
+    useEffect(() => {
+      if (focusSection === 'logs') {
+        setActiveTab('logs');
+      }
+    }, [focusSection]);
+
     const hasOrthoDelta = ortho.deltaSeated != null || ortho.deltaStanding != null || ortho.deltaRecumbent != null;
 
     return (
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide text-left">
-        <header className="flex items-center justify-between mb-4 shrink-0">
+        <header className="flex items-center justify-between mb-3 shrink-0">
           <div className="flex items-center min-w-0">
             <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/10 transition-colors"><BackIcon /></button>
             <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest truncate">{tr('ADaPT · Steg & puls', 'ADaPT · Stages & HR')}</h1>
@@ -2167,6 +2192,40 @@
           )}
         </header>
 
+        {/* Flikrad för snabb översikt */}
+        <div role="tablist" aria-label={tr('ADaPT-sektioner', 'ADaPT sections')} className="grid grid-cols-3 gap-1 p-1 rounded-[16px] bg-white/[0.04] border border-white/10 mb-4 shrink-0">
+          {[
+            { id: 'stages', label: tr('Steg & puls', 'Stages & HR') },
+            { id: 'settings', label: tr('Pass & mål', 'Plan & goals') },
+            { id: 'logs', label: tr('Logg', 'Log'), badge: stats.unratedCardio7 > 0 ? stats.unratedCardio7 : null }
+          ].map(tab => {
+            const on = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-2 px-2 rounded-[12px] text-[11px] font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  on
+                    ? 'bg-emerald-500/20 text-emerald-100 border border-emerald-400/35 shadow-sm'
+                    : 'text-white/55 hover:text-white/85 border border-transparent'
+                }`}
+              >
+                <span className="truncate">{tab.label}</span>
+                {tab.badge != null && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-sky-400/25 text-[#DCEFF6] text-[9.5px] font-mono leading-none">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {activeTab === 'stages' && (
+          <>
         {/* Aktuellt steg & delsteg (+5 bpm / +1 RPE) */}
         <section className="glass-card border-emerald-400/25 rounded-[22px] p-4 mb-4 shrink-0 space-y-3">
           <div className="flex items-start justify-between gap-2">
@@ -2277,8 +2336,157 @@
           )}
         </section>
 
-        {!state.pacingMode && !state.maintenanceMode && <ProgressionGuide state={state} target={target} info={info} stats={stats} />}
+        {/* 5-stegs positionstrappa + vilopuls per kroppsställning */}
+        <section className="space-y-2 mb-4 shrink-0">
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Positionstrappa & vilopuls', 'Posture ladder & resting HR')}</span>
+            <span className="text-[10px] text-white/35">{tr('5 min vila per läge', '5 min rest per posture')}</span>
+          </div>
 
+          {hasOrthoDelta && (
+            <div className="rounded-[14px] bg-white/[0.04] border border-white/10 px-3 py-2 flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] text-white/75">
+              {ortho.deltaRecumbent != null && (
+                <span>{tr('Liggande → Halvlutad', 'Supine → Recumbent')}: <strong className="font-mono text-sky-200">{ortho.deltaRecumbent >= 0 ? `+${ortho.deltaRecumbent}` : ortho.deltaRecumbent}</strong></span>
+              )}
+              {ortho.deltaSeated != null && (
+                <span>{tr('Δ Sittande', 'Δ Seated')}: <strong className="font-mono text-white/85">{ortho.deltaSeated >= 0 ? `+${ortho.deltaSeated}` : ortho.deltaSeated} bpm</strong></span>
+              )}
+              {ortho.deltaStanding != null && (
+                <span>{tr('Δ Stående', 'Δ Standing')}: <strong className="font-mono text-white/85">{ortho.deltaStanding >= 0 ? `+${ortho.deltaStanding}` : ortho.deltaStanding} bpm</strong></span>
+              )}
+            </div>
+          )}
+
+          {A.STAGES.map(st => {
+            const isCur = st.id === state.stage;
+            const isPast = st.id < state.stage;
+            const row = ortho.rows[st.id];
+            const stTrend = rhrTrend.byStage[String(st.id)];
+            const stTarget = A.targetFor(state, st.id, isCur ? state.step : 0);
+            const editing = editStageRhr === st.id;
+            return (
+              <div key={st.id} className={`rounded-[16px] border p-3 transition-colors space-y-2 ${isCur ? 'border-emerald-400/45 bg-emerald-500/[0.08]' : 'border-white/10 bg-white/[0.03]'}`}>
+                <div className="flex items-start gap-2.5">
+                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 ${
+                    isCur ? 'bg-emerald-500/25 text-emerald-200' : isPast ? 'bg-emerald-500/15 text-emerald-300/80' : 'bg-white/5 text-white/40'
+                  }`}>
+                    {isPast ? '✓' : st.id}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[13px] font-bold text-white leading-snug">{stageName(st)}</span>
+                      {stTrend && stTrend.count >= 2 && stTrend.change != null && (
+                        <span className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded-full shrink-0 tabular-nums ${
+                          stTrend.change < 0
+                            ? 'bg-emerald-500/20 text-emerald-200'
+                            : stTrend.change > 0
+                              ? 'bg-amber-500/20 text-amber-200'
+                              : 'bg-white/10 text-white/65'
+                        }`}>
+                          {stTrend.first.bpm}→{stTrend.latest.bpm} ({stTrend.change > 0 ? `+${stTrend.change}` : stTrend.change})
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10.5px] text-white/50 mt-0.5 leading-snug">
+                      {row.rhr != null
+                        ? (state.pacingMode
+                            ? tr(`Vila: ${row.rhr} bpm · Pulstak: ≤${stTarget.high} bpm`, `Rest: ${row.rhr} bpm · HR cap: ≤${stTarget.high} bpm`)
+                            : tr(`Vila: ${row.rhr} bpm · Zon: ${stTarget.low}–${stTarget.high} bpm`, `Rest: ${row.rhr} bpm · Zone: ${stTarget.low}–${stTarget.high} bpm`))
+                        : tr(`Ingen vilopuls sparad · Start RPE ${st.rpeStart}/10`, `No resting HR saved · Start RPE ${st.rpeStart}/10`)}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 pl-9">
+                  <button
+                    type="button"
+                    onClick={() => setEditStageRhr(editing ? null : st.id)}
+                    className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-[10px] font-semibold text-sky-200 transition-colors"
+                  >
+                    {row.rhr != null ? tr('Ändra puls', 'Edit HR') : tr('Mät puls', 'Set HR')}
+                  </button>
+                  {!isCur && (
+                    <button
+                      type="button"
+                      onClick={() => actions.setStage(st.id, { resetStep: true })}
+                      className="px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-[10px] font-bold text-emerald-200 transition-colors"
+                    >
+                      {tr('Välj steg', 'Select stage')}
+                    </button>
+                  )}
+                </div>
+                {editing && (
+                  <RestingHrMeasurer
+                    stageId={st.id}
+                    initialValue={row.rhr}
+                    state={state}
+                    inline
+                    onSave={(bpm) => { actions.setRestingHr(st.id, bpm); setEditStageRhr(null); }}
+                    onCancel={() => setEditStageRhr(null)}
+                  />
+                )}
+              </div>
+            );
+          })}
+
+          {rhrTrend.totalMeasurements >= 2 && (
+            <div className="pt-1">
+              <button
+                type="button"
+                aria-expanded={showRhrHistory}
+                onClick={() => setShowRhrHistory(v => !v)}
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.03] border border-white/10 text-[10.5px] font-semibold text-white/70 hover:bg-white/[0.07] transition-colors"
+              >
+                <span>{tr(`Vilopulshistorik (${rhrTrend.totalMeasurements} mätningar)`, `Resting HR history (${rhrTrend.totalMeasurements} measurements)`)}</span>
+                <span className="text-white/45 shrink-0">{showRhrHistory ? tr('Dölj ▲', 'Hide ▲') : tr('Visa ▼', 'Show ▼')}</span>
+              </button>
+              {showRhrHistory && (
+                <div className="mt-1.5 rounded-[14px] bg-white/[0.03] border border-white/10 divide-y divide-white/[0.06] overflow-hidden">
+                  {rhrTrend.recent.slice(0, 15).map((m, idx) => {
+                    const stInfo = A.getStage(m.stage);
+                    return (
+                      <div key={`${m.date}-${m.stage}-${idx}`} className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
+                        <span className="text-white/75 truncate">{stageShort(stInfo)}</span>
+                        <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
+                          <span className="font-bold text-emerald-200">♥ {m.bpm} bpm</span>
+                          <span className="text-[10px] text-white/40">{m.date}</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+
+        {!state.pacingMode && !state.maintenanceMode && (
+          <div className="mb-3 shrink-0">
+            <button
+              type="button"
+              aria-expanded={showGuide}
+              onClick={() => setShowGuide(v => !v)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-[12px] bg-white/[0.03] border border-white/10 text-[10.5px] font-semibold text-white/75 hover:bg-white/[0.07] transition-colors"
+            >
+              <span>{tr('Så fungerar stegen i planen', 'How the plan steps work')}</span>
+              <span className="text-white/45 shrink-0">{showGuide ? tr('Dölj ▲', 'Hide ▲') : tr('Visa ▼', 'Show ▼')}</span>
+            </button>
+            {showGuide && (
+              <div className="mt-2">
+                <ProgressionGuide state={state} target={target} info={info} stats={stats} />
+              </div>
+            )}
+          </div>
+        )}
+
+        <PostureHrExplainer className="mb-3 shrink-0" />
+        {ProtocolReferencesCard && <ProtocolReferencesCard compact highlight="adapt" className="mb-4 shrink-0" />}
+
+          </>
+        )}
+
+        {activeTab === 'settings' && (
+          <>
         {/* Passupplägg (tid, uppdelade block, mikroblock, intervaller, underhåll, RPE) */}
         <section className="glass-card rounded-[22px] p-4 mb-4 shrink-0 space-y-3">
           <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Passinställningar', 'Session settings')}</div>
@@ -2523,175 +2731,6 @@
           )}
         </section>
 
-        {/* 5-stegs positionstrappa + vilopuls per kroppsställning */}
-        <section className="space-y-2 mb-4 shrink-0">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Positionstrappa & vilopuls', 'Posture ladder & resting HR')}</span>
-            <span className="text-[10px] text-white/35">{tr('5 min vila per läge', '5 min rest per posture')}</span>
-          </div>
-
-          {hasOrthoDelta && (
-            <div className="rounded-[14px] bg-white/[0.04] border border-white/10 px-3 py-2 flex flex-wrap gap-x-4 gap-y-1 text-[10.5px] text-white/75">
-              {ortho.deltaRecumbent != null && (
-                <span>{tr('Liggande → Halvlutad', 'Supine → Recumbent')}: <strong className="font-mono text-sky-200">{ortho.deltaRecumbent >= 0 ? `+${ortho.deltaRecumbent}` : ortho.deltaRecumbent}</strong></span>
-              )}
-              {ortho.deltaSeated != null && (
-                <span>{tr('Δ Sittande', 'Δ Seated')}: <strong className="font-mono text-white/85">{ortho.deltaSeated >= 0 ? `+${ortho.deltaSeated}` : ortho.deltaSeated} bpm</strong></span>
-              )}
-              {ortho.deltaStanding != null && (
-                <span>{tr('Δ Stående', 'Δ Standing')}: <strong className="font-mono text-white/85">{ortho.deltaStanding >= 0 ? `+${ortho.deltaStanding}` : ortho.deltaStanding} bpm</strong></span>
-              )}
-            </div>
-          )}
-
-          {A.STAGES.map(st => {
-            const isCur = st.id === state.stage;
-            const isPast = st.id < state.stage;
-            const row = ortho.rows[st.id];
-            const stTrend = rhrTrend.byStage[String(st.id)];
-            const stTarget = A.targetFor(state, st.id, isCur ? state.step : 0);
-            const editing = editStageRhr === st.id;
-            return (
-              <div key={st.id} className={`rounded-[16px] border p-3 transition-colors space-y-2 ${isCur ? 'border-emerald-400/45 bg-emerald-500/[0.08]' : 'border-white/10 bg-white/[0.03]'}`}>
-                <div className="flex items-start gap-2.5">
-                  <span className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-black shrink-0 mt-0.5 ${
-                    isCur ? 'bg-emerald-500/25 text-emerald-200' : isPast ? 'bg-emerald-500/15 text-emerald-300/80' : 'bg-white/5 text-white/40'
-                  }`}>
-                    {isPast ? '✓' : st.id}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-[13px] font-bold text-white leading-snug">{stageName(st)}</span>
-                      {stTrend && stTrend.count >= 2 && stTrend.change != null && (
-                        <span className={`text-[9.5px] font-mono font-bold px-1.5 py-0.5 rounded-full shrink-0 tabular-nums ${
-                          stTrend.change < 0
-                            ? 'bg-emerald-500/20 text-emerald-200'
-                            : stTrend.change > 0
-                              ? 'bg-amber-500/20 text-amber-200'
-                              : 'bg-white/10 text-white/65'
-                        }`}>
-                          {stTrend.first.bpm}→{stTrend.latest.bpm} ({stTrend.change > 0 ? `+${stTrend.change}` : stTrend.change})
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10.5px] text-white/50 mt-0.5 leading-snug">
-                      {row.rhr != null
-                        ? (state.pacingMode
-                            ? tr(`Vila: ${row.rhr} bpm · Pulstak: ≤${stTarget.high} bpm`, `Rest: ${row.rhr} bpm · HR cap: ≤${stTarget.high} bpm`)
-                            : tr(`Vila: ${row.rhr} bpm · Zon: ${stTarget.low}–${stTarget.high} bpm`, `Rest: ${row.rhr} bpm · Zone: ${stTarget.low}–${stTarget.high} bpm`))
-                        : tr(`Ingen vilopuls sparad · Start RPE ${st.rpeStart}/10`, `No resting HR saved · Start RPE ${st.rpeStart}/10`)}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1.5 pl-9">
-                  <button
-                    type="button"
-                    onClick={() => setEditStageRhr(editing ? null : st.id)}
-                    className="px-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.14] text-[10px] font-semibold text-sky-200 transition-colors"
-                  >
-                    {row.rhr != null ? tr('Ändra puls', 'Edit HR') : tr('Mät puls', 'Set HR')}
-                  </button>
-                  {!isCur && (
-                    <button
-                      type="button"
-                      onClick={() => actions.setStage(st.id, { resetStep: true })}
-                      className="px-2.5 py-1 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-[10px] font-bold text-emerald-200 transition-colors"
-                    >
-                      {tr('Välj steg', 'Select stage')}
-                    </button>
-                  )}
-                </div>
-                {editing && (
-                  <RestingHrMeasurer
-                    stageId={st.id}
-                    initialValue={row.rhr}
-                    state={state}
-                    inline
-                    onSave={(bpm) => { actions.setRestingHr(st.id, bpm); setEditStageRhr(null); }}
-                    onCancel={() => setEditStageRhr(null)}
-                  />
-                )}
-              </div>
-            );
-          })}
-
-          {rhrTrend.totalMeasurements >= 2 && (
-            <div className="pt-1">
-              <button
-                type="button"
-                aria-expanded={showRhrHistory}
-                onClick={() => setShowRhrHistory(v => !v)}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.03] border border-white/10 text-[10.5px] font-semibold text-white/70 hover:bg-white/[0.07] transition-colors"
-              >
-                <span>{tr(`Vilopulshistorik (${rhrTrend.totalMeasurements} mätningar)`, `Resting HR history (${rhrTrend.totalMeasurements} measurements)`)}</span>
-                <span className="text-white/45 shrink-0">{showRhrHistory ? tr('Dölj ▲', 'Hide ▲') : tr('Visa ▼', 'Show ▼')}</span>
-              </button>
-              {showRhrHistory && (
-                <div className="mt-1.5 rounded-[14px] bg-white/[0.03] border border-white/10 divide-y divide-white/[0.06] overflow-hidden">
-                  {rhrTrend.recent.slice(0, 15).map((m, idx) => {
-                    const stInfo = A.getStage(m.stage);
-                    return (
-                      <div key={`${m.date}-${m.stage}-${idx}`} className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]">
-                        <span className="text-white/75 truncate">{stageShort(stInfo)}</span>
-                        <div className="flex items-center gap-3 shrink-0 font-mono tabular-nums">
-                          <span className="font-bold text-emerald-200">♥ {m.bpm} bpm</span>
-                          <span className="text-[10px] text-white/40">{m.date}</span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-
-        <PostureHrExplainer className="mb-3 shrink-0" />
-        {ProtocolReferencesCard && <ProtocolReferencesCard compact highlight="adapt" className="mb-4 shrink-0" />}
-
-        {/* Senaste ADaPT-pass (redigerbara symtom för PEM) */}
-        {recentLogs.length > 0 && (
-          <section className="space-y-2 mb-4 shrink-0">
-            <div className="flex justify-between items-baseline px-1">
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Senaste loggade pass', 'Recent logged sessions')}</span>
-              <span className="text-[9.5px] text-white/35">{tr('Tryck för att ändra symtom', 'Tap to update symptoms')}</span>
-            </div>
-            {recentLogs.map(item => {
-              const stInfo = A.getStage(item.stage);
-              return (
-                <div key={item.id} className="rounded-[14px] bg-white/[0.03] border border-white/[0.08] p-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[11px]">
-                    <div className="font-semibold text-white/85 truncate">
-                      {item.type === 'strength'
-                        ? tr('Styrka', 'Strength') + (item.passName ? ` · ${I18N ? I18N.txPassName(item.passName) : item.passName}` : '')
-                        : `${stageShort(stInfo)} · ${item.workMinutes || item.minutes} min`}
-                      {item.avgHr ? <span className="font-mono text-white/45 font-normal"> · ♥ {item.avgHr}</span> : null}
-                      {item.inZonePct != null ? <span className="font-mono text-emerald-300/75 font-normal"> · {item.inZonePct}% {tr('i zon', 'in zone')}</span> : null}
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-[10px] font-mono text-white/40">{item.date}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeSession(item.id)}
-                        title={tr('Ta bort loggat pass', 'Remove logged session')}
-                        aria-label={tr('Ta bort loggat pass', 'Remove logged session')}
-                        className="text-[10px] text-white/35 hover:text-rose-300 px-1.5 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors"
-                      >
-                        ✕
-                      </button>
-                    </div>
-                  </div>
-                  <AdaptSymptomPicker
-                    compact
-                    value={item.symptom}
-                    onChange={(sym) => actions.updateSessionSymptom(item.id, sym)}
-                  />
-                </div>
-              );
-            })}
-          </section>
-        )}
-
         {/* Byt till CHOP */}
         {onSwitchToChop && (
           <section className="rounded-[18px] bg-white/[0.03] border border-white/10 p-3.5 mb-3 shrink-0 flex items-center justify-between gap-3">
@@ -2730,6 +2769,57 @@
         >
           {tr('Nollställ ADaPT-programmet', 'Reset ADaPT program')}
         </button>
+          </>
+        )}
+
+        {/* Senaste ADaPT-pass (redigerbara symtom för PEM) */}
+        {activeTab === 'logs' && (
+          recentLogs.length > 0 ? (
+          <section ref={recentLogsRef} className="space-y-2 mb-4 shrink-0">
+            <div className="flex justify-between items-baseline px-1">
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Senaste loggade pass', 'Recent logged sessions')}</span>
+              <span className="text-[9.5px] text-white/35">{tr('Tryck för att ändra symtom', 'Tap to update symptoms')}</span>
+            </div>
+            {recentLogs.map(item => {
+              const stInfo = A.getStage(item.stage);
+              return (
+                <div key={item.id} className={`rounded-[14px] border p-2.5 space-y-1.5 ${item.symptom == null ? 'bg-sky-500/[0.08] border-sky-400/25' : 'bg-white/[0.03] border-white/[0.08]'}`}>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <div className="font-semibold text-white/85 truncate">
+                      {item.type === 'strength'
+                        ? tr('Styrka', 'Strength') + (item.passName ? ` · ${I18N ? I18N.txPassName(item.passName) : item.passName}` : '')
+                        : `${stageShort(stInfo)} · ${item.workMinutes || item.minutes} min`}
+                      {item.avgHr ? <span className="font-mono text-white/45 font-normal"> · ♥ {item.avgHr}</span> : null}
+                      {item.inZonePct != null ? <span className="font-mono text-emerald-300/75 font-normal"> · {item.inZonePct}% {tr('i zon', 'in zone')}</span> : null}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-mono text-white/40">{item.date}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeSession(item.id)}
+                        title={tr('Ta bort loggat pass', 'Remove logged session')}
+                        aria-label={tr('Ta bort loggat pass', 'Remove logged session')}
+                        className="text-[10px] text-white/35 hover:text-rose-300 px-1.5 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+                  <AdaptSymptomPicker
+                    compact
+                    value={item.symptom}
+                    onChange={(sym) => actions.updateSessionSymptom(item.id, sym)}
+                  />
+                </div>
+              );
+            })}
+          </section>
+          ) : (
+          <div className="rounded-[18px] bg-white/[0.03] border border-white/10 p-5 text-center text-[12px] text-white/50 shrink-0">
+            {tr('Inga loggade ADaPT-pass ännu.', 'No logged ADaPT sessions yet.')}
+          </div>
+          )
+        )}
       </div>
     );
   }
