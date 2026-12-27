@@ -81,6 +81,16 @@
   "web": [
     {
       "date": "2026-12-27",
+      "title": "ADaPT fixes and wellness-friendly refinements",
+      "notes": [
+        "Fixed interval recovery segments to target below resting HR + 15 bpm (recovery zone) and added configurable 2-5 min 1:1 intervals plus one-off interval sessions without changing steady mode.",
+        "Fixed the strength HR cap audio cue so short rep pauses (REP_REST) no longer reset the alert timer during a set, and aligned the strength cap with the upper cardio target zone.",
+        "Added Stage 0 short durations (1-2 min) with optional 1:2 micro-bouts (30/60s, 45/90s, 60/120s), optional maintenance mode on any stage, and an optional personal everyday goal note.",
+        "Synced ADaPT Undo/delete actions with workout history, tracked actual work time when skipping segments, locked cardio durations once started, and highlighted unrated sessions clearly."
+      ]
+    },
+    {
+      "date": "2026-12-27",
       "title": "CHOP & ADaPT strength workout balance and ordering",
       "notes": [
         "Cleaned up exercise order in Bodyweight A (supine -> side -> prone -> seated) and trimmed duplicate quad volume from Equipment A so Level 4 stays right around 30 min.",

@@ -61,9 +61,13 @@
       setDuration: (min) => setState(s => A.setDuration(s, min)),
       setWarmupCooldown: (wu, cd) => setState(s => A.setWarmupCooldown(s, wu, cd)),
       setSplitBlocks: (blocks) => setState(s => A.setSplitBlocks(s, blocks)),
+      setMicroPreset: (preset) => setState(s => A.setMicroPreset(s, preset)),
+      setIntervalWorkMin: (min) => setState(s => A.setIntervalWorkMin(s, min)),
       setSessionMode: (mode) => setState(s => A.setSessionMode(s, mode)),
       setUseRpe: (flag) => setState(s => A.setUseRpe(s, flag)),
       setPacingMode: (flag) => setState(s => A.setPacingMode(s, flag)),
+      setMaintenanceMode: (flag) => setState(s => A.setMaintenanceMode(s, flag)),
+      setPersonalGoal: (text) => setState(s => A.setPersonalGoal(s, text)),
       setAutoMatchStrengthPostures: (flag) => setState(s => A.setAutoMatchStrengthPostures(s, flag)),
       setStrengthHrAlert: (flag) => setState(s => A.setStrengthHrAlert(s, flag)),
       setWeeklyGoals: (cardioGoal, strengthGoal) => setState(s => A.setWeeklyGoals(s, cardioGoal, strengthGoal)),
@@ -686,8 +690,9 @@
   }
 
   // ---------- ADAPT HEMKORT (ZON 2) ----------
-  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartStrength, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
+  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartIntervalCardio = null, onRemoveSession = null, onStartStrength, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
     const { state, today, actions } = adapt;
+    const removeSession = onRemoveSession || actions.removeSession;
     const [showAltStrength, setShowAltStrength] = useState(false);
     const [showQuickRhr, setShowQuickRhr] = useState(false);
     const [showAltPanel, setShowAltPanel] = useState(false);
@@ -699,7 +704,6 @@
     const calibration = useMemo(() => (A.evaluateCalibration ? A.evaluateCalibration(state, today) : { active: false, phase: 'done' }), [state, today]);
     const stats = readiness.stats;
     const rec = useMemo(() => A.recommendToday(state, today, recentHistory), [state, today, recentHistory]);
-    const isAuto = state.progressionMode === 'auto';
     const sessionPreview = useMemo(() => A.buildCardioSession(state), [state]);
     const gentleOverride = useMemo(() => A.buildGentleOverride(state), [state]);
     const recPostureLabel = state.stage <= 2
@@ -815,14 +819,20 @@
     const strengthCount7 = Math.max(stats.strengthDays, rec.strengthDays7 || 0);
     const cardioPct = Math.min(100, Math.round((cardioCount7 / stats.cardioGoal) * 100));
     const strengthPct = Math.min(100, Math.round((strengthCount7 / stats.strengthGoal) * 100));
+    const intervalOverride = useMemo(() => (A.buildIntervalOverride ? A.buildIntervalOverride(state) : null), [state]);
+    const intervalPreview = useMemo(() => (intervalOverride && state.stage >= 1 && !state.pacingMode ? A.buildCardioSession(state, intervalOverride) : null), [state, intervalOverride]);
     const splitLabel = sessionPreview.sessionMode === 'interval'
       ? tr('Intervaller', 'Intervals')
-      : `${state.durationMin} min`;
+      : sessionPreview.microPreset
+        ? tr('Mikroblock', 'Micro-bouts')
+        : `${state.durationMin} min`;
     const splitDetail = sessionPreview.sessionMode === 'interval'
       ? tr(`${sessionPreview.intervalReps}×${sessionPreview.intervalWorkMin} min + vila`, `${sessionPreview.intervalReps}×${sessionPreview.intervalWorkMin} min + rest`)
-      : sessionPreview.splitBlocks > 1
-        ? tr(`${sessionPreview.splitBlocks} block`, `${sessionPreview.splitBlocks} blocks`)
-        : tr('I sträck', 'Steady');
+      : sessionPreview.microPreset
+        ? tr(`${sessionPreview.microReps}×${sessionPreview.microWorkSec} s + ${sessionPreview.microRestSec} s vila`, `${sessionPreview.microReps}×${sessionPreview.microWorkSec} s + ${sessionPreview.microRestSec} s rest`)
+        : sessionPreview.splitBlocks > 1
+          ? tr(`${sessionPreview.splitBlocks} block`, `${sessionPreview.splitBlocks} blocks`)
+          : tr('I sträck', 'Steady');
     const strengthLabel = strength ? (I18N ? I18N.txPassName(strength.next.label) : strength.next.label) : 'Pass 2';
     const strengthMinutes = strength ? strength.next.minutes : 25;
     const recReason = isEn() ? rec.reasonEn : rec.reasonSv;
@@ -869,7 +879,7 @@
           >
             {stats.cardioDoneToday ? tr('▶ Extra pass', '▶ Extra cardio') : tr('▶ Starta kondition', '▶ Start cardio')}
           </button>
-          {!isAuto && <div className="inline-flex items-center rounded-[14px] bg-white/[0.06] border border-white/10 shrink-0">
+          <div className="inline-flex items-center rounded-[14px] bg-white/[0.06] border border-white/10 shrink-0">
             <button
               type="button"
               aria-label={tr('Minska tid', 'Decrease time')}
@@ -885,8 +895,20 @@
               onClick={() => actions.setDuration(state.durationMin + (state.durationMin >= 10 ? 2 : 1))}
               className="w-8 h-11 text-sm font-bold text-white/70 hover:text-white disabled:opacity-25"
             >+</button>
-          </div>}
+          </div>
         </div>
+        {onStartIntervalCardio && intervalPreview && state.stage >= 1 && !state.pacingMode && state.sessionMode !== 'interval' && state.durationMin >= 8 && target.step >= info.maxStep && (
+          <button
+            type="button"
+            onClick={() => onStartIntervalCardio(intervalOverride)}
+            className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-amber-500/[0.08] border border-amber-400/20 hover:bg-amber-500/[0.15] text-[10.5px] text-amber-100/90 transition-colors text-left"
+          >
+            <span>
+              {tr('Enstaka intervallpass', 'One-off intervals')}: <strong className="text-amber-50 font-semibold">{intervalPreview.intervalReps}×{intervalPreview.intervalWorkMin} min</strong>
+            </span>
+            <span className="text-[10px] font-bold text-amber-200 shrink-0">{tr('Starta ›', 'Start ›')}</span>
+          </button>
+        )}
         {onStartGentleCardio && (state.stage > 0 || state.durationMin > 4) && (
           <button
             type="button"
@@ -970,7 +992,7 @@
           ) : todayStrengthLog ? (
             <button
               type="button"
-              onClick={() => actions.removeSession(todayStrengthLog.id)}
+              onClick={() => removeSession(todayStrengthLog.id)}
               className="pt-btn-soft px-3.5 py-2.5 rounded-[16px] font-semibold text-[12px] active:scale-[0.98] transition-all shrink-0"
             >
               {tr('↩ Ångra', '↩ Undo')}
@@ -1057,6 +1079,15 @@
               </span>
               <span className="text-[9.5px] text-[#A6A198] mt-1">
                 {tr('Upptrappning pausad', 'Escalation paused')}
+              </span>
+            </div>
+          ) : state.maintenanceMode ? (
+            <div className="flex flex-col items-end shrink-0 pt-0.5">
+              <span className="pt-pill-sage text-[9.5px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full">
+                {tr('Underhåll', 'Maintenance')}
+              </span>
+              <span className="text-[9.5px] text-[#A6A198] mt-1">
+                {tr(`Steg ${state.stage}`, `Stage ${state.stage}`)}
               </span>
             </div>
           ) : (
@@ -1432,7 +1463,7 @@
           </p>
         )}
 
-        {!isAuto && readiness.status === 'advance_step' && (
+        {readiness.status === 'advance_step' && (
           <div className="rounded-[14px] bg-[#88BC9E]/15 border border-[#88BC9E]/30 p-3 space-y-2">
             <p className="text-[11px] text-[#DCEFE3] leading-relaxed">
               <strong>{tr('Loggad milstolpe:', 'Logged milestone:')}</strong>{' '}
@@ -1472,7 +1503,7 @@
           </div>
         )}
 
-        {!isAuto && readiness.status === 'build_duration' && (
+        {readiness.status === 'build_duration' && (
           <div className="rounded-[14px] bg-[#7EB7CE]/15 border border-[#7EB7CE]/25 px-3 py-2 flex items-center justify-between gap-2">
             <p className="text-[10.5px] text-[#DCEFF6] leading-snug">
               {tr(`2+ pass loggade på ${state.durationMin} min. Vill du ändra målet till ${readiness.suggestedDuration} min?`, `2+ sessions logged at ${state.durationMin} min. Want to set target to ${readiness.suggestedDuration} min?`)}
@@ -1487,7 +1518,7 @@
           </div>
         )}
 
-        {!isAuto && readiness.status === 'reduce_splits' && (
+        {readiness.status === 'reduce_splits' && (
           <div className="rounded-[14px] bg-[#7EB7CE]/15 border border-[#7EB7CE]/25 px-3 py-2 flex items-center justify-between gap-2">
             <p className="text-[10.5px] text-[#DCEFF6] leading-snug">
               {readiness.suggestedBlocks === 1
@@ -1505,41 +1536,68 @@
         )}
 
         {readiness.status === 'maintenance' && (
-          <div className="rounded-[14px] bg-[#88BC9E]/15 border border-[#88BC9E]/25 px-3 py-2.5 space-y-2 text-[11px] text-[#DCEFE3] leading-snug">
-            <div>
-              🎉 {tr('Alla delsteg i planen loggade! Fortsätt i den frekvens och takt som passar dig.', 'All plan levels logged! Keep going at whatever frequency and pace suits you.')}
+          readiness.userMaintenance ? (
+            <div className="rounded-[14px] bg-[#88BC9E]/12 border border-[#88BC9E]/25 px-3 py-2.5 flex items-center justify-between gap-2 text-[11px] text-[#DCEFE3] leading-snug">
+              <span>
+                {tr('Underhållsläge aktivt — du tränar vidare i din egen takt utan förslag om att byta ställning.', 'Maintenance mode active — keep training at your own pace with no prompts to advance posture.')}
+              </span>
+              {onOpenProgram && (
+                <button
+                  type="button"
+                  onClick={onOpenProgram}
+                  className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/[0.08] text-[#DCEFE3] hover:bg-white/[0.14] shrink-0"
+                >
+                  {tr('Steg ›', 'Stages ›')}
+                </button>
+              )}
             </div>
-            {(onContinueBase || onOpenCardio) && (
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {onContinueBase && (
-                  <button
-                    type="button"
-                    onClick={onContinueBase}
-                    className="pt-btn-sand px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
-                  >
-                    {tr('Fortsätt med Basbyggare (v. 6)', 'Continue with Base Builder (Wk 6)')}
-                  </button>
-                )}
-                {onOpenCardio && (
-                  <button
-                    type="button"
-                    onClick={onOpenCardio}
-                    className="pt-btn-fjord px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
-                  >
-                    {tr('Fortsätt med Fri kondition', 'Continue with Open Cardio')}
-                  </button>
-                )}
+          ) : (
+            <div className="rounded-[14px] bg-[#88BC9E]/15 border border-[#88BC9E]/25 px-3 py-2.5 space-y-2 text-[11px] text-[#DCEFE3] leading-snug">
+              <div>
+                🎉 {tr('Alla delsteg i planen loggade! Fortsätt i den frekvens och takt som passar dig.', 'All plan levels logged! Keep going at whatever frequency and pace suits you.')}
               </div>
-            )}
-          </div>
+              {(onContinueBase || onOpenCardio) && (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {onContinueBase && (
+                    <button
+                      type="button"
+                      onClick={onContinueBase}
+                      className="pt-btn-sand px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
+                    >
+                      {tr('Fortsätt med Basbyggare (v. 6)', 'Continue with Base Builder (Wk 6)')}
+                    </button>
+                  )}
+                  {onOpenCardio && (
+                    <button
+                      type="button"
+                      onClick={onOpenCardio}
+                      className="pt-btn-fjord px-3 py-1.5 rounded-xl text-[10.5px] font-bold transition-all active:scale-[0.98]"
+                    >
+                      {tr('Fortsätt med Fri kondition', 'Continue with Open Cardio')}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )
         )}
 
         {readiness.status === 'keep_building' && (
-          <p className="text-[10.5px] text-[#A6A198] leading-snug">
-            {state.durationMin < info.goalMin
-              ? tr(`Aktuellt tidsmål: ${state.durationMin} → ${info.goalMin} min. Du justerar alltid tiden själv när det känns lagom.`, `Current duration goal: ${state.durationMin} → ${info.goalMin} min. Adjust duration yourself whenever it feels comfortable.`)
-              : tr(`Loggat denna vecka: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} pass på ${info.goalMin} min.`, `Logged this week: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} sessions at ${info.goalMin} min.`)}
-          </p>
+          <div className="space-y-1">
+            <p className="text-[10.5px] text-[#A6A198] leading-snug">
+              {state.durationMin < info.goalMin
+                ? tr(`Aktuellt tidsmål: ${state.durationMin} → ${info.goalMin} min. Du justerar alltid tiden själv när det känns lagom.`, `Current duration goal: ${state.durationMin} → ${info.goalMin} min. Adjust duration yourself whenever it feels comfortable.`)
+                : tr(`Loggat denna vecka: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} pass på ${info.goalMin} min.`, `Logged this week: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} sessions at ${info.goalMin} min.`)}
+            </p>
+            {stats.unratedCardio7 > 0 && (
+              <p className="text-[10px] text-[#C5E3EF]/85 leading-snug">
+                {tr(
+                  `${stats.unratedCardio7} oskattat pass denna vecka — markera hur det kändes nedan eller i Steg-vyn för att räkna med det.`,
+                  `${stats.unratedCardio7} unrated ${stats.unratedCardio7 === 1 ? 'session' : 'sessions'} this week — rate how it felt below or in Stages to count it.`
+                )}
+              </p>
+            )}
+          </div>
         )}
 
         {showStandingPrompt && onToggleStandingTrack && (
@@ -1676,7 +1734,7 @@
                     <button
                       key={item.id}
                       type="button"
-                      onClick={() => actions.removeSession(item.id)}
+                      onClick={() => removeSession(item.id)}
                       className="text-[10.5px] font-medium px-2.5 py-1 rounded-full bg-white/[0.05] border border-white/[0.09] text-[#C8C3B9] hover:text-[#F4F1EA] hover:bg-white/[0.1] transition-colors"
                     >
                       {item.type === 'strength'
@@ -1714,16 +1772,16 @@
           </>
         )}
 
-        {/* Fördröjd symtomcheck (PEM-vänlig, senaste 48 h) */}
+        {/* Fördröjd symtomcheck (PEM-vänlig, senaste 72 h) */}
         {latestEdit && (
-          <div className="rounded-[14px] bg-white/[0.03] border border-white/[0.06] p-2.5 space-y-1.5">
-            <div className="flex items-center justify-between gap-2 text-[10px] text-[#A6A198] px-0.5">
-              <span>
+          <div className={`rounded-[14px] border p-2.5 space-y-1.5 ${latestEdit.symptom == null ? 'bg-sky-500/[0.08] border-sky-400/25' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+            <div className="flex items-center justify-between gap-2 text-[10px] px-0.5">
+              <span className={latestEdit.symptom == null ? 'text-[#C5E3EF] font-semibold' : 'text-[#A6A198]'}>
                 {latestEdit.symptom
                   ? tr(`Symtom efter passet (${latestAgeText})?`, `Symptoms after workout (${latestAgeText})?`)
-                  : tr(`Symtom efter passet (${latestAgeText}):`, `Symptoms after workout (${latestAgeText}):`)}
+                  : tr(`Oskattat pass (${latestAgeText}) — markera för att räkna med`, `Unrated session (${latestAgeText}) — rate to include`)}
               </span>
-              <span className="text-[9.5px] text-white/35">{tr('Ändra vid fördröjda symtom', 'Editable for delayed symptoms')}</span>
+              <span className="text-[9.5px] text-white/35 shrink-0">{tr('Ändra vid fördröjda symtom', 'Editable for delayed symptoms')}</span>
             </div>
             <AdaptSymptomPicker
               compact
@@ -1758,7 +1816,7 @@
     };
 
     const selectedInfo = A.getStage(stage);
-    const durPresets = stage === 0 ? [3, 5, 8, 10] : [5, 10, 15, 20];
+    const durPresets = stage === 0 ? [1, 2, 5, 10] : [5, 10, 15, 20];
 
     return (
       <div className="h-full flex flex-col p-5 sm:p-7 overflow-y-auto scrollbar-hide text-left">
@@ -1952,7 +2010,6 @@
   function ProgressionGuide({ state, target, info, stats }) {
     const [showTerms, setShowTerms] = useState(false);
     const [showRpeInfo, setShowRpeInfo] = useState(false);
-    const isAuto = state.progressionMode === 'auto';
     const timeDone = state.durationMin >= info.goalMin;
     const stableDone = stats.qualifyingDays >= stats.requiredQualifyingDays;
     const lastStage = info.id >= A.STAGES.length - 1;
@@ -2031,8 +2088,9 @@
     );
   }
 
-  function AdaptProgramView({ adapt, chopState, onSwitchToChop, onClose, onStartCardio }) {
+  function AdaptProgramView({ adapt, chopState, onSwitchToChop, onClose, onStartCardio, onStartIntervalCardio = null, onRemoveSession = null }) {
     const { state, today, actions } = adapt;
+    const removeSession = onRemoveSession || actions.removeSession;
     const [editStageRhr, setEditStageRhr] = useState(null);
     const [showRhrHistory, setShowRhrHistory] = useState(false);
     const info = A.getStage(state.stage);
@@ -2041,10 +2099,11 @@
     const ortho = useMemo(() => A.orthostaticSummary(state), [state]);
     const rhrTrend = useMemo(() => A.restingHrTrend(state), [state]);
     const chopSug = useMemo(() => A.suggestChopFromAdapt(state), [state]);
+    const ivOverride = useMemo(() => (A.buildIntervalOverride ? A.buildIntervalOverride(state) : null), [state]);
+    const ivPreview = useMemo(() => (ivOverride && info.id >= 1 && !state.pacingMode ? A.buildCardioSession(state, ivOverride) : null), [state, ivOverride, info.id]);
     const recentLogs = (state.log || []).slice(0, 10);
 
     const hasOrthoDelta = ortho.deltaSeated != null || ortho.deltaStanding != null || ortho.deltaRecumbent != null;
-    const isAuto = state.progressionMode === 'auto';
 
     return (
       <div className="h-full flex flex-col p-4 sm:p-6 overflow-y-auto scrollbar-hide text-left">
@@ -2067,6 +2126,11 @@
               <div className="text-[10px] font-bold uppercase tracking-widest text-emerald-300/85 mb-0.5">{tr('Aktiv position', 'Current stage')}</div>
               <div className="font-bold text-white text-[16px]">{stageName(info)}</div>
               <div className="text-[11px] text-white/55 mt-0.5">{stageExamples(info)}</div>
+              {state.personalGoal && state.personalGoal.trim() && (
+                <div className="text-[10.5px] text-emerald-200/85 mt-1.5">
+                  {tr('Mål:', 'Goal:')} {state.personalGoal.trim()}
+                </div>
+              )}
             </div>
             <div className="text-right shrink-0">
               <div className="text-[10px] text-white/45">{state.pacingMode ? tr('Pulstak', 'HR cap') : tr('Målzon', 'Target')}</div>
@@ -2101,8 +2165,7 @@
                         key={i}
                         type="button"
                         onClick={() => actions.setStep(i)}
-                        disabled={isAuto}
-                        className={`py-2 px-1.5 rounded-[12px] border text-center transition-all ${isAuto ? 'cursor-default' : 'active:scale-95'} ${
+                        className={`py-2 px-1.5 rounded-[12px] border text-center transition-all active:scale-95 ${
                           on ? 'bg-emerald-500/25 border-emerald-400/50 text-white' : 'bg-white/[0.03] border-white/10 text-white/50 hover:bg-white/[0.08]'
                         }`}
                       >
@@ -2116,11 +2179,11 @@
                 </div>
               </div>
 
-              <div className={`flex gap-2 ${isAuto ? 'hidden' : ''}`}>
+              <div className="flex gap-2">
                 <button
                   type="button"
                   onClick={() => actions.stepBack()}
-                  disabled={state.stage === 0 && state.step === 0 && state.durationMin <= 3}
+                  disabled={state.stage === 0 && state.step === 0 && state.durationMin <= A.BOUNDS.durMin}
                   className="glass-btn flex-1 py-2 rounded-[12px] text-[10.5px] font-bold text-white/75 hover:text-white disabled:opacity-30"
                 >
                   ‹ {tr('Backa ett steg', 'Step back')}
@@ -2154,12 +2217,12 @@
           )}
         </section>
 
-        {!state.pacingMode && <ProgressionGuide state={state} target={target} info={info} stats={stats} />}
+        {!state.pacingMode && !state.maintenanceMode && <ProgressionGuide state={state} target={target} info={info} stats={stats} />}
 
-        {/* Passupplägg (tid, uppdelade block, intervaller, RPE) */}
+        {/* Passupplägg (tid, uppdelade block, mikroblock, intervaller, underhåll, RPE) */}
         <section className="glass-card rounded-[22px] p-4 mb-4 shrink-0 space-y-3">
           <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">{tr('Passinställningar', 'Session settings')}</div>
-          {(!isAuto || state.pacingMode) && <StepperRow
+          <StepperRow
             label={state.pacingMode ? tr('Tid per pass', 'Session duration') : tr('Tid i målzon', 'Time in target zone')}
             hint={state.pacingMode
               ? tr('Huvuddelen av passet (utan uppvärmning/nedvarvning). Justera fritt efter dagsform.', 'Main part of the session (excl. warm-up/cool-down). Adjust freely to how you feel.')
@@ -2170,11 +2233,41 @@
             max={A.BOUNDS.durMax}
             step={1}
             onChange={(v) => actions.setDuration(v)}
-          />}
+          />
           <StepperRow label={tr('Uppvärmning', 'Warm-up')} hint={tr('Rekommenderat: 3–5 min', 'Recommended: 3–5 min')} value={state.warmupMin} unit="min" min={A.BOUNDS.wuMin} max={A.BOUNDS.wuMax} step={1} onChange={(v) => actions.setWarmupCooldown(v, null)} />
           <StepperRow label={tr('Nedvarvning', 'Cool-down')} hint={tr('Rekommenderat: 3–5 min', 'Recommended: 3–5 min')} value={state.cooldownMin} unit="min" min={A.BOUNDS.wuMin} max={A.BOUNDS.wuMax} step={1} onChange={(v) => actions.setWarmupCooldown(null, v)} />
 
-          {(!isAuto || state.pacingMode) && state.sessionMode === 'steady' && (
+          {info.id === 0 && (
+            <div className="space-y-1.5 pt-2 border-t border-white/10">
+              <div className="text-[10px] text-white/50">
+                {tr('Mikroblock 1:2 i Förfas (korta rörelser med dubbel vila)', 'Preconditioning 1:2 micro-bouts (short moves with double rest)')}
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                {[
+                  { key: null, label: tr('Av', 'Off') },
+                  { key: '30_60', label: '30 s / 60 s' },
+                  { key: '45_90', label: '45 s / 90 s' },
+                  { key: '60_120', label: '60 s / 120 s' }
+                ].map(opt => {
+                  const on = (state.microPreset || null) === opt.key;
+                  return (
+                    <button
+                      key={opt.key || 'off'}
+                      type="button"
+                      onClick={() => actions.setMicroPreset(opt.key)}
+                      className={`py-2 px-1.5 rounded-[10px] text-[10.5px] font-bold border transition-colors ${
+                        on ? 'bg-emerald-500/20 border-emerald-400/45 text-emerald-100' : 'bg-white/[0.03] border-white/10 text-white/55 hover:bg-white/[0.08]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {state.sessionMode === 'steady' && !(info.id === 0 && state.microPreset) && (
             <div>
               <div className="text-[10px] text-white/50 mb-1.5">{tr('Dela upp passet (med 2 min aktiv vila emellan)', 'Split session (with 2 min active rest between)')}</div>
               <div className="grid grid-cols-3 gap-1.5">
@@ -2194,31 +2287,68 @@
             </div>
           )}
 
-          {!isAuto && !state.pacingMode && info.id >= 1 && (
-            <div>
-              <div className="text-[10px] text-white/50 mb-1.5">{tr('Passtyp', 'Session type')}</div>
-              <div className="grid grid-cols-2 gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => actions.setSessionMode('steady')}
-                  className={`py-2 rounded-[10px] text-[10.5px] font-bold border transition-colors ${
-                    state.sessionMode !== 'interval' ? 'bg-sky-500/20 border-sky-400/45 text-white' : 'bg-white/[0.03] border-white/10 text-white/55 hover:bg-white/[0.08]'
-                  }`}
-                >
-                  {tr('Jämnt tempo (standard)', 'Steady state (default)')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => actions.setSessionMode('interval')}
-                  className={`py-2 rounded-[10px] text-[10.5px] font-bold border transition-colors ${
-                    state.sessionMode === 'interval' ? 'bg-amber-500/20 border-amber-400/45 text-amber-100' : 'bg-white/[0.03] border-white/10 text-white/55 hover:bg-white/[0.08]'
-                  }`}
-                >
-                  {tr('Intervaller (+30–35)', 'Intervals (+30–35)')}
-                </button>
+          {!state.pacingMode && info.id >= 1 && (
+            <div className="space-y-2.5">
+              <div>
+                <div className="text-[10px] text-white/50 mb-1.5">{tr('Passtyp', 'Session type')}</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => actions.setSessionMode('steady')}
+                    className={`py-2 rounded-[10px] text-[10.5px] font-bold border transition-colors ${
+                      state.sessionMode !== 'interval' ? 'bg-sky-500/20 border-sky-400/45 text-white' : 'bg-white/[0.03] border-white/10 text-white/55 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {tr('Jämnt tempo (standard)', 'Steady state (default)')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => actions.setSessionMode('interval')}
+                    className={`py-2 rounded-[10px] text-[10.5px] font-bold border transition-colors ${
+                      state.sessionMode === 'interval' ? 'bg-amber-500/20 border-amber-400/45 text-amber-100' : 'bg-white/[0.03] border-white/10 text-white/55 hover:bg-white/[0.08]'
+                    }`}
+                  >
+                    {tr('Intervaller (+30–35)', 'Intervals (+30–35)')}
+                  </button>
+                </div>
               </div>
+              <div>
+                <div className="text-[10px] text-white/50 mb-1.5">{tr('Intervallängd (1:1 arbete/vila)', 'Interval length (1:1 work/rest)')}</div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[2, 3, 4, 5].map(m => {
+                    const on = (state.intervalWorkMin || 2) === m;
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => actions.setIntervalWorkMin(m)}
+                        className={`py-1.5 rounded-[10px] text-[10.5px] font-bold font-mono border transition-colors ${
+                          on ? 'bg-amber-500/20 border-amber-400/45 text-amber-100' : 'bg-white/[0.03] border-white/10 text-white/55 hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        {m} min
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[10px] text-white/45 mt-1 leading-snug">
+                  {tr(
+                    'Utah ADaPT anger ofta 3–5 min (1:1) som valfritt komplement 1–2×/v, med återhämtning under vilopuls + 15 bpm.',
+                    'Utah ADaPT commonly describes 3–5 min (1:1) as an optional 1–2×/wk session, recovering below resting HR + 15 bpm.'
+                  )}
+                </p>
+              </div>
+              {state.sessionMode !== 'interval' && state.durationMin >= 8 && onStartIntervalCardio && ivPreview && (
+                <button
+                  type="button"
+                  onClick={() => onStartIntervalCardio(ivOverride)}
+                  className="w-full py-2 px-3 rounded-[12px] bg-amber-500/15 border border-amber-400/30 text-amber-100 text-[10.5px] font-bold hover:bg-amber-500/25 active:scale-[0.98] transition-all"
+                >
+                  {tr(`▶ Kör ett enstaka intervallpass (${ivPreview.intervalReps}×${ivPreview.intervalWorkMin} min)`, `▶ Run a one-off interval session (${ivPreview.intervalReps}×${ivPreview.intervalWorkMin} min)`)}
+                </button>
+              )}
               {state.sessionMode === 'interval' && target.step < info.maxStep && (
-                <p className="text-[10px] text-amber-200/80 mt-1 leading-snug">
+                <p className="text-[10px] text-amber-200/80 leading-snug">
                   {tr('I ADaPT-mallen läggs intervaller (1–2 ggr/v) vanligtvis till först efter +35 bpm / nivå 4.', 'In the ADaPT template, intervals (1–2×/wk) are typically added only after +35 bpm / level 4.')}
                 </p>
               )}
@@ -2227,6 +2357,38 @@
 
           <div className="pt-2 border-t border-white/10">
             <WeeklyGoalPicker state={state} onChange={(c, st) => actions.setWeeklyGoals(c, st)} />
+          </div>
+
+          <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
+            <div>
+              <div className="text-xs font-semibold text-white/90">{tr('Underhållsläge (stanna på detta steg)', 'Maintenance mode (stay on this stage)')}</div>
+              <div className="text-[10px] text-white/45">{tr('Döljer förslag om att gå upp till nästa kroppsställning — bra om du trivs här eller har nått ditt mål.', 'Hides prompts to advance posture — handy if you feel settled here or reached your goal.')}</div>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!!state.maintenanceMode}
+              onClick={() => actions.setMaintenanceMode(!state.maintenanceMode)}
+              className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${state.maintenanceMode ? 'bg-emerald-500 border-emerald-300/40' : 'bg-white/10 border-white/10'}`}
+            >
+              <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${state.maintenanceMode ? 'right-[1px]' : 'left-[1px]'}`} />
+            </button>
+          </div>
+
+          <div className="pt-2 border-t border-white/10 space-y-1.5">
+            <label htmlFor="adapt-personal-goal" className="block text-xs font-semibold text-white/90">
+              {tr('Mitt eget vardagsmål (valfritt)', 'My personal everyday goal (optional)')}
+            </label>
+            <input
+              id="adapt-personal-goal"
+              type="text"
+              maxLength={140}
+              value={state.personalGoal || ''}
+              onChange={(e) => actions.setPersonalGoal(e.target.value)}
+              onBlur={(e) => actions.setPersonalGoal(e.target.value.trim())}
+              placeholder={tr('t.ex. promenera 20 min, laga mat stående', 'e.g. walk 20 min, cook dinner standing')}
+              className="glass-input w-full rounded-[12px] px-3 py-2 text-xs text-white placeholder:text-white/30 outline-none focus:border-emerald-400/50"
+            />
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
@@ -2261,20 +2423,25 @@
             </button>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-2 border-t border-white/10">
-            <div>
-              <div className="text-xs font-semibold text-white/90">{tr('Matcha styrkepositioner efter steg', 'Match strength postures to stage')}</div>
-              <div className="text-[10px] text-white/45">{tr('Steg 0–2: bara liggande · Steg 3: liggande + sittande · Steg 4: alla. Påverkar inte CHOP.', 'Stages 0–2: lying only · Stage 3: lying + seated · Stage 4: all. Does not affect CHOP.')}</div>
+          <div className="pt-2 border-t border-white/10 space-y-1.5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-white/90">{tr('Matcha styrkepositioner efter steg', 'Match strength postures to stage')}</div>
+                <div className="text-[10px] text-white/45">{tr('Steg 0–2: bara liggande · Steg 3: liggande + sittande · Steg 4: alla. Påverkar inte CHOP.', 'Stages 0–2: lying only · Stage 3: lying + seated · Stage 4: all. Does not affect CHOP.')}</div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!state.autoMatchStrengthPostures}
+                onClick={() => actions.setAutoMatchStrengthPostures(!state.autoMatchStrengthPostures)}
+                className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${state.autoMatchStrengthPostures ? 'bg-emerald-500 border-emerald-300/40' : 'bg-white/10 border-white/10'}`}
+              >
+                <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${state.autoMatchStrengthPostures ? 'right-[1px]' : 'left-[1px]'}`} />
+              </button>
             </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={!!state.autoMatchStrengthPostures}
-              onClick={() => actions.setAutoMatchStrengthPostures(!state.autoMatchStrengthPostures)}
-              className={`w-11 h-6 rounded-full relative transition-colors border shrink-0 ${state.autoMatchStrengthPostures ? 'bg-emerald-500 border-emerald-300/40' : 'bg-white/10 border-white/10'}`}
-            >
-              <span className={`absolute top-[1px] w-5 h-5 bg-white rounded-full shadow-sm transition-all ${state.autoMatchStrengthPostures ? 'right-[1px]' : 'left-[1px]'}`} />
-            </button>
+            <p className="text-[10px] text-white/45 leading-snug">
+              {tr('Tips från ADaPT: höj gärna en sak i taget — låt konditionen kännas stabil innan du höjer styrkenivån.', 'ADaPT tip: adjust one thing at a time — let cardio feel steady before raising your strength level.')}
+            </p>
           </div>
 
           {!state.useRpe && (
@@ -2444,7 +2611,7 @@
                       <span className="text-[10px] font-mono text-white/40">{item.date}</span>
                       <button
                         type="button"
-                        onClick={() => actions.removeSession(item.id)}
+                        onClick={() => removeSession(item.id)}
                         title={tr('Ta bort loggat pass', 'Remove logged session')}
                         aria-label={tr('Ta bort loggat pass', 'Remove logged session')}
                         className="text-[10px] text-white/35 hover:text-rose-300 px-1.5 py-0.5 rounded-md hover:bg-white/[0.06] transition-colors"

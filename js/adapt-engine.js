@@ -13,10 +13,18 @@
   var MAX_LOG = 300;
   var RHR_MIN = 35;
   var RHR_MAX = 150;
-  var DUR_MIN = 3;
+  var DUR_MIN = 1;
   var DUR_MAX = 60;
   var WU_MIN = 1;
   var WU_MAX = 20;
+  var INTERVAL_WORK_MIN = 2;
+  var INTERVAL_WORK_MAX = 5;
+  var PERSONAL_GOAL_MAX = 140;
+  var MICRO_PRESETS = {
+    '30_60': { workSec: 30, restSec: 60 },
+    '45_90': { workSec: 45, restSec: 90 },
+    '60_120': { workSec: 60, restSec: 120 }
+  };
   var REQUIRED_QUALIFYING_DAYS = 3;
   var WEEKLY_CARDIO_GOAL = 3;
   var WEEKLY_STRENGTH_GOAL = 2;
@@ -237,6 +245,17 @@
     return (v === 'ok' || v === 'mild' || v === 'worse') ? v : null;
   }
 
+  function sanitizeMicroPreset(v) {
+    return (v && Object.prototype.hasOwnProperty.call(MICRO_PRESETS, v)) ? v : null;
+  }
+
+  function sanitizePersonalGoal(v, shouldTrim) {
+    if (typeof v !== 'string') return '';
+    var s = v.replace(/[\r\n]+/g, ' ');
+    if (shouldTrim) s = s.trim();
+    return s.slice(0, PERSONAL_GOAL_MAX);
+  }
+
   var MAX_RHR_HISTORY = 120;
 
   function defaultCalibration(status) {
@@ -277,6 +296,8 @@
       step: 0,
       useRpe: false,
       pacingMode: false,         // Försiktigt tempo: pausar upptrappning och behandlar puls som tak (vilopuls + 15 bpm)
+      maintenanceMode: false,    // Underhållsläge: stanna i valt steg utan uppgraderingsförslag
+      personalGoal: '',          // Valfritt eget vardagsmål (fritext)
       progressionMode: 'manual', // Endast manuellt läge: användaren väljer och godkänner alltid själv alla ändringar
       calibration: defaultCalibration('pending'),
       lastAutoKey: null,
@@ -290,6 +311,8 @@
       warmupMin: 4,
       cooldownMin: 4,
       splitBlocks: 1,         // 1 = sammanhängande, 2 eller 3 = uppdelat med 2 min aktiv vila
+      microPreset: null,      // null | '30_60' | '45_90' | '60_120' (Förfas 1:2 mikroblock)
+      intervalWorkMin: 2,     // 2–5 min arbete (1:1 återhämtning)
       sessionMode: 'steady',  // 'steady' | 'interval'
       restingHrByStage: {},   // { '0': 68, '1': 68, '2': 74, '3': 86, '4': 108 }
       measuredAtByStage: {},  // { '1': 'YYYY-MM-DD' }
@@ -420,6 +443,29 @@
     };
   }
 
+  function buildIntervalOverride(state, opts) {
+    var s = state || defaultState();
+    opts = opts || {};
+    var curStage = clampStage(opts.stage != null ? opts.stage : s.stage);
+    var info = getStage(curStage);
+    var step = clampInt(opts.step != null ? opts.step : s.step, 0, info.maxStep, 0);
+    var curDur = clampInt(opts.durationMin != null ? opts.durationMin : s.durationMin, DUR_MIN, DUR_MAX, info.defaultDuration);
+    var ivWork = clampInt(
+      opts.intervalWorkMin != null ? opts.intervalWorkMin : (s.intervalWorkMin != null ? s.intervalWorkMin : 3),
+      INTERVAL_WORK_MIN,
+      INTERVAL_WORK_MAX,
+      3
+    );
+    return {
+      stage: curStage,
+      step: step,
+      durationMin: Math.max(8, curDur),
+      sessionMode: 'interval',
+      intervalWorkMin: ivWork,
+      oneOffInterval: true
+    };
+  }
+
   function targetFor(state, stageOverride, stepOverride) {
     var s = state || defaultState();
     var stageId = stageOverride != null ? clampStage(stageOverride) : clampStage(s.stage);
@@ -475,7 +521,7 @@
       offsetHigh: offsetHigh,
       low: low,
       high: high,
-      strengthMax: low,
+      strengthMax: high,
       intervalLow: intLow,
       intervalHigh: intHigh,
       rpe: rpe,
@@ -581,6 +627,20 @@
       }
       segments.push(seg);
     };
+    var pushSegSec = function (zone, seconds, extra) {
+      var sec = Math.max(10, Math.round(seconds));
+      var seg = { zone: zone, minutes: Math.round((sec / 60) * 100) / 100, seconds: sec };
+      if (extra) {
+        for (var k in extra) seg[k] = extra[k];
+      }
+      segments.push(seg);
+    };
+
+    var bpHigh = target.high != null ? target.high : 95;
+    var bpLow = pacing ? bpHigh : (target.low != null ? target.low : 90);
+    var mssLow = target.intervalLow != null ? target.intervalLow : bpHigh + 10;
+    var mssHigh = target.intervalHigh != null ? target.intervalHigh : mssLow + 5;
+    var recMax = pacing ? bpHigh : (target.restingHr != null ? target.restingHr + info.offsetLow : bpLow);
 
     pushSeg('warmup', warmupMin, {
       rpe: [1, 1],
@@ -597,14 +657,28 @@
     var intervalReps = 0;
     var intervalWorkMin = 0;
     var intervalRestMin = 0;
+    var activeMicroKey = (stageId === 0 && mode === 'steady')
+      ? sanitizeMicroPreset(opts.microPreset !== undefined ? opts.microPreset : s.microPreset)
+      : null;
+    var microReps = 0;
+    var microWorkSec = 0;
+    var microRestSec = 0;
+
     if (mode === 'interval') {
-      // Skonsamma ADaPT-intervaller: 2 min arbete (RPE 5 / +30–35 bpm) + 2 min återhämtning (RPE 2 / +15–20 bpm).
-      var reps = Math.max(2, Math.min(6, Math.floor(durationMin / 4)));
+      // Skonsamma ADaPT-intervaller (1:1): 2–5 min arbete (övre zon +30–35 bpm) + lika lång återhämtning (< vilopuls + 15).
+      var ivWork = clampInt(
+        opts.intervalWorkMin != null ? opts.intervalWorkMin : (s.intervalWorkMin != null ? s.intervalWorkMin : INTERVAL_WORK_MIN),
+        INTERVAL_WORK_MIN,
+        INTERVAL_WORK_MAX,
+        INTERVAL_WORK_MIN
+      );
+      var ivRest = ivWork;
+      var reps = Math.max(2, Math.min(6, Math.floor(durationMin / (ivWork + ivRest))));
       intervalReps = reps;
-      intervalWorkMin = 2;
-      intervalRestMin = 2;
+      intervalWorkMin = ivWork;
+      intervalRestMin = ivRest;
       for (var i = 1; i <= reps; i++) {
-        pushSeg('mss', 2, {
+        pushSeg('mss', ivWork, {
           rep: i,
           reps: reps,
           rpe: [Math.min(6, info.rpeStart + info.maxStep), Math.min(6, info.rpeStart + info.maxStep)],
@@ -614,16 +688,66 @@
           instructionEn: 'Controlled increase to upper ADaPT zone (+30–35 bpm above resting HR). Ease off immediately if dizzy.'
         });
         if (i < reps) {
-          pushSeg('active_rest', 2, {
+          pushSeg('recovery', ivRest, {
             rep: i,
             reps: reps,
             rpe: [info.rpeStart, info.rpeStart],
-            instructionSv: 'Lugn aktiv vila — sänk motstånd/takt, andas mjukt och drick vatten, sluta inte röra dig helt.',
-            instructionEn: 'Gentle active recovery — lower resistance/pace, breathe smoothly, hydrate, keep moving softly.'
+            titleSv: 'Aktiv återhämtning',
+            titleEn: 'Active recovery',
+            instructionSv: (!target.useRpe && target.hasRestingHr)
+              ? 'Lugn aktiv vila — låt pulsen sjunka under ' + recMax + ' bpm, andas mjukt och drick vatten.'
+              : 'Lugn aktiv vila — sänk motstånd/takt, andas mjukt och drick vatten, sluta inte röra dig helt.',
+            instructionEn: (!target.useRpe && target.hasRestingHr)
+              ? 'Gentle active recovery — let heart rate settle below ' + recMax + ' bpm, breathe smoothly, and hydrate.'
+              : 'Gentle active recovery — lower resistance/pace, breathe smoothly, hydrate, keep moving softly.'
           });
         }
       }
-      workCode = 'INT' + reps + 'x2';
+      workCode = 'INT' + reps + 'x' + ivWork;
+    } else if (activeMicroKey) {
+      var preset = MICRO_PRESETS[activeMicroKey];
+      var mWork = preset.workSec;
+      var mRest = preset.restSec;
+      var mReps = clampInt(Math.round((durationMin * 60) / mWork), 2, 10, 4);
+      var mainZoneMicro = pacing ? 'recovery' : 'base';
+      microReps = mReps;
+      microWorkSec = mWork;
+      microRestSec = mRest;
+      for (var m = 1; m <= mReps; m++) {
+        pushSegSec(mainZoneMicro, mWork, {
+          rep: m,
+          reps: mReps,
+          rpe: [target.rpe, target.rpe],
+          titleSv: 'Lätt rörelse ' + m + '/' + mReps,
+          titleEn: 'Gentle movement ' + m + '/' + mReps,
+          instructionSv: pacing
+            ? (target.useRpe
+                ? 'Mycket lätt rörelse (högst RPE ' + target.rpe + '/10). Pausa direkt om symtomen ökar.'
+                : 'Mycket lätt rörelse under pulstaket (' + target.high + ' bpm). Pausa direkt om symtomen ökar.')
+            : (target.useRpe
+                ? 'Kort, lugn rörelse runt RPE ' + target.rpe + '/10. Ingen brådska.'
+                : 'Kort, lugn rörelse inom ' + target.low + '–' + target.high + ' bpm (RPE ' + target.rpe + '/10).'),
+          instructionEn: pacing
+            ? (target.useRpe
+                ? 'Very gentle movement (max RPE ' + target.rpe + '/10). Pause right away if symptoms rise.'
+                : 'Very gentle movement below HR cap (' + target.high + ' bpm). Pause right away if symptoms rise.')
+            : (target.useRpe
+                ? 'Brief, calm movement around RPE ' + target.rpe + '/10. No rush.'
+                : 'Brief, calm movement within ' + target.low + '–' + target.high + ' bpm (RPE ' + target.rpe + '/10).')
+        });
+        if (m < mReps) {
+          pushSegSec('recovery', mRest, {
+            rep: m,
+            reps: mReps,
+            rpe: [1, 1],
+            titleSv: 'Lugn vila',
+            titleEn: 'Calm rest',
+            instructionSv: 'Vila helt eller andas lugnt i 1:2-tempo. Fortsätt först när det känns stadigt.',
+            instructionEn: 'Rest completely or breathe calmly in a 1:2 rhythm. Continue only when steady.'
+          });
+        }
+      }
+      workCode = 'MICRO' + mReps + 'x' + mWork + 's';
     } else {
       var maxAllowedBlocks = durationMin >= 9 ? 3 : (durationMin >= 6 ? 2 : 1);
       actualBlocks = Math.min(requestedSplit, maxAllowedBlocks);
@@ -697,11 +821,6 @@
 
     var totalSec = segments.reduce(function (sum, seg) { return sum + seg.seconds; }, 0);
     var totalMin = Math.round(totalSec / 60);
-    var bpHigh = target.high != null ? target.high : 95;
-    var bpLow = pacing ? bpHigh : (target.low != null ? target.low : 90);
-    var mssLow = target.intervalLow != null ? target.intervalLow : bpHigh + 10;
-    var mssHigh = target.intervalHigh != null ? target.intervalHigh : mssLow + 5;
-    var recMax = pacing ? bpHigh : (target.restingHr != null ? target.restingHr + info.offsetLow : bpLow);
 
     var zones = {
       bpLow: bpLow,
@@ -746,33 +865,46 @@
       warmupMin: warmupMin,
       cooldownMin: cooldownMin,
       splitBlocks: actualBlocks,
-      continuous: mode === 'steady' && actualBlocks === 1,
+      continuous: mode === 'steady' && actualBlocks === 1 && !activeMicroKey,
       sessionMode: mode,
       intervalReps: intervalReps,
       intervalWorkMin: intervalWorkMin,
       intervalRestMin: intervalRestMin,
+      microPreset: activeMicroKey,
+      microReps: microReps,
+      microWorkSec: microWorkSec,
+      microRestSec: microRestSec,
+      oneOffInterval: !!opts.oneOffInterval,
       pacingMode: pacing,
       gentle: !!opts.gentle,
       kickerSv: opts.gentle
         ? 'ADaPT · Skonsamt pass · ' + info.shortSv
-        : pacing
-          ? 'ADaPT · Försiktigt tempo · ' + info.shortSv
-          : 'ADaPT · ' + info.nameSv + ' · Nivå ' + (target.step + 1) + '/' + (info.maxStep + 1),
+        : opts.oneOffInterval
+          ? 'ADaPT · Intervallpass · ' + info.shortSv
+          : pacing
+            ? 'ADaPT · Försiktigt tempo · ' + info.shortSv
+            : 'ADaPT · ' + info.nameSv + ' · Nivå ' + (target.step + 1) + '/' + (info.maxStep + 1),
       kickerEn: opts.gentle
         ? 'ADaPT · Gentle day · ' + info.shortEn
-        : pacing
-          ? 'ADaPT · Gentle pacing · ' + info.shortEn
-          : 'ADaPT · ' + info.nameEn + ' · Level ' + (target.step + 1) + '/' + (info.maxStep + 1),
+        : opts.oneOffInterval
+          ? 'ADaPT · Interval session · ' + info.shortEn
+          : pacing
+            ? 'ADaPT · Gentle pacing · ' + info.shortEn
+            : 'ADaPT · ' + info.nameEn + ' · Level ' + (target.step + 1) + '/' + (info.maxStep + 1),
       subtitleSv: opts.gentle
         ? 'Skonsamt dagspass (ändrar inte ditt ordinarie steg eller måltid). ' + info.examplesSv
-        : pacing
-          ? 'Försiktigt tempo — håll dig under pulstaket utan krav på upptrappning. ' + info.examplesSv
-          : info.examplesSv,
+        : opts.oneOffInterval
+          ? 'Enstaka intervallpass (ändrar inte ditt ordinarie tempo). ' + info.examplesSv
+          : pacing
+            ? 'Försiktigt tempo — håll dig under pulstaket utan krav på upptrappning. ' + info.examplesSv
+            : info.examplesSv,
       subtitleEn: opts.gentle
         ? 'Gentle day session (does not alter your regular stage or target duration). ' + info.examplesEn
-        : pacing
-          ? 'Gentle pacing — stay below the HR cap with no escalation. ' + info.examplesEn
-          : info.examplesEn
+        : opts.oneOffInterval
+          ? 'One-off interval session (does not alter your regular steady mode). ' + info.examplesEn
+          : pacing
+            ? 'Gentle pacing — stay below the HR cap with no escalation. ' + info.examplesEn
+            : info.examplesEn
     };
   }
 
@@ -796,6 +928,7 @@
     var worse7 = 0;
     var worse14 = 0;
     var worse21 = 0;
+    var unratedCardio7 = 0;
     var cardioSessions = 0;
     var strengthSessions = 0;
     var totalCardioMin = 0;
@@ -825,6 +958,8 @@
             if (mins >= info.goalMin && entry.continuous !== false) qualDaySet[d] = true;
           } else if (entry.symptom === 'mild') {
             mildDaySet[d] = true;
+          } else if (entry.symptom == null) {
+            unratedCardio7++;
           }
         }
       } else if (entry.type === 'strength') {
@@ -852,6 +987,7 @@
       requiredQualifyingDays: REQUIRED_QUALIFYING_DAYS,
       durationOkDays: Object.keys(durOkDaySet).length,
       mildDays: Object.keys(mildDaySet).length,
+      unratedCardio7: unratedCardio7,
       worseCount7: worse7,
       worseCount14: worse14,
       worseCount21: worse21,
@@ -900,6 +1036,17 @@
     if (s.pacingMode) {
       return {
         status: 'pacing',
+        stats: stats,
+        target: target,
+        stageInfo: info
+      };
+    }
+
+    // 2c. Valt underhållsläge: stanna i nuvarande ställning utan förslag om att trappa upp.
+    if (s.maintenanceMode) {
+      return {
+        status: 'maintenance',
+        userMaintenance: true,
         stats: stats,
         target: target,
         stageInfo: info
@@ -1370,12 +1517,16 @@
       step: clampInt(opts.step != null ? opts.step : 0, 0, info.maxStep, 0),
       useRpe: opts.useRpe != null ? !!opts.useRpe : !!base.useRpe,
       pacingMode: opts.pacingMode != null ? !!opts.pacingMode : !!base.pacingMode,
+      maintenanceMode: opts.maintenanceMode != null ? !!opts.maintenanceMode : !!base.maintenanceMode,
+      personalGoal: opts.personalGoal !== undefined ? sanitizePersonalGoal(opts.personalGoal) : sanitizePersonalGoal(base.personalGoal),
       progressionMode: 'manual',
       calibration: nextCalibration,
       durationMin: dur,
       warmupMin: wu,
       cooldownMin: cd,
       splitBlocks: clampInt(opts.splitBlocks != null ? opts.splitBlocks : 1, 1, 3, 1),
+      microPreset: opts.microPreset !== undefined ? sanitizeMicroPreset(opts.microPreset) : sanitizeMicroPreset(base.microPreset),
+      intervalWorkMin: clampInt(opts.intervalWorkMin != null ? opts.intervalWorkMin : base.intervalWorkMin, INTERVAL_WORK_MIN, INTERVAL_WORK_MAX, INTERVAL_WORK_MIN),
       sessionMode: 'steady',
       lastAutoBase: null,
       restingHrByStage: rhrMap,
@@ -1504,9 +1655,10 @@
       var prevInfo = getStage(s.stage - 1);
       return setStage(s, s.stage - 1, { step: Math.min(1, prevInfo.maxStep), durationMin: Math.min(s.durationMin, prevInfo.goalMin) }, today);
     }
-    // Redan på Steg 0 nivå 0 -> korta tiden försiktigt om >5 min.
-    if (s.durationMin > 5) {
-      return Object.assign({}, s, { durationMin: Math.max(3, s.durationMin - 2), lastAutoBase: null });
+    // Redan på Steg 0 nivå 0 -> korta tiden försiktigt ned till DUR_MIN.
+    if (s.durationMin > DUR_MIN) {
+      var dec = s.durationMin > 5 ? 2 : 1;
+      return Object.assign({}, s, { durationMin: Math.max(DUR_MIN, s.durationMin - dec), lastAutoBase: null });
     }
     return s;
   }
@@ -1529,6 +1681,19 @@
     return Object.assign({}, s, { splitBlocks: clampInt(blocks, 1, 3, 1), lastAutoBase: null });
   }
 
+  function setMicroPreset(state, preset) {
+    var s = Object.assign({}, defaultState(), state || {});
+    return Object.assign({}, s, { microPreset: sanitizeMicroPreset(preset), lastAutoBase: null });
+  }
+
+  function setIntervalWorkMin(state, minutes) {
+    var s = Object.assign({}, defaultState(), state || {});
+    return Object.assign({}, s, {
+      intervalWorkMin: clampInt(minutes, INTERVAL_WORK_MIN, INTERVAL_WORK_MAX, INTERVAL_WORK_MIN),
+      lastAutoBase: null
+    });
+  }
+
   function setSessionMode(state, mode) {
     var s = Object.assign({}, defaultState(), state || {});
     return Object.assign({}, s, { sessionMode: mode === 'interval' ? 'interval' : 'steady', lastAutoBase: null });
@@ -1545,6 +1710,16 @@
       pacingMode: !!flag,
       sessionMode: flag ? 'steady' : s.sessionMode
     });
+  }
+
+  function setMaintenanceMode(state, flag) {
+    var s = Object.assign({}, defaultState(), state || {});
+    return Object.assign({}, s, { maintenanceMode: !!flag });
+  }
+
+  function setPersonalGoal(state, text) {
+    var s = Object.assign({}, defaultState(), state || {});
+    return Object.assign({}, s, { personalGoal: sanitizePersonalGoal(text, false) });
   }
 
   function setProgressionMode(state) {
@@ -1765,7 +1940,11 @@
           base.warmupMin = clampInt(base.warmupMin, WU_MIN, WU_MAX, 4);
           base.cooldownMin = clampInt(base.cooldownMin, WU_MIN, WU_MAX, 4);
           base.splitBlocks = clampInt(base.splitBlocks, 1, 3, 1);
+          base.microPreset = sanitizeMicroPreset(saved.microPreset);
+          base.intervalWorkMin = clampInt(saved.intervalWorkMin, INTERVAL_WORK_MIN, INTERVAL_WORK_MAX, INTERVAL_WORK_MIN);
           base.pacingMode = !!saved.pacingMode;
+          base.maintenanceMode = !!saved.maintenanceMode;
+          base.personalGoal = sanitizePersonalGoal(saved.personalGoal, true);
           base.sessionMode = !base.pacingMode && base.sessionMode === 'interval' ? 'interval' : 'steady';
           base.progressionMode = 'manual';
           base.calibration = sanitizeCalibration(saved.calibration, !!saved.started);
@@ -1778,6 +1957,7 @@
           base.startedAt = isDateStr(saved.startedAt) ? saved.startedAt : null;
           base.stageEnteredAt = isDateStr(saved.stageEnteredAt) ? saved.stageEnteredAt : null;
           base.lastSessionDate = isDateStr(saved.lastSessionDate) ? saved.lastSessionDate : null;
+          base.lastTrainingDate = isDateStr(saved.lastTrainingDate) ? saved.lastTrainingDate : null;
           var loadedGoals = weeklyGoalsFor({
             weeklyCardioGoal: saved.weeklyCardioGoal,
             weeklyStrengthGoal: saved.weeklyStrengthGoal
@@ -1831,8 +2011,11 @@
     BOUNDS: {
       rhrMin: RHR_MIN, rhrMax: RHR_MAX,
       durMin: DUR_MIN, durMax: DUR_MAX,
-      wuMin: WU_MIN, wuMax: WU_MAX
+      wuMin: WU_MIN, wuMax: WU_MAX,
+      intervalWorkMin: INTERVAL_WORK_MIN, intervalWorkMax: INTERVAL_WORK_MAX,
+      personalGoalMax: PERSONAL_GOAL_MAX
     },
+    MICRO_PRESETS: MICRO_PRESETS,
     REQUIRED_QUALIFYING_DAYS: REQUIRED_QUALIFYING_DAYS,
     WEEKLY_CARDIO_GOAL: WEEKLY_CARDIO_GOAL,
     WEEKLY_STRENGTH_GOAL: WEEKLY_STRENGTH_GOAL,
@@ -1855,6 +2038,7 @@
     effectiveStrengthPostures: effectiveStrengthPostures,
     restingHrTrend: restingHrTrend,
     buildGentleOverride: buildGentleOverride,
+    buildIntervalOverride: buildIntervalOverride,
     targetFor: targetFor,
     orthostaticSummary: orthostaticSummary,
     checkTransitionSafety: checkTransitionSafety,
@@ -1876,9 +2060,13 @@
     setDuration: setDuration,
     setWarmupCooldown: setWarmupCooldown,
     setSplitBlocks: setSplitBlocks,
+    setMicroPreset: setMicroPreset,
+    setIntervalWorkMin: setIntervalWorkMin,
     setSessionMode: setSessionMode,
     setUseRpe: setUseRpe,
     setPacingMode: setPacingMode,
+    setMaintenanceMode: setMaintenanceMode,
+    setPersonalGoal: setPersonalGoal,
     setProgressionMode: setProgressionMode,
     autoProgress: autoProgress,
     setAutoMatchStrengthPostures: setAutoMatchStrengthPostures,

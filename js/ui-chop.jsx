@@ -997,6 +997,7 @@
     const [error, setError] = useState('');
     const completeRef = useRef(false);
     const hrSavedRef = useRef(null);
+    const runSpansRef = useRef(timer.offset > 0 ? [[0, timer.offset]] : []);
     const mutedRef = useRef({ voice: !!timer.voiceMuted, sounds: !!timer.soundsMuted });
     const [notificationsOn, setNotificationsOn] = useState(false);
     const [notificationBusy, setNotificationBusy] = useState(false);
@@ -1151,10 +1152,65 @@
       if (s && (s.instructionSv || s.instructionEn)) return tr(s.instructionSv || s.instructionEn, s.instructionEn || s.instructionSv);
       return zoneInfo(s.zone).instruction;
     };
+    const fmtSegLen = (s) => {
+      if (!s) return '';
+      if (s.seconds < 60) return `${s.seconds} s`;
+      return `${Math.round(s.seconds / 60)} min`;
+    };
+    const speakSegLen = (s) => {
+      if (!s) return '';
+      if (s.seconds < 60) return `${s.seconds} ${tr('sekunder', 'seconds')}`;
+      const m = Math.round(s.seconds / 60);
+      return `${m} ${m === 1 ? tr('minut', 'minute') : tr('minuter', 'minutes')}`;
+    };
+    const recordRunSpan = (startSec, endSec) => {
+      const a = Math.max(0, Math.min(total, startSec));
+      const b = Math.max(0, Math.min(total, endSec));
+      if (b > a) runSpansRef.current.push([a, b]);
+    };
+    const computeActualWorkSec = () => {
+      const isWorkSeg = (s) => {
+        if (!s) return false;
+        if (s.zone === 'base' || s.zone === 'mss' || s.zone === 'race') return true;
+        if (isAdapt && adaptSession && adaptSession.pacingMode && s.zone === 'recovery') {
+          return s.titleSv !== 'Lugn vila' && s.titleSv !== 'Aktiv återhämtning';
+        }
+        return false;
+      };
+      const spans = runSpansRef.current.slice();
+      if (timer.running && Number.isFinite(timer.resumedAt)) {
+        const curEnd = Math.min(total, timer.offset + (Date.now() - timer.resumedAt) / 1000);
+        if (curEnd > timer.offset) spans.push([timer.offset, curEnd]);
+      }
+      // Merge overlapping spans so replaying the same segment does not inflate work minutes.
+      spans.sort((x, y) => x[0] - y[0]);
+      const merged = [];
+      for (let i = 0; i < spans.length; i++) {
+        const sp = spans[i];
+        if (!merged.length || sp[0] > merged[merged.length - 1][1]) merged.push([sp[0], sp[1]]);
+        else if (sp[1] > merged[merged.length - 1][1]) merged[merged.length - 1][1] = sp[1];
+      }
+      let plannedWorkSec = 0;
+      let actualWorkSec = 0;
+      for (let i = 0; i < segs.length; i++) {
+        const s = segs[i];
+        if (!isWorkSeg(s)) continue;
+        const wStart = starts[i];
+        const wEnd = wStart + s.seconds;
+        plannedWorkSec += s.seconds;
+        for (let j = 0; j < merged.length; j++) {
+          const lo = Math.max(wStart, merged[j][0]);
+          const hi = Math.min(wEnd, merged[j][1]);
+          if (hi > lo) actualWorkSec += hi - lo;
+        }
+      }
+      actualWorkSec = Math.min(plannedWorkSec, actualWorkSec);
+      return { actualWorkSec, plannedWorkSec };
+    };
     const speakSeg = (s) => {
       const rpe2 = segRpe(s);
       const hr2 = CHOP.zoneTarget(s.zone, zones);
-      let txt = `${segTitle(s)}. ${s.minutes} ${s.minutes === 1 ? tr('minut', 'minute') : tr('minuter', 'minutes')}.`;
+      let txt = `${segTitle(s)}. ${speakSegLen(s)}.`;
       if (beta) {
         txt += rpe2[0] === rpe2[1]
           ? tr(` Ansträngning ${rpe2[0]}.`, ` Effort ${rpe2[0]}.`)
@@ -1208,6 +1264,7 @@
       if (finished) {
         if (!finishedRef.current) {
           finishedRef.current = true;
+          recordRunSpan(timer.offset, total);
           cardioTone(660, 0.6); setTimeout(() => cardioTone(880, 0.8), 250);
           cardioSpeak(tr('Passet är klart. Bra jobbat!', 'Workout complete. Great job!'));
           if (notificationsOn && document.hidden && notificationRef.current.completed) {
@@ -1431,8 +1488,20 @@
       if (timer.offset === 0) { lastSegRef.current = null; }
       setTimer(t => ({ ...t, running: true, resumedAt: Date.now() }));
     };
-    const pause = () => setTimer(t => ({ ...t, running: false, offset: Math.min(total, t.offset + (Date.now() - t.resumedAt) / 1000), resumedAt: null }));
+    const pause = () => {
+      if (!timer.running || !Number.isFinite(timer.resumedAt)) {
+        setTimer(t => ({ ...t, running: false, resumedAt: null }));
+        return;
+      }
+      const spanEnd = Math.min(total, timer.offset + (Date.now() - timer.resumedAt) / 1000);
+      recordRunSpan(timer.offset, spanEnd);
+      setTimer(t => ({ ...t, running: false, offset: spanEnd, resumedAt: null }));
+    };
     const jumpTo = (sec) => {
+      if (timer.running && Number.isFinite(timer.resumedAt)) {
+        const spanEnd = Math.min(total, timer.offset + (Date.now() - timer.resumedAt) / 1000);
+        recordRunSpan(timer.offset, spanEnd);
+      }
       lastBeepRef.current = null;
       setTimer(t => ({ ...t, offset: Math.max(0, Math.min(total, sec)), resumedAt: t.running ? Date.now() : null }));
     };
@@ -1491,7 +1560,13 @@
         hrSavedRef.current = entry;
         hrInfo = { avgHr: finalSummary.avg, maxHr: finalSummary.max, hrLogId: entry.id };
       }
-      if (onComplete(minutes, hrInfo, { id: timer.id, activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, prepStatus: timer.prepStatus, ...(isAdapt ? { symptom: adaptSymptom } : {}) }) !== false) {
+      const workStats = isAdapt ? computeActualWorkSec() : null;
+      const adaptWorkMeta = workStats ? {
+        symptom: adaptSymptom,
+        actualWorkMinutes: workStats.actualWorkSec > 0 ? Math.max(1, Math.round(workStats.actualWorkSec / 60)) : 0,
+        completedWorkRatio: workStats.plannedWorkSec > 0 ? workStats.actualWorkSec / workStats.plannedWorkSec : 1
+      } : {};
+      if (onComplete(minutes, hrInfo, { id: timer.id, activity: timer.activity, position: timer.activity === 'cycling' ? timer.position : null, prepStatus: timer.prepStatus, ...adaptWorkMeta }) !== false) {
         completeRef.current = true; clearTimer();
       }
     };
@@ -1516,7 +1591,7 @@
       if (!onCardioTiming) return;
       onCardioTiming({ warmupMin, cooldownMin, ...patch });
     };
-    const adaptBounds = (window.AdaptEngine && window.AdaptEngine.BOUNDS) || { durMin: 3, durMax: 60, wuMin: 1, wuMax: 20 };
+    const adaptBounds = (window.AdaptEngine && window.AdaptEngine.BOUNDS) || { durMin: 1, durMax: 60, wuMin: 1, wuMax: 20 };
     const resetCardioQuickSettings = () => {
       if (isAdapt && adaptActions) {
         adaptActions.setDuration(adaptSession.stageInfo.defaultDuration);
@@ -1540,7 +1615,7 @@
         open={showSettings}
         title={isOpen ? tr('Fri kondition · Inställningar', 'Open Cardio · Settings') : isAdapt ? tr('ADaPT · Passinställningar', 'ADaPT · Session settings') : tr('Cykelinställningar', 'Cardio settings')}
         onClose={() => setShowSettings(false)}
-        onReset={isOpen ? undefined : resetCardioQuickSettings}
+        onReset={isOpen || (isAdapt && elapsed > 0) ? undefined : resetCardioQuickSettings}
       >
         {isOpen ? (
           <div className="space-y-2 text-[11.5px] text-white/65 leading-relaxed">
@@ -1558,36 +1633,44 @@
         ) : isAdapt && adaptActions ? (
           <div className="space-y-3">
             <div className="text-[10px] font-bold uppercase tracking-wider text-white/45">{tr('Tider i detta pass', 'Session durations')}</div>
-            <StepperRow
-              label={tr('Tid i målzon', 'Time in target zone')}
-              hint={`${adaptBounds.durMin}–${adaptBounds.durMax} min`}
-              value={adaptSession.workMinutes}
-              unit="min"
-              min={adaptBounds.durMin}
-              max={adaptBounds.durMax}
-              step={1}
-              onChange={v => adaptActions.setDuration(v)}
-            />
-            <StepperRow
-              label={tr('Uppvärmning', 'Warm-up')}
-              hint={`${adaptBounds.wuMin}–${adaptBounds.wuMax} min`}
-              value={warmupMin}
-              unit="min"
-              min={adaptBounds.wuMin}
-              max={adaptBounds.wuMax}
-              step={1}
-              onChange={v => adaptActions.setWarmupCooldown(v, null)}
-            />
-            <StepperRow
-              label={tr('Nedvarvning', 'Cool-down')}
-              hint={`${adaptBounds.wuMin}–${adaptBounds.wuMax} min`}
-              value={cooldownMin}
-              unit="min"
-              min={adaptBounds.wuMin}
-              max={adaptBounds.wuMax}
-              step={1}
-              onChange={v => adaptActions.setWarmupCooldown(null, v)}
-            />
+            {elapsed > 0 ? (
+              <p className="text-[11px] text-white/60 leading-snug rounded-[12px] bg-white/[0.04] border border-white/10 px-3 py-2">
+                {tr('Tider låses när passet startat — avsluta för att ändra.', 'Durations lock once started — exit to change.')}
+              </p>
+            ) : (
+              <>
+                <StepperRow
+                  label={tr('Tid i målzon', 'Time in target zone')}
+                  hint={`${adaptBounds.durMin}–${adaptBounds.durMax} min`}
+                  value={adaptSession.workMinutes}
+                  unit="min"
+                  min={adaptBounds.durMin}
+                  max={adaptBounds.durMax}
+                  step={1}
+                  onChange={v => adaptActions.setDuration(v)}
+                />
+                <StepperRow
+                  label={tr('Uppvärmning', 'Warm-up')}
+                  hint={`${adaptBounds.wuMin}–${adaptBounds.wuMax} min`}
+                  value={warmupMin}
+                  unit="min"
+                  min={adaptBounds.wuMin}
+                  max={adaptBounds.wuMax}
+                  step={1}
+                  onChange={v => adaptActions.setWarmupCooldown(v, null)}
+                />
+                <StepperRow
+                  label={tr('Nedvarvning', 'Cool-down')}
+                  hint={`${adaptBounds.wuMin}–${adaptBounds.wuMax} min`}
+                  value={cooldownMin}
+                  unit="min"
+                  min={adaptBounds.wuMin}
+                  max={adaptBounds.wuMax}
+                  step={1}
+                  onChange={v => adaptActions.setWarmupCooldown(null, v)}
+                />
+              </>
+            )}
             <div className="flex justify-between items-center gap-3 pt-2 border-t border-white/10">
               <div>
                 <div className="text-xs text-white/90 font-semibold">{tr('Visa endast RPE', 'Show RPE only')}</div>
@@ -1853,7 +1936,7 @@
         <div className="shrink-0 mb-1">
           <div className="relative flex h-3 rounded-full overflow-hidden gap-[2px]">
             {segs.map((s, i) => (
-              <button key={i} type="button" aria-label={tr(`Hoppa till ${segTitle(s)}, ${s.minutes} minuter`, `Jump to ${segTitle(s)}, ${s.minutes} minutes`)} onClick={() => jumpTo(starts[i])} className={`${COLORS[CHOP.ZONES[s.zone].color].solid} ${i < segIdx || finished ? 'opacity-90' : i === segIdx ? 'opacity-70' : 'opacity-25'}`} style={{ flexGrow: s.seconds, flexBasis: 0 }} />
+              <button key={i} type="button" aria-label={tr(`Hoppa till ${segTitle(s)}, ${speakSegLen(s)}`, `Jump to ${segTitle(s)}, ${speakSegLen(s)}`)} onClick={() => jumpTo(starts[i])} className={`${COLORS[CHOP.ZONES[s.zone].color].solid} ${i < segIdx || finished ? 'opacity-90' : i === segIdx ? 'opacity-70' : 'opacity-25'}`} style={{ flexGrow: s.seconds, flexBasis: 0 }} />
             ))}
             <div className="absolute top-0 bottom-0 w-[3px] pt-playhead rounded-full" style={{ left: `calc(${(elapsed / total) * 100}% - 1px)` }} />
           </div>
@@ -1873,7 +1956,7 @@
                 <div className="text-[11px] font-bold text-white/85">{tr('Hur kändes symtomen?', 'How did symptoms feel?')}</div>
                 <AdaptSymptomPicker value={adaptSymptom} onChange={setAdaptSymptom} showHints />
                 <p className="text-[10px] text-white/45 leading-snug">
-                  {tr('Valfritt — kan uppdateras i efterhand vid fördröjda symtom.', 'Optional — can be updated later for delayed symptoms.')}
+                  {tr('Markera hur det kändes (kan ändras i efterhand vid fördröjda symtom) — pass markerade som Stabilt räknas med i din veckologg.', 'Mark how it felt (editable later for delayed symptoms) — sessions marked Steady count toward your weekly log.')}
                 </p>
               </div>
             )}
@@ -1892,7 +1975,7 @@
                   <div className={`text-[11px] font-black uppercase tracking-widest ${c.text}`}>{segTitle(seg)}</div>
                   <div className="text-[10px] pt-ink-3 mt-0.5">{tr(`Segment ${segIdx + 1} av ${segs.length}`, `Segment ${segIdx + 1} of ${segs.length}`)}</div>
                 </div>
-                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${c.soft} ${c.text}`}>{seg.minutes} min</span>
+                <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full ${c.soft} ${c.text}`}>{fmtSegLen(seg)}</span>
               </div>
               <div className="text-center my-3">
                 <div className="text-[72px] sm:text-[84px] leading-none font-extralight tabular-nums pt-ink">{fmt(segRemaining)}</div>

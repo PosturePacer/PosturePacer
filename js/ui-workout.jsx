@@ -298,19 +298,21 @@
           useScreenWakeLock(!state.paused && state.phase !== PHASES.NOT_STARTED && state.phase !== PHASES.FINISHED);
 
           // Diskret ljudsignal om pulsen ligger över ADaPT styrke-pulstaket i >=5 s (max 1 gång / 20 s),
-          // med 8 s inmjukningstid efter vila/förberedelse så att positionsbytes-spikar hinner lägga sig.
+          // med 8 s inmjukningstid efter setvila/övningsvila/förberedelse så att positionsbytes-spikar hinner lägga sig.
+          // REP_REST (kort paus mellan reps i samma set) nollställer inte mätaren.
           useEffect(() => {
             const prevPhase = prevPhaseForCapRef.current;
             if (state.phase !== prevPhase) {
               prevPhaseForCapRef.current = state.phase;
               if (
                 state.phase === PHASES.WORK &&
-                (prevPhase === PHASES.SET_REST || prevPhase === PHASES.EX_REST || prevPhase === PHASES.REP_REST || prevPhase === PHASES.PREPARE)
+                (prevPhase === PHASES.SET_REST || prevPhase === PHASES.EX_REST || prevPhase === PHASES.PREPARE)
               ) {
                 capGraceUntilRef.current = Date.now() + 8000;
               }
             }
-            if (strengthHrCap == null || !hrCapAlertActive || hr.status !== 'connected' || state.paused || state.phase !== PHASES.WORK) {
+            const inActiveSet = state.phase === PHASES.WORK || state.phase === PHASES.REP_REST;
+            if (strengthHrCap == null || !hrCapAlertActive || hr.status !== 'connected' || state.paused || !inActiveSet) {
               overCapSinceRef.current = null;
               return;
             }
@@ -812,7 +814,7 @@
                       <div className="text-[11px] font-bold text-white/85">{tr('Hur kändes symtomen?', 'How did symptoms feel?')}</div>
                       <AdaptSymptomPicker value={adaptSymptom} onChange={setAdaptSymptom} showHints />
                       <p className="text-[10px] text-white/55 leading-snug">
-                        {tr('Valfritt — kan uppdateras i efterhand vid fördröjda symtom.', 'Optional — can be updated later for delayed symptoms.')}
+                        {tr('Markera hur det kändes (kan ändras i efterhand vid fördröjda symtom) — pass markerade som Stabilt räknas med i din veckologg.', 'Mark how it felt (editable later for delayed symptoms) — sessions marked Steady count toward your weekly log.')}
                       </p>
                     </div>
                   )}

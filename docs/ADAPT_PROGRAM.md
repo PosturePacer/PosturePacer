@@ -26,12 +26,14 @@ Användaren kan när som helst växla mellan **CHOP** (`chop_v1`) och **ADaPT** 
 - **Säkerhetskoll vid byte uppåt (`checkTransitionSafety`):** varnar om vilopulsen i nästa mer upprätta ställning redan ligger **≥ övre målzonen** i föregående steg (`high`), eller inom 5 bpm (`borderline`).
 - **RPE-läge (`useRpe`):** kan aktiveras explicit (t.ex. vid betablockerare/ivabradin) och används automatiskt som fallback om vilopuls ännu inte mätts i valt steg.
 
-## Dos, uppdelade block, intervaller, tung dag & styrka
+## Dos, uppdelade block, mikroblock, intervaller, tung dag & styrka
 - **Uppvärmning & nedvarvning:** standard 4 min vardera (ADaPT rekommenderar 3–5 min; justerbart 1–20 min).
+- **Lägsta tid (`DUR_MIN = 1` min) & Förfas mikroblock (`microPreset`):** i Steg 0 kan man starta ned till **1–2 min** och valfritt välja **1:2-mikroblock** (`30 s / 60 s`, `45 s / 90 s` eller `60 s / 120 s`) för korta rörelser med dubbel vila.
 - **Uppdelade block (`splitBlocks` 1–3):** delar upp målzonstiden i 2 eller 3 block med 2 min aktiv vila (RPE 1) emellan, för att stegvis bygga upp till 20 min (10 min i Steg 0) i sträck.
-- **Skonsamma intervaller (`sessionMode: 'interval'`):** 2–6 × (2 min arbete i övre ADaPT-zon `+30–35 bpm` + 2 min lugn aktiv vila).
+- **Skonsamma intervaller (`sessionMode: 'interval'`, `intervalWorkMin` 2–5 min):** 2–6 × (**2–5 min** arbete i övre ADaPT-zon `+30–35 bpm` + lika lång aktiv återhämtning `recovery`, `< vilopuls + 15 bpm`, i 1:1-förhållande). Det går även att starta ett **enstaka intervallpass** (`buildIntervalOverride`) utan att ändra ordinarie `steady`-läge.
 - **Tung dag / skonsamt pass (`buildGentleOverride`):** 1-trycksknapp på startsidan som skapar ett tillfälligt lättare pass (halverad tid och ett steg lägre ställning) utan att ändra ordinarie steg eller måltid.
-- **Styrketräning:** återanvänder befintliga Styrka A/B och Pass 2 (`countsAsChopStrength`). Valfri auto-matchning av styrkepositioner (`autoMatchStrengthPostures` / `effectiveStrengthPostures`: bara liggande i Steg 0–2, liggande+sittande i Steg 3, alla i Steg 4 — påverkar inte CHOP). När ADaPT är aktivt och inte i RPE-läge visas **pulstak under styrka (`< target.low`, under konditionszonen; eller `≤ vilopuls + 15` i Pacing-läge)** på startsidan och i `WorkoutView` (inkl. valfri diskret ljudsignal `strengthHrAlert`), samt direkt symtomskattning på klarskärmen.
+- **Underhållsläge (`maintenanceMode`) & eget vardagsmål (`personalGoal`):** användaren kan välja att stanna på valfritt steg som underhåll (döljer förslag om att gå upp till nästa ställning, men behåller skovstöd vid `worse`) samt lägga in en valfri egen fritextnotis för sitt vardagsmål (upp till 140 tecken).
+- **Styrketräning:** återanvänder befintliga Styrka A/B och Pass 2 (`countsAsChopStrength`). Valfri auto-matchning av styrkepositioner (`autoMatchStrengthPostures` / `effectiveStrengthPostures`: bara liggande i Steg 0–2, liggande+sittande i Steg 3, alla i Steg 4 — påverkar inte CHOP). När ADaPT är aktivt och inte i RPE-läge visas **pulstak under styrka (`< target.high`, dvs. under övre konditionszonen; eller `≤ vilopuls + 15` i Pacing-läge)** på startsidan och i `WorkoutView` (inkl. valfri diskret ljudsignal `strengthHrAlert` som fortsätter mäta genom `REP_REST` inom samma set), samt direkt symtomskattning på klarskärmen.
 
 ## Veckomål, dagens rekommendation & progressionslogik (`recommendToday`, `evaluateReadiness`)
 - Rullande 7-dagarsfönster (`weekStats`): ställbart veckomål (`weeklyCardioGoal`, `weeklyStrengthGoal`, standard **3 konditionsdagar + 2 styrkedagar = 5 aktiva dagar**, valbart 4–6 dagar t.ex. 2+2, 3+2, 4+2 eller 3+3, alltid max 6 dagar så minst 1 vilodag finns).
@@ -42,16 +44,17 @@ Användaren kan när som helst växla mellan **CHOP** (`chop_v1`) och **ADaPT** 
   - **vilodag** efter 3 träningsdagar i rad (inkl. lätta pass), efter nyliga skov (`worse` senaste 1–2 d), efter lätt symtomökning vid ≥2 dagar i rad, i Förfas eller Försiktigt tempo (varannan dag), eller när 7-dagarsmålet / aktiva dagstaket är uppfyllt.
 - **Mjuk återkomst efter uppehåll (`reentrySuggested`):** om det gått ≥10 dagar sedan senaste passet (`daysSinceLast >= 10`) visas en lugn välkomstnotis på startsidan med snabbval för ett skonsamt pass och/eller ny vilopulsmätning.
 - **Blodtryckshöjande läkemedel (Steg 0–1):** en kort faktanotis i startvalet och vilopulsmätaren påminner om läkarens råd att inte ligga helt plant direkt efter dos (t.ex. midodrin).
-- **Symtomskattning (`ok` / `mild` / `worse`):** 1-trycksval på klarskärmen efter både konditions- och styrkepass, **redigerbart i efterhand** (senaste **72 timmarna** direkt på startsidan och senaste 10 passen i `AdaptProgramView`) för att fånga fördröjd ansträngningsutlöst försämring (**PEM, 12–72 h**).
-- **Kvalificerande pass:** konditionspass på aktuellt steg/delsteg som når minst `goalMin` (10 min i Steg 0, 20 min i Steg 1–4), är **sammanhängande** (`continuous: true`, steady-state i 1 block) och skattat som `ok`.
+- **Symtomskattning (`ok` / `mild` / `worse`):** 1-trycksval på klarskärmen efter både konditions- och styrkepass, **redigerbart i efterhand** (senaste **72 timmarna** direkt på startsidan och senaste 10 passen i `AdaptProgramView`) för att fånga fördröjd ansträngningsutlöst försämring (**PEM, 12–72 h**). Oskattade pass (`unratedCardio7`) markeras tydligt eftersom endast pass markerade som `ok` räknas som kvalificerande.
+- **Kvalificerande pass:** konditionspass på aktuellt steg/delsteg som når minst `goalMin` (10 min i Steg 0, 20 min i Steg 1–4), är **sammanhängande** (`continuous: true`, steady-state i 1 block och minst 85 % faktiskt körd arbetstid) och skattat som `ok`.
 - **Råd (i prioritetsordning):**
   1. `backoff` — senaste konditionspasset (≤7 d) skattat som `worse`, eller ≥2 `worse`-pass under senaste 14 dagarna (rekommenderar vila/backa ett steg). Vid ≥3 `worse`-pass under senaste 21 dagarna erbjuds lugnt att slå på **Försiktigt tempo (Pacing)** och stämma av med vårdgivare.
   2. `needs_rhr` — varken RPE-läge eller uppmätt vilopuls för aktivt steg.
   3. `pacing` — när **Försiktigt tempo (Pacing)** (`state.pacingMode`) är aktivt pausas all upptrappning av tid, intensitet och ställning, intervaller stängs av, vilodag rekommenderas mellan pass, och pulsen behandlas som ett övre **pulstak** (`vilopuls + 15 bpm`) utan lägre gräns att nå.
-  4. `advance_step` / `advance_stage` / `maintenance` — ≥3 kvalificerande dagar på olika datum under senaste 7 dagarna (utan `worse`).
-  5. `build_duration` — kortare än `goalMin` och ≥2 `ok`-dagar (utan `mild`/`worse`) på aktuell tid.
-  6. `reduce_splits` — måltid uppnådd med ≥2 `ok`-dagar (utan `worse`), men passet är uppdelat i 2–3 block.
-  7. `keep_building` — fortsätt samla stabila pass (visar `X/3`).
+  4. `maintenance` (eget val) — när **Underhållsläge** (`state.maintenanceMode`) är aktivt pausas förslag om att byta ställning eller höja intensitet i valfritt steg (medan `backoff` fortfarande visas vid `worse`).
+  5. `advance_step` / `advance_stage` / `maintenance` — ≥3 kvalificerande dagar på olika datum under senaste 7 dagarna (utan `worse`).
+  6. `build_duration` — kortare än `goalMin` och ≥2 `ok`-dagar (utan `mild`/`worse`) på aktuell tid.
+  7. `reduce_splits` — måltid uppnådd med ≥2 `ok`-dagar (utan `worse`), men passet är uppdelat i 2–3 block.
+  8. `keep_building` — fortsätt samla stabila pass (visar `X/3`).
 
 ## Lagring & tester
 - `localStorage`-nyckel: `adapt_v1` (ingår i `js/backup.js`).

@@ -64,18 +64,18 @@ test('targetFor räknar +10–15 i Steg 0, +15–20 i Steg 1–4, +5 per delsteg
   const t00 = A.targetFor(s0);
   assert.strictEqual(t00.low, 80);
   assert.strictEqual(t00.high, 85);
-  assert.strictEqual(t00.strengthMax, 80);
+  assert.strictEqual(t00.strengthMax, 85);
   assert.strictEqual(t00.rpe, 1);
   assert.strictEqual(t00.useRpe, false);
 
   const t01 = A.targetFor(A.advanceStep(s0));
   assert.strictEqual(t01.low, 85);
   assert.strictEqual(t01.high, 90);
-  assert.strictEqual(t01.strengthMax, 85);
+  assert.strictEqual(t01.strengthMax, 90);
   assert.strictEqual(t01.rpe, 2);
 
   let s1 = A.start(A.defaultState(), { stage: 1, restingHr: 68 }, '2026-05-01');
-  assert.deepStrictEqual([A.targetFor(s1).low, A.targetFor(s1).high, A.targetFor(s1).strengthMax, A.targetFor(s1).rpe], [83, 88, 83, 2]);
+  assert.deepStrictEqual([A.targetFor(s1).low, A.targetFor(s1).high, A.targetFor(s1).strengthMax, A.targetFor(s1).rpe], [83, 88, 88, 2]);
   s1 = A.advanceStep(s1);
   assert.deepStrictEqual([A.targetFor(s1).low, A.targetFor(s1).high, A.targetFor(s1).rpe], [88, 93, 3]);
   s1 = A.advanceStep(s1);
@@ -704,6 +704,123 @@ test('AdaptEngine.load() sanerar korrupt JSON, array-rot, ogiltiga RHR/datum och
   assert.deepStrictEqual(loadedArr.restingHrByStage, {});
   assert.deepStrictEqual(loadedArr.measuredAtByStage, {});
   assert.deepStrictEqual(loadedArr.log, []);
+
+  // Ogiltigt lastTrainingDate saneras till null
+  st.setItem(A.STORAGE_KEY, JSON.stringify({ lastTrainingDate: 'not-a-date' }));
+  assert.strictEqual(A.load(st).lastTrainingDate, null);
+  st.setItem(A.STORAGE_KEY, JSON.stringify({ lastTrainingDate: '2026-06-05' }));
+  assert.strictEqual(A.load(st).lastTrainingDate, '2026-06-05');
+});
+
+test('intervall-återhämtning använder recovery-zon (< rhr + 15) och konfigurerbar längd 2–5 min samt one-off override', () => {
+  // Steg 3 nivå 4 (+30–35): RHR 70 -> arbete 100–105, återhämtning < 85 (inte < 100!)
+  let s = A.start(A.defaultState(), { stage: 3, step: 3, restingHr: 70, durationMin: 18 }, '2026-09-01');
+  s = A.setIntervalWorkMin(s, 3);
+  assert.strictEqual(s.intervalWorkMin, 3);
+  assert.strictEqual(A.setIntervalWorkMin(s, 1).intervalWorkMin, 2);
+  assert.strictEqual(A.setIntervalWorkMin(s, 9).intervalWorkMin, 5);
+
+  const iv = A.buildCardioSession(A.setSessionMode(s, 'interval'));
+  assert.strictEqual(iv.sessionMode, 'interval');
+  assert.strictEqual(iv.intervalWorkMin, 3);
+  assert.strictEqual(iv.intervalRestMin, 3);
+  assert.strictEqual(iv.intervalReps, 3);
+  const restSegs = iv.day.cardio.segments.filter(g => g.zone === 'recovery');
+  assert.strictEqual(restSegs.length, 2);
+  assert.strictEqual(iv.day.cardio.segments.filter(g => g.zone === 'active_rest').length, 0);
+  assert.strictEqual(CHOP.zoneTarget('recovery', iv.zones).high, 85);
+  assert.strictEqual(iv.zones.mssLow, 100);
+  assert.strictEqual(iv.zones.mssHigh, 105);
+
+  // buildIntervalOverride ändrar inte ordinarie state.sessionMode
+  assert.strictEqual(s.sessionMode, 'steady');
+  const ov = A.buildIntervalOverride(s, { intervalWorkMin: 4 });
+  assert.strictEqual(ov.oneOffInterval, true);
+  assert.strictEqual(ov.intervalWorkMin, 4);
+  const oneOff = A.buildCardioSession(s, ov);
+  assert.strictEqual(oneOff.oneOffInterval, true);
+  assert.strictEqual(oneOff.sessionMode, 'interval');
+  assert.strictEqual(oneOff.intervalWorkMin, 4);
+  assert.ok(oneOff.kickerSv.includes('Intervallpass'));
+  assert.strictEqual(s.sessionMode, 'steady');
+});
+
+test('Förfas (Steg 0) stöder 1–2 min och 1:2-mikroblock (30_60/45_90/60_120) samt persistens', () => {
+  assert.strictEqual(A.BOUNDS.durMin, 1);
+  let s0 = A.start(A.defaultState(), { stage: 0, restingHr: 70, durationMin: 2 }, '2026-09-01');
+  assert.strictEqual(s0.durationMin, 2);
+  s0 = A.stepBack(s0);
+  assert.strictEqual(s0.durationMin, 1);
+  assert.strictEqual(A.stepBack(s0).durationMin, 1);
+
+  s0 = A.start(A.defaultState(), { stage: 0, restingHr: 70, durationMin: 3 }, '2026-09-01');
+  s0 = A.setMicroPreset(s0, '30_60');
+  assert.strictEqual(s0.microPreset, '30_60');
+  const sess = A.buildCardioSession(s0);
+  assert.strictEqual(sess.continuous, false);
+  assert.strictEqual(sess.microPreset, '30_60');
+  assert.strictEqual(sess.microWorkSec, 30);
+  assert.strictEqual(sess.microRestSec, 60);
+  assert.strictEqual(sess.microReps, 6);
+  const workSegs = sess.day.cardio.segments.filter(g => g.zone === 'base');
+  const restSegs = sess.day.cardio.segments.filter(g => g.zone === 'recovery');
+  assert.strictEqual(workSegs.length, 6);
+  assert.strictEqual(restSegs.length, 5);
+  assert.strictEqual(workSegs[0].seconds, 30);
+  assert.strictEqual(restSegs[0].seconds, 60);
+
+  // Ogiltigt preset blir null
+  assert.strictEqual(A.setMicroPreset(s0, 'bad').microPreset, null);
+
+  // Persistens via save/load
+  const st = makeStorage();
+  A.save(A.setIntervalWorkMin(s0, 4), st);
+  const loaded = A.load(st);
+  assert.strictEqual(loaded.microPreset, '30_60');
+  assert.strictEqual(loaded.intervalWorkMin, 4);
+  assert.strictEqual(loaded.durationMin, 3);
+});
+
+test('maintenanceMode fungerar i valfritt steg men släpper fortfarande igenom backoff vid worse', () => {
+  let s = A.start(A.defaultState(), { stage: 2, step: 3, restingHr: 74, durationMin: 20, maintenanceMode: true }, '2026-09-01');
+  ['2026-09-02', '2026-09-04', '2026-09-06'].forEach((d, i) => {
+    s = A.recordSession(s, { id: 'm' + i, date: d, type: 'cardio', workMinutes: 20, continuous: true, symptom: 'ok' }, '2026-09-07');
+  });
+  const mRes = A.evaluateReadiness(s, '2026-09-07');
+  assert.strictEqual(mRes.status, 'maintenance');
+  assert.strictEqual(mRes.userMaintenance, true);
+
+  // Vid skov ('worse') ska backoff ändå vinna över underhållsläge
+  const flare = A.recordSession(s, { id: 'mw', date: '2026-09-07', type: 'cardio', workMinutes: 20, continuous: true, symptom: 'worse' }, '2026-09-07');
+  assert.strictEqual(A.evaluateReadiness(flare, '2026-09-07').status, 'backoff');
+
+  const st = makeStorage();
+  A.save(s, st);
+  assert.strictEqual(A.load(st).maintenanceMode, true);
+});
+
+test('personalGoal bevarar mellanslag vid inmatning, kapas vid 140 tecken och trimmas vid load', () => {
+  let s = A.defaultState();
+  s = A.setPersonalGoal(s, 'Promenera 20 min ');
+  assert.strictEqual(s.personalGoal, 'Promenera 20 min '); // mellanslag bevaras under skrivning
+
+  const long = 'a'.repeat(160);
+  s = A.setPersonalGoal(s, long);
+  assert.strictEqual(s.personalGoal.length, 140);
+
+  const st = makeStorage();
+  A.save(A.setPersonalGoal(s, '  Laga mat stående  \n'), st);
+  const loaded = A.load(st);
+  assert.strictEqual(loaded.personalGoal, 'Laga mat stående');
+});
+
+test('weekStats räknar oskattade pass (symptom: null) separat i unratedCardio7', () => {
+  let s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 20 }, '2026-09-01');
+  s = A.recordSession(s, { id: 'u1', date: '2026-09-02', type: 'cardio', workMinutes: 20, continuous: true, symptom: null }, '2026-09-05');
+  s = A.recordSession(s, { id: 'u2', date: '2026-09-04', type: 'cardio', workMinutes: 20, continuous: true, symptom: 'ok' }, '2026-09-05');
+  const stats = A.weekStats(s, '2026-09-05');
+  assert.strictEqual(stats.qualifyingDays, 1);
+  assert.strictEqual(stats.unratedCardio7, 1);
 });
 
 console.log(`\n${passed} lyckades, ${failed} misslyckades`);
