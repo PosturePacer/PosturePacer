@@ -892,8 +892,8 @@
     const primaryDiff = latest && latest.difficulty && latest.difficulty.length ? latest.difficulty.slice(0, 2).map(txTag).join(' · ') : null;
 
     return (
-      <section className="nordic-card rounded-[24px] p-4 sm:p-5 mb-4 shrink-0">
-        <div className="flex items-center justify-between gap-2 mb-3">
+      <section className="nordic-card rounded-[24px] p-3.5 sm:p-4 mb-2.5 shrink-0">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#A6A198] truncate">
               {weekSlot ? tr('Aktivitet · 7 dagar', 'Activity · 7 days') : tr('Träningshistorik', 'Workout history')}
@@ -915,12 +915,13 @@
           </button>
         </div>
 
-        {weekSlot && <div className="mb-3.5">{weekSlot}</div>}
-
+        {weekSlot ? (
+          <div>{weekSlot}</div>
+        ) : (
         <button
           type="button"
           onClick={onOpenHistory}
-          className={`w-full text-left group active:scale-[0.99] transition-all ${weekSlot ? 'pt-3 border-t border-white/[0.06]' : ''}`}
+          className="w-full text-left group active:scale-[0.99] transition-all"
         >
           {latest ? (
             <div className="flex items-center justify-between gap-3">
@@ -1008,6 +1009,7 @@
             </div>
           )}
         </button>
+        )}
       </section>
     );
   }

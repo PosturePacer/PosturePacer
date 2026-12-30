@@ -692,7 +692,7 @@
       : null;
 
     return (
-      <section className="nordic-card pt-breath-card rounded-[24px] p-4 sm:p-5 mb-3.5 shrink-0">
+      <section className="nordic-card pt-breath-card rounded-[24px] p-3.5 sm:p-4 mb-3 shrink-0">
         <div
           role="button"
           tabIndex={0}
@@ -700,7 +700,7 @@
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen('hub'); } }}
           className="cursor-pointer group"
         >
-          <div className="flex items-center justify-between gap-2 mb-1.5">
+          <div className="flex items-center justify-between gap-2 mb-1">
             <span className="text-[10px] font-semibold uppercase tracking-[0.12em] pt-eyebrow-rest flex items-center gap-1.5">
               <span>〰</span>
               <span>{tr('Andning & HRV', 'Breathing & HRV')}</span>
@@ -710,7 +710,7 @@
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-2">
-            <div className="text-[16px] font-bold text-[#F4F1EA] truncate">
+            <div className="text-[15.5px] font-bold text-[#F4F1EA] truncate">
               {rf
                 ? tr(`Resonans ${formatBpmNum(activeBpm)} /min`, `Resonance ${formatBpmNum(activeBpm)} /min`)
                 : tr('Hitta ditt resonanstempo', 'Find your resonance pace')}
@@ -719,14 +719,14 @@
               <span className="text-[10px] text-[#837F77] shrink-0 tabular-nums">{fmtDate(bState.sessions[0].date)}</span>
             )}
           </div>
-          <div className="text-[11.5px] text-[#A6A198] mt-0.5 leading-snug">
+          <div className="text-[11px] text-[#A6A198] mt-0.5 leading-snug">
             {rf
               ? `${rhythmHint ? `${rhythmHint} · ` : ''}${postureLabel(rf.posture)}`
               : tr('HRV-test med pulsband/klocka, teknik & lugn andning', 'HRV test with strap/watch, technique & quick calm')}
           </div>
         </div>
 
-        <div className="flex gap-2 mt-3.5">
+        <div className="flex gap-2 mt-2.5">
           {rf ? (
             <button
               type="button"

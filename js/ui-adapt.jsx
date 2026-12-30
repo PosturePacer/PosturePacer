@@ -845,6 +845,7 @@
     const [showQuickRhr, setShowQuickRhr] = useState(false);
     const [showAltPanel, setShowAltPanel] = useState(false);
     const [showMoreMenu, setShowMoreMenu] = useState(false);
+    const [showSymptomEdit, setShowSymptomEdit] = useState(false);
     const [earlyFeedback, setEarlyFeedback] = useState(null); // 'too_hard' | 'just_right' | 'easy' | null
     const latestEditRef = useRef(null);
 
@@ -868,6 +869,7 @@
       setShowQuickRhr(false);
       setShowAltPanel(false);
       setShowMoreMenu(false);
+      setShowSymptomEdit(false);
     }, [state.stage, rec.type]);
 
     const isRestOrDone = !!(state.started && (rec.type === 'rest' || rec.type === 'done'));
@@ -886,8 +888,8 @@
         : 'pt-eyebrow-cardio';
 
     const shell = (children) => (
-      <section className={`nordic-hero ${heroToneClass} mb-3.5 shrink-0 rounded-[24px] p-4 sm:p-5 relative overflow-hidden`}>
-        <div className="flex justify-between items-center gap-2 mb-2.5">
+      <section className={`nordic-hero ${heroToneClass} mb-2.5 shrink-0 rounded-[24px] p-3.5 sm:p-4 relative overflow-hidden`}>
+        <div className="flex justify-between items-center gap-2 mb-2">
           {!state.started ? (
             <ProgramSwitchPill activeProgram={activeProgram} onSwitch={onSwitchProgram} />
           ) : (
@@ -1412,7 +1414,7 @@
     );
 
     return shell(
-      <div className="space-y-2.5">
+      <div className="space-y-2">
         {/* Stegrubrik + nivåprickar + mål-chips på en ren, kompakt yta */}
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -2184,23 +2186,65 @@
         )}
 
         {/* Fördröjd symtomcheck (PEM-vänlig, senaste 72 h) */}
-        {latestEdit && (
-          <div ref={latestEditRef} className={`rounded-[14px] border p-2.5 space-y-1.5 ${latestEdit.symptom == null ? 'bg-sky-500/[0.08] border-sky-400/25' : 'bg-white/[0.03] border-white/[0.06]'}`}>
-            <div className="flex items-center justify-between gap-2 text-[10px] px-0.5">
-              <span className={latestEdit.symptom == null ? 'text-[#C5E3EF] font-semibold' : 'text-[#A6A198]'}>
-                {latestEdit.symptom
-                  ? tr(`Symtom efter passet (${latestAgeText})?`, `Symptoms after workout (${latestAgeText})?`)
-                  : tr(`Oskattat pass (${latestAgeText}) — markera för att räkna med`, `Unrated session (${latestAgeText}) — rate to include`)}
-              </span>
-              <span className="text-[9.5px] text-white/35 shrink-0">{tr('Ändra vid fördröjda symtom', 'Editable for delayed symptoms')}</span>
+        {latestEdit && (() => {
+          const isUnrated = latestEdit.symptom == null;
+          const meta = !isUnrated ? A.SYMPTOM_META[latestEdit.symptom] : null;
+          const symStyle = !isUnrated ? SYMPTOM_STYLE[latestEdit.symptom] : null;
+          if (!isUnrated && !showSymptomEdit && meta && symStyle) {
+            return (
+              <button
+                ref={latestEditRef}
+                type="button"
+                aria-expanded={false}
+                onClick={() => setShowSymptomEdit(true)}
+                className="w-full flex items-center justify-between gap-2 rounded-[12px] border border-white/[0.06] bg-white/[0.03] hover:bg-white/[0.06] px-2.5 py-1.5 text-[10px] transition-colors"
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[#A6A198] truncate">
+                    {tr(`Symtom (${latestAgeText}):`, `Symptoms (${latestAgeText}):`)}
+                  </span>
+                  <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold leading-none shrink-0 ${symStyle.active}`}>
+                    {latestEdit.symptom === 'ok' ? '✓ ' : latestEdit.symptom === 'mild' ? '• ' : '! '}
+                    {isEn() ? meta.labelEn : meta.labelSv}
+                  </span>
+                </div>
+                <span className="text-[10px] font-medium text-white/45 shrink-0">
+                  {tr('Ändra ▾', 'Edit ▾')}
+                </span>
+              </button>
+            );
+          }
+          return (
+            <div ref={latestEditRef} className={`rounded-[14px] border p-2.5 space-y-1.5 ${isUnrated ? 'bg-sky-500/[0.08] border-sky-400/25' : 'bg-white/[0.03] border-white/[0.06]'}`}>
+              <div className="flex items-center justify-between gap-2 text-[10px] px-0.5">
+                <span className={isUnrated ? 'text-[#C5E3EF] font-semibold' : 'text-[#A6A198]'}>
+                  {!isUnrated
+                    ? tr(`Symtom efter passet (${latestAgeText})?`, `Symptoms after workout (${latestAgeText})?`)
+                    : tr(`Oskattat pass (${latestAgeText}) — markera för att räkna med`, `Unrated session (${latestAgeText}) — rate to include`)}
+                </span>
+                {!isUnrated ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowSymptomEdit(false)}
+                    className="text-[9.5px] text-white/45 hover:text-white/80 shrink-0"
+                  >
+                    {tr('Stäng ▴', 'Close ▴')}
+                  </button>
+                ) : (
+                  <span className="text-[9.5px] text-white/35 shrink-0">{tr('Ändra vid fördröjda symtom', 'Editable for delayed symptoms')}</span>
+                )}
+              </div>
+              <AdaptSymptomPicker
+                compact
+                value={latestEdit.symptom}
+                onChange={(sym) => {
+                  actions.updateSessionSymptom(latestEdit.id, sym);
+                  if (sym != null) setShowSymptomEdit(false);
+                }}
+              />
             </div>
-            <AdaptSymptomPicker
-              compact
-              value={latestEdit.symptom}
-              onChange={(sym) => actions.updateSessionSymptom(latestEdit.id, sym)}
-            />
-          </div>
-        )}
+          );
+        })()}
       </div>
     );
   }
