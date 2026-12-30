@@ -1587,6 +1587,98 @@
     return Object.assign(result, ctx);
   }
 
+  // Simulerar kommande dagar (standard 7 d: idag + 6 dagar framåt) utifrån nuvarande logg,
+  // förutsatt att användaren följer appens dagliga rekommendationer och mår stabilt ('ok').
+  // Muterar aldrig inskickat state.
+  function forecastWeek(state, today, extraEvents, numDays) {
+    var s = state || defaultState();
+    today = today || todayStr();
+    var count = clampInt(numDays != null ? numDays : 7, 1, 14, 7);
+    var stageId = clampStage(s.stage);
+    var info = getStage(stageId);
+    var step = clampInt(s.step, 0, info.maxStep, 0);
+    var durationMin = clampInt(s.durationMin, DUR_MIN, DUR_MAX, info.defaultDuration);
+    var goals = weeklyGoalsFor(s);
+    var simLog = Array.isArray(s.log) ? s.log.slice() : [];
+    var simState = Object.assign({}, s, { log: simLog });
+
+    var days = [];
+    var summary = { cardio: 0, strength: 0, rest: 0, active: 0, doneToday: false };
+
+    for (var offset = 0; offset < count; offset++) {
+      var date = addDays(today, offset);
+      var rec = recommendToday(simState, date, extraEvents, true);
+      var entry = {
+        date: date,
+        offset: offset,
+        type: rec.type,
+        reason: rec.reason,
+        reasonSv: rec.reasonSv,
+        reasonEn: rec.reasonEn,
+        todayHasCardio: !!rec.todayHasCardio,
+        todayHasStrength: !!rec.todayHasStrength,
+        todayHasLight: !!rec.todayHasLight,
+        stage: stageId,
+        step: step,
+        durationMin: durationMin,
+        sessionMode: s.sessionMode || 'steady',
+        splitBlocks: s.splitBlocks || 1,
+        microPreset: s.microPreset || null,
+        cardioDays7: rec.cardioDays7,
+        strengthDays7: rec.strengthDays7,
+        activeDays7: rec.activeDays7
+      };
+      days.push(entry);
+
+      if (rec.type === 'done') {
+        if (offset === 0) summary.doneToday = true;
+        summary.active++;
+        if (rec.todayHasCardio) summary.cardio++;
+        if (rec.todayHasStrength) summary.strength++;
+      } else if (rec.type === 'cardio') {
+        summary.cardio++;
+        summary.active++;
+        simLog = [{
+          id: 'sim-' + date + '-cardio',
+          date: date,
+          type: 'cardio',
+          stage: stageId,
+          step: step,
+          minutes: durationMin,
+          workMinutes: durationMin,
+          continuous: s.splitBlocks === 1 && s.sessionMode === 'steady',
+          symptom: 'ok'
+        }].concat(simLog);
+        simState = Object.assign({}, simState, { log: simLog });
+      } else if (rec.type === 'strength') {
+        summary.strength++;
+        summary.active++;
+        simLog = [{
+          id: 'sim-' + date + '-strength',
+          date: date,
+          type: 'strength',
+          stage: stageId,
+          step: step,
+          minutes: 20,
+          symptom: 'ok'
+        }].concat(simLog);
+        simState = Object.assign({}, simState, { log: simLog });
+      } else {
+        summary.rest++;
+      }
+    }
+
+    return {
+      days: days,
+      summary: summary,
+      goals: goals,
+      stage: stageId,
+      stageInfo: info,
+      durationMin: durationMin,
+      pacingMode: !!s.pacingMode
+    };
+  }
+
   // ---------- RENA ACTIONS (state in -> nytt state ut) ----------
 
   function start(state, opts, today) {
@@ -2155,6 +2247,7 @@
     evaluateReadiness: evaluateReadiness,
     evaluateCalibration: evaluateCalibration,
     recommendToday: recommendToday,
+    forecastWeek: forecastWeek,
     start: start,
     recordEarlyCheckIn: recordEarlyCheckIn,
     completeWeekCheckIn: completeWeekCheckIn,

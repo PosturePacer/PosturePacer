@@ -915,5 +915,63 @@ test('weekStats sätter shortGapSuggested vid 4–9 dagars uppehåll och reentry
   assert.strictEqual(A.weekStats(s, '2026-09-11').reentrySuggested, true);
 });
 
+test('forecastWeek simulerar 7 dagar framåt utan att mutera state (standard 3 kond + 2 styrka)', () => {
+  const s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 12 }, '2026-09-01');
+  const fc = A.forecastWeek(s, '2026-09-01');
+  assert.strictEqual(fc.days.length, 7);
+  assert.strictEqual(fc.days[0].date, '2026-09-01');
+  assert.strictEqual(fc.days[6].date, '2026-09-07');
+  assert.strictEqual(fc.days[0].offset, 0);
+  assert.strictEqual(fc.days[0].type, 'cardio');
+  assert.strictEqual(fc.days[1].type, 'strength');
+  assert.strictEqual(fc.days[2].type, 'cardio');
+  assert.strictEqual(fc.days[3].type, 'rest'); // 3 dagar i rad -> vilodag
+  assert.strictEqual(fc.summary.cardio, 3);
+  assert.strictEqual(fc.summary.strength, 2);
+  assert.strictEqual(fc.summary.rest, 2);
+  assert.strictEqual(fc.summary.doneToday, false);
+  // State och logg får aldrig muteras
+  assert.strictEqual(s.log.length, 0);
+});
+
+test('forecastWeek respekterar pacingMode (varannan dag), dagens klara pass och skov (worse)', () => {
+  // Pacing mode -> varannan dag vila
+  const sp = A.setPacingMode(A.start(A.defaultState(), { stage: 1, restingHr: 70, durationMin: 8 }, '2026-09-01'), true);
+  const fcp = A.forecastWeek(sp, '2026-09-01');
+  assert.strictEqual(fcp.pacingMode, true);
+  assert.strictEqual(fcp.days[0].type, 'cardio');
+  assert.strictEqual(fcp.days[1].type, 'rest');
+  assert.strictEqual(fcp.days[2].type, 'strength');
+  assert.strictEqual(fcp.days[3].type, 'rest');
+
+  // Redan kört kondition idag -> dag 0 blir 'done' men räknas in i summary.cardio
+  let sd = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 15 }, '2026-09-01');
+  sd = A.recordSession(sd, { id: 'td1', date: '2026-09-01', type: 'cardio', workMinutes: 15, symptom: 'ok' }, '2026-09-01');
+  const fcd = A.forecastWeek(sd, '2026-09-01');
+  assert.strictEqual(fcd.days[0].type, 'done');
+  assert.strictEqual(fcd.days[0].todayHasCardio, true);
+  assert.strictEqual(fcd.summary.doneToday, true);
+  assert.strictEqual(fcd.days[1].type, 'strength');
+  assert.strictEqual(fcd.summary.cardio, 3);
+  assert.strictEqual(fcd.summary.strength, 2);
+
+  // Skov igår -> 2 vilodagar (idag + imorgon), sedan tillbaka till träning
+  let sf = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 10 }, '2026-09-01');
+  sf = A.recordSession(sf, { id: 'fl1', date: '2026-09-01', type: 'cardio', workMinutes: 10, symptom: 'worse' }, '2026-09-02');
+  const fcf = A.forecastWeek(sf, '2026-09-02');
+  assert.strictEqual(fcf.days[0].type, 'rest');
+  assert.strictEqual(fcf.days[0].reason, 'flare');
+  assert.strictEqual(fcf.days[1].type, 'rest');
+  assert.strictEqual(fcf.days[1].reason, 'flare');
+  assert.notStrictEqual(fcf.days[2].type, 'rest');
+
+  // Anpassat veckomål (4 d: 2 kond + 2 styrka) + extraEvents
+  const s4 = A.setWeeklyGoals(A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 10 }, '2026-09-01'), 2, 2);
+  const fc4 = A.forecastWeek(s4, '2026-09-01', [{ date: '2026-09-01', type: 'light' }]);
+  assert.strictEqual(fc4.days[0].type, 'done');
+  assert.strictEqual(fc4.days[0].todayHasLight, true);
+  assert.strictEqual(fc4.summary.active, 4); // 1 light idag + 3 pass = 4 aktiva dagar
+});
+
 console.log(`\n${passed} lyckades, ${failed} misslyckades`);
 process.exit(failed ? 1 : 0);
