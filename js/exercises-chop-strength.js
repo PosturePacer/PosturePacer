@@ -123,7 +123,7 @@
     instruction: 'Ligg på rygg med armarna längs sidorna och knäna böjda i 90° över höfterna. Rulla upp bäckenet några cm mot bröstet (2 sek) och bromsa långsamt ner (3 sek).',
     hardInstruction: 'Ligg på rygg med armarna längs sidorna och knäna böjda i 90°. Rulla upp bäckenet mot bröstet utan att svinga (2 sek) och bromsa långsamt ner tills fötterna nästan nuddar golvet (3 sek).',
     details: 'Nedre delen av raka magmusklerna.\n• Små, kontrollerade rörelser – det räcker att svanken lättar från mattan. Svinga inte med benen.\n• Andas ut när bäckenet rullar upp och bromsa ner så att ländryggen hela tiden känns kontrollerad.',
-    gif: '' // TODO: GIF (nyckelbilder: knän 90° över höfter -> bäckenet rullat mot bröstet), se scripts/build-gifs.py
+    gif: 'assets/exercises/st_a_reversecrunch.gif'
   });
   pair('st_a_sidolyft', {
     posture: 'liggande', name: 'Sidolyft i sidoläge', skipLabel: 'A: Sidolyft (vänster + höger)',

@@ -81,6 +81,13 @@
   "web": [
     {
       "date": "2026-12-30",
+      "title": "Complete exercise GIFs for Strength A/B workouts",
+      "notes": [
+        "Added the missing lying reverse crunch GIF for CHOP Strength A (Equipment) and all remaining Standing Strength A/B exercise GIFs (split squats, standing hip abductions, goblet squat, band chest press, dumbbell RDL, dumbbell calf raise, and band row)."
+      ]
+    },
+    {
+      "date": "2026-12-30",
       "title": "Exercise breakdown on strength heart rate charts",
       "notes": [
         "Added a color-coded exercise strip, transition markers, and interactive chronological exercise breakdown (time range, average and peak HR) below strength heart rate charts after workouts and in HR History.",
