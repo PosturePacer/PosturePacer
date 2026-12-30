@@ -84,7 +84,8 @@
       "title": "ADaPT 7-day lookahead schedule",
       "notes": [
         "Added a 7-day forecast to ADaPT that simulates the upcoming week (today + 6 days) assuming you follow the app's daily recommendations and feel steady, respecting weekly cardio/strength goals, 48h strength recovery, pacing mode, flares, and completed sessions.",
-        "Added a full day-by-day 7-day forecast at the top of the ADaPT Plan & goals tab that updates live when you adjust weekly goals, duration, or mode."
+        "Added a full day-by-day 7-day forecast at the top of the ADaPT Plan & goals tab that updates live when you adjust weekly goals, duration, or mode.",
+        "Simplified the ADaPT home card by consolidating secondary actions (mark done, gentle session, switch strength workout, swap cardio/strength, and quick cardio duration) into a single More dropdown next to the primary Start button."
       ]
     },
     {

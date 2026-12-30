@@ -844,6 +844,7 @@
     const [showAltStrength, setShowAltStrength] = useState(false);
     const [showQuickRhr, setShowQuickRhr] = useState(false);
     const [showAltPanel, setShowAltPanel] = useState(false);
+    const [showMoreMenu, setShowMoreMenu] = useState(false);
     const [earlyFeedback, setEarlyFeedback] = useState(null); // 'too_hard' | 'just_right' | 'easy' | null
     const latestEditRef = useRef(null);
 
@@ -866,6 +867,7 @@
       setShowAltStrength(false);
       setShowQuickRhr(false);
       setShowAltPanel(false);
+      setShowMoreMenu(false);
     }, [state.stage, rec.type]);
 
     const isRestOrDone = !!(state.started && (rec.type === 'rest' || rec.type === 'done'));
@@ -1029,59 +1031,170 @@
           >
             {stats.cardioDoneToday ? tr('▶ Extra pass', '▶ Extra cardio') : tr('▶ Starta kondition', '▶ Start cardio')}
           </button>
-          <div className="inline-flex items-center rounded-[14px] bg-white/[0.06] border border-white/10 shrink-0">
+          {isPrimary ? (
             <button
               type="button"
-              aria-label={tr('Minska tid', 'Decrease time')}
-              disabled={state.durationMin <= A.BOUNDS.durMin}
-              onClick={() => actions.setDuration(state.durationMin - (state.durationMin > 10 ? 2 : 1))}
-              className="w-8 h-11 text-sm font-bold text-white/70 hover:text-white disabled:opacity-25"
-            >−</button>
-            <span className="text-[10.5px] font-mono font-bold text-white/85 px-1 text-center tabular-nums whitespace-nowrap">{state.durationMin} min</span>
-            <button
-              type="button"
-              aria-label={tr('Öka tid', 'Increase time')}
-              disabled={state.durationMin >= A.BOUNDS.durMax}
-              onClick={() => actions.setDuration(state.durationMin + (state.durationMin >= 10 ? 2 : 1))}
-              className="w-8 h-11 text-sm font-bold text-white/70 hover:text-white disabled:opacity-25"
-            >+</button>
-          </div>
+              aria-expanded={showMoreMenu}
+              onClick={() => setShowMoreMenu(v => !v)}
+              className="pt-btn-soft px-3.5 py-3 rounded-[16px] font-semibold text-[12px] active:scale-[0.98] transition-all shrink-0"
+            >
+              {showMoreMenu ? tr('Fler ▴', 'More ▴') : tr('Fler ▾', 'More ▾')}
+            </button>
+          ) : (
+            <div className="inline-flex items-center rounded-[14px] bg-white/[0.06] border border-white/10 shrink-0">
+              <button
+                type="button"
+                aria-label={tr('Minska tid', 'Decrease time')}
+                disabled={state.durationMin <= A.BOUNDS.durMin}
+                onClick={() => actions.setDuration(state.durationMin - (state.durationMin > 10 ? 2 : 1))}
+                className="w-8 h-11 text-sm font-bold text-white/70 hover:text-white disabled:opacity-25"
+              >−</button>
+              <span className="text-[10.5px] font-mono font-bold text-white/85 px-1 text-center tabular-nums whitespace-nowrap">{state.durationMin} min</span>
+              <button
+                type="button"
+                aria-label={tr('Öka tid', 'Increase time')}
+                disabled={state.durationMin >= A.BOUNDS.durMax}
+                onClick={() => actions.setDuration(state.durationMin + (state.durationMin >= 10 ? 2 : 1))}
+                className="w-8 h-11 text-sm font-bold text-white/70 hover:text-white disabled:opacity-25"
+              >+</button>
+            </div>
+          )}
         </div>
-        {onStartIntervalCardio && intervalPreview && state.stage >= 1 && !state.pacingMode && state.sessionMode !== 'interval' && state.durationMin >= 8 && target.step >= info.maxStep && (
-          <button
-            type="button"
-            onClick={() => onStartIntervalCardio(intervalOverride)}
-            className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-amber-500/[0.08] border border-amber-400/20 hover:bg-amber-500/[0.15] text-[10.5px] text-amber-100/90 transition-colors text-left"
-          >
-            <span>
-              {tr('Enstaka intervallpass', 'One-off intervals')}: <strong className="text-amber-50 font-semibold">{intervalPreview.intervalReps}×{intervalPreview.intervalWorkMin} min</strong>
-            </span>
-            <span className="text-[10px] font-bold text-amber-200 shrink-0">{tr('Starta ›', 'Start ›')}</span>
-          </button>
+
+        {isPrimary && showMoreMenu && (
+          <div className="mt-2.5 rounded-[16px] bg-slate-950/60 border border-white/12 p-2 space-y-1">
+            <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[11px] bg-white/[0.03]">
+              <span className="text-[11px] font-medium text-[#C8C3B9]">{tr('Tid i målzon', 'Time in zone')}</span>
+              <div className="inline-flex items-center rounded-[10px] bg-white/[0.06] border border-white/10 shrink-0">
+                <button
+                  type="button"
+                  aria-label={tr('Minska tid', 'Decrease time')}
+                  disabled={state.durationMin <= A.BOUNDS.durMin}
+                  onClick={() => actions.setDuration(state.durationMin - (state.durationMin > 10 ? 2 : 1))}
+                  className="w-7 h-7 text-xs font-bold text-white/75 hover:text-white disabled:opacity-25"
+                >−</button>
+                <span className="text-[10.5px] font-mono font-bold text-white/90 px-1.5 tabular-nums whitespace-nowrap">{state.durationMin} min</span>
+                <button
+                  type="button"
+                  aria-label={tr('Öka tid', 'Increase time')}
+                  disabled={state.durationMin >= A.BOUNDS.durMax}
+                  onClick={() => actions.setDuration(state.durationMin + (state.durationMin >= 10 ? 2 : 1))}
+                  className="w-7 h-7 text-xs font-bold text-white/75 hover:text-white disabled:opacity-25"
+                >+</button>
+              </div>
+            </div>
+
+            {!stats.cardioDoneToday && (
+              <button
+                type="button"
+                onClick={() => {
+                  actions.recordSession({
+                    type: 'cardio',
+                    minutes: sessionPreview.day.cardio.totalMin,
+                    workMinutes: state.durationMin,
+                    continuous: state.splitBlocks === 1 && state.sessionMode === 'steady',
+                    symptom: 'ok'
+                  });
+                  setShowMoreMenu(false);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-white/[0.08] text-[11.5px] text-[#DCEFE3] font-semibold transition-colors text-left"
+              >
+                <span>✓ {tr('Klarmarkera konditionspasset', 'Mark cardio done')}</span>
+                <span className="text-[10px] text-white/45 font-normal shrink-0">{state.durationMin} min</span>
+              </button>
+            )}
+
+            {onStartGentleCardio && (state.stage > 0 || state.durationMin > 4) && (
+              <button
+                type="button"
+                onClick={() => { setShowMoreMenu(false); onStartGentleCardio(gentleOverride); }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-white/[0.08] text-[11.5px] text-[#E8E4DC] transition-colors text-left"
+              >
+                <span>
+                  {tr('Skonsamt pass', 'Gentle session')} · <span className="text-[#C8C3B9]">{gentleOverride.durationMin} min{gentleStageShort ? ` · ${gentleStageShort}` : ''}</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#B8DFC8] shrink-0">{tr('Tung dag ›', 'Rough day ›')}</span>
+              </button>
+            )}
+
+            {onStartIntervalCardio && intervalPreview && state.stage >= 1 && !state.pacingMode && state.sessionMode !== 'interval' && state.durationMin >= 8 && target.step >= info.maxStep && (
+              <button
+                type="button"
+                onClick={() => { setShowMoreMenu(false); onStartIntervalCardio(intervalOverride); }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-amber-500/[0.12] text-[11.5px] text-amber-100 transition-colors text-left"
+              >
+                <span>
+                  {tr('Enstaka intervallpass', 'One-off intervals')} · <span className="font-mono">{intervalPreview.intervalReps}×{intervalPreview.intervalWorkMin} min</span>
+                </span>
+                <span className="text-[10px] font-bold text-amber-200 shrink-0">{tr('Starta ›', 'Start ›')}</span>
+              </button>
+            )}
+
+            {onStartTrialCardio && nextStageTrialOverride && !state.pacingMode && !state.maintenanceMode && target.step >= Math.max(1, info.maxStep - 1) && (
+              <button
+                type="button"
+                onClick={() => { setShowMoreMenu(false); onStartTrialCardio(nextStageTrialOverride); }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-[#7EB7CE]/[0.12] text-[11.5px] text-[#DCEFF6] transition-colors text-left"
+              >
+                <span>
+                  {tr('Prova nästa ställning', 'Try next posture')} · <span className="text-white/80">{nextStageTrialOverride.durationMin} min · {stageShort(A.getStage(nextStageTrialOverride.stage))}</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#BFE2EE] shrink-0">{tr('Testa ›', 'Try ›')}</span>
+              </button>
+            )}
+
+            <div className="pt-1 mt-1 border-t border-white/[0.08]">
+              <button
+                type="button"
+                onClick={() => { setShowAltPanel(true); setShowMoreMenu(false); }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-white/[0.08] text-[11.5px] text-[#F4D6B0] font-semibold transition-colors text-left"
+              >
+                <span className="truncate">{tr(`Styrka i stället · ${strengthLabel}`, `Strength instead · ${strengthLabel}`)}</span>
+                <span className="text-[10px] shrink-0">›</span>
+              </button>
+            </div>
+          </div>
         )}
-        {onStartTrialCardio && nextStageTrialOverride && !state.pacingMode && !state.maintenanceMode && target.step >= Math.max(1, info.maxStep - 1) && (
-          <button
-            type="button"
-            onClick={() => onStartTrialCardio(nextStageTrialOverride)}
-            className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[#7EB7CE]/[0.08] border border-[#7EB7CE]/20 hover:bg-[#7EB7CE]/[0.15] text-[10.5px] text-[#DCEFF6] transition-colors text-left"
-          >
-            <span>
-              {tr('Prova nästa ställning', 'Try next posture')}: <strong className="text-white font-semibold">{nextStageTrialOverride.durationMin} min · {stageShort(A.getStage(nextStageTrialOverride.stage))}</strong>
-            </span>
-            <span className="text-[10px] font-bold text-[#BFE2EE] shrink-0">{tr('Testa ›', 'Try ›')}</span>
-          </button>
-        )}
-        {onStartGentleCardio && (state.stage > 0 || state.durationMin > 4) && (
-          <button
-            type="button"
-            onClick={() => onStartGentleCardio(gentleOverride)}
-            className="mt-2.5 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-[10.5px] text-[#C8C3B9] transition-colors text-left"
-          >
-            <span>
-              {tr('Skonsamt pass', 'Gentle session')}: <strong className="text-[#F4F1EA] font-semibold">{gentleOverride.durationMin} min{gentleStageShort ? ` · ${gentleStageShort}` : ''}</strong>
-            </span>
-            <span className="text-[10px] font-bold text-[#B8DFC8] shrink-0">{tr('Tung dag ›', 'Rough day ›')}</span>
-          </button>
+
+        {!isPrimary && (
+          <>
+            {onStartIntervalCardio && intervalPreview && state.stage >= 1 && !state.pacingMode && state.sessionMode !== 'interval' && state.durationMin >= 8 && target.step >= info.maxStep && (
+              <button
+                type="button"
+                onClick={() => onStartIntervalCardio(intervalOverride)}
+                className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-amber-500/[0.08] border border-amber-400/20 hover:bg-amber-500/[0.15] text-[10.5px] text-amber-100/90 transition-colors text-left"
+              >
+                <span>
+                  {tr('Enstaka intervallpass', 'One-off intervals')}: <strong className="text-amber-50 font-semibold">{intervalPreview.intervalReps}×{intervalPreview.intervalWorkMin} min</strong>
+                </span>
+                <span className="text-[10px] font-bold text-amber-200 shrink-0">{tr('Starta ›', 'Start ›')}</span>
+              </button>
+            )}
+            {onStartTrialCardio && nextStageTrialOverride && !state.pacingMode && !state.maintenanceMode && target.step >= Math.max(1, info.maxStep - 1) && (
+              <button
+                type="button"
+                onClick={() => onStartTrialCardio(nextStageTrialOverride)}
+                className="mt-2 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-[#7EB7CE]/[0.08] border border-[#7EB7CE]/20 hover:bg-[#7EB7CE]/[0.15] text-[10.5px] text-[#DCEFF6] transition-colors text-left"
+              >
+                <span>
+                  {tr('Prova nästa ställning', 'Try next posture')}: <strong className="text-white font-semibold">{nextStageTrialOverride.durationMin} min · {stageShort(A.getStage(nextStageTrialOverride.stage))}</strong>
+                </span>
+                <span className="text-[10px] font-bold text-[#BFE2EE] shrink-0">{tr('Testa ›', 'Try ›')}</span>
+              </button>
+            )}
+            {onStartGentleCardio && (state.stage > 0 || state.durationMin > 4) && (
+              <button
+                type="button"
+                onClick={() => onStartGentleCardio(gentleOverride)}
+                className="mt-2.5 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-[10.5px] text-[#C8C3B9] transition-colors text-left"
+              >
+                <span>
+                  {tr('Skonsamt pass', 'Gentle session')}: <strong className="text-[#F4F1EA] font-semibold">{gentleOverride.durationMin} min{gentleStageShort ? ` · ${gentleStageShort}` : ''}</strong>
+                </span>
+                <span className="text-[10px] font-bold text-[#B8DFC8] shrink-0">{tr('Tung dag ›', 'Rough day ›')}</span>
+              </button>
+            )}
+          </>
         )}
       </div>
     );
@@ -1143,7 +1256,16 @@
           >
             {stats.strengthDoneToday ? tr('✓ Klar idag · Kör igen', '✓ Done today · Do again') : tr('▶ Starta styrka', '▶ Start strength')}
           </button>
-          {!stats.strengthDoneToday ? (
+          {isPrimary ? (
+            <button
+              type="button"
+              aria-expanded={showMoreMenu}
+              onClick={() => setShowMoreMenu(v => !v)}
+              className="pt-btn-soft px-3.5 py-3 rounded-[16px] font-semibold text-[12px] active:scale-[0.98] transition-all shrink-0"
+            >
+              {showMoreMenu ? tr('Fler ▴', 'More ▴') : tr('Fler ▾', 'More ▾')}
+            </button>
+          ) : !stats.strengthDoneToday ? (
             <button
               type="button"
               onClick={() => actions.recordSession({ type: 'strength', minutes: strengthMinutes, passName: strength ? strength.next.label : 'Styrka', symptom: 'ok' })}
@@ -1161,56 +1283,130 @@
             </button>
           ) : null}
         </div>
-        {onStartGentleStrength && (
-          <button
-            type="button"
-            onClick={() => onStartGentleStrength(strength ? strength.next.id : 'chopOrigA')}
-            className="mt-2.5 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-[10.5px] text-[#C8C3B9] transition-colors text-left"
-          >
-            <span>
-              {tr('Skonsam styrka', 'Gentle strength')}: <strong className="text-[#F4F1EA] font-semibold">{strength && strength.gentleMinutes ? `~${strength.gentleMinutes} min · ` : ''}{tr('Liggande · 1 set', 'Lying · 1 set')}</strong>
-            </span>
-            <span className="text-[10px] font-bold text-[#F4D6B0] shrink-0">
-              {(state.stage === 0 || state.pacingMode) ? tr('Förfas / tung dag ›', 'Pre / rough day ›') : tr('Tung dag ›', 'Rough day ›')}
-            </span>
-          </button>
-        )}
-        {onToggleStandingTrack && strength && strength.isStandingTrack && (
-          <div className="mt-2">
+
+        {isPrimary && showMoreMenu && (
+          <div className="mt-2.5 rounded-[16px] bg-slate-950/60 border border-white/12 p-2 space-y-1">
+            {!stats.strengthDoneToday && (
+              <button
+                type="button"
+                onClick={() => {
+                  actions.recordSession({ type: 'strength', minutes: strengthMinutes, passName: strength ? strength.next.label : 'Styrka', symptom: 'ok' });
+                  setShowMoreMenu(false);
+                }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-white/[0.08] text-[11.5px] text-[#DCEFE3] font-semibold transition-colors text-left"
+              >
+                <span>✓ {tr('Klarmarkera passet', 'Mark workout done')}</span>
+                <span className="text-[10px] text-white/45 font-normal shrink-0">{strengthLabel}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={onToggleStandingTrack}
-              className="px-3 py-1 rounded-full text-[10.5px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 hover:bg-amber-400/25 transition-colors"
+              onClick={() => { setShowAltPanel(true); setShowMoreMenu(false); }}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-white/[0.08] text-[11.5px] text-[#C5E3EF] font-semibold transition-colors text-left"
             >
-              {tr('⇄ Byt tillbaka till golv & sittande', '⇄ Switch back to Floor & seated')}
+              <span className="truncate">{tr(`Kondition i stället · ${state.durationMin} min`, `Cardio instead · ${state.durationMin} min`)}</span>
+              <span className="text-[10px] shrink-0">›</span>
             </button>
-          </div>
-        )}
-        {altStrengthItems.length > 0 && (
-          <div className="mt-2">
-            <button
-              type="button"
-              aria-expanded={showAltStrength}
-              onClick={() => setShowAltStrength(v => !v)}
-              className="text-[11px] font-medium text-[#A6A198] hover:text-[#F4F1EA] transition-colors"
-            >
-              {showAltStrength ? tr('Dölj alternativ ▴', 'Hide alternatives ▴') : tr('Byt styrkepass ▾', 'Switch strength workout ▾')}
-            </button>
-            {showAltStrength && (
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {altStrengthItems.map(item => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => onStartStrength(item.id)}
-                    className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
-                  >
-                    {item.label} ›
-                  </button>
-                ))}
+
+            {onStartGentleStrength && (
+              <button
+                type="button"
+                onClick={() => { setShowMoreMenu(false); onStartGentleStrength(strength ? strength.next.id : 'chopOrigA'); }}
+                className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-[11px] hover:bg-white/[0.08] text-[11.5px] text-[#E8E4DC] transition-colors text-left"
+              >
+                <span>
+                  {tr('Skonsam styrka', 'Gentle strength')} · <span className="text-[#C8C3B9]">{strength && strength.gentleMinutes ? `~${strength.gentleMinutes} min · ` : ''}{tr('Liggande · 1 set', 'Lying · 1 set')}</span>
+                </span>
+                <span className="text-[10px] font-bold text-[#F4D6B0] shrink-0">{tr('Tung dag ›', 'Rough day ›')}</span>
+              </button>
+            )}
+
+            {(altStrengthItems.length > 0 || (onToggleStandingTrack && strength && strength.isStandingTrack)) && (
+              <div className="pt-1.5 mt-1 border-t border-white/[0.08] px-1.5 pb-0.5 space-y-1.5">
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/45 px-1">
+                  {tr('Annat styrkepass', 'Other strength workout')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {altStrengthItems.map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => { setShowMoreMenu(false); onStartStrength(item.id); }}
+                      className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
+                    >
+                      {item.label} ›
+                    </button>
+                  ))}
+                  {onToggleStandingTrack && strength && strength.isStandingTrack && (
+                    <button
+                      type="button"
+                      onClick={() => { setShowMoreMenu(false); onToggleStandingTrack(); }}
+                      className="px-3 py-1.5 rounded-full text-[10.5px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 hover:bg-amber-400/25 transition-colors"
+                    >
+                      {tr('⇄ Golv & sittande', '⇄ Floor & seated')}
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>
+        )}
+
+        {!isPrimary && (
+          <>
+            {onStartGentleStrength && (
+              <button
+                type="button"
+                onClick={() => onStartGentleStrength(strength ? strength.next.id : 'chopOrigA')}
+                className="mt-2.5 w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.04] border border-white/[0.08] hover:bg-white/[0.08] text-[10.5px] text-[#C8C3B9] transition-colors text-left"
+              >
+                <span>
+                  {tr('Skonsam styrka', 'Gentle strength')}: <strong className="text-[#F4F1EA] font-semibold">{strength && strength.gentleMinutes ? `~${strength.gentleMinutes} min · ` : ''}{tr('Liggande · 1 set', 'Lying · 1 set')}</strong>
+                </span>
+                <span className="text-[10px] font-bold text-[#F4D6B0] shrink-0">
+                  {(state.stage === 0 || state.pacingMode) ? tr('Förfas / tung dag ›', 'Pre / rough day ›') : tr('Tung dag ›', 'Rough day ›')}
+                </span>
+              </button>
+            )}
+            {onToggleStandingTrack && strength && strength.isStandingTrack && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={onToggleStandingTrack}
+                  className="px-3 py-1 rounded-full text-[10.5px] font-semibold bg-amber-400/15 border border-amber-300/35 text-amber-100 hover:bg-amber-400/25 transition-colors"
+                >
+                  {tr('⇄ Byt tillbaka till golv & sittande', '⇄ Switch back to Floor & seated')}
+                </button>
+              </div>
+            )}
+            {altStrengthItems.length > 0 && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  aria-expanded={showAltStrength}
+                  onClick={() => setShowAltStrength(v => !v)}
+                  className="text-[11px] font-medium text-[#A6A198] hover:text-[#F4F1EA] transition-colors"
+                >
+                  {showAltStrength ? tr('Dölj alternativ ▴', 'Hide alternatives ▴') : tr('Byt styrkepass ▾', 'Switch strength workout ▾')}
+                </button>
+                {showAltStrength && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {altStrengthItems.map(item => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => onStartStrength(item.id)}
+                        className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold transition-colors"
+                      >
+                        {item.label} ›
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     );
@@ -1842,36 +2038,40 @@
         {rec.type === 'cardio' && (
           <>
             {renderCardioBlock(true)}
-            <button
-              type="button"
-              aria-expanded={showAltPanel}
-              onClick={() => setShowAltPanel(v => !v)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.07] text-[11px] text-[#C8C3B9] transition-colors text-left"
-            >
-              <span className="truncate">
-                {tr(`Styrka i stället · ${strengthLabel}`, `Strength instead · ${strengthLabel}`)}
-              </span>
-              <span className="text-[10px] text-[#A6A198] shrink-0">{showAltPanel ? tr('Dölj ▴', 'Hide ▴') : tr('Visa ▾', 'Show ▾')}</span>
-            </button>
-            {showAltPanel && renderStrengthBlock(false)}
+            {showAltPanel && (
+              <div className="space-y-1.5">
+                <div className="flex justify-end px-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAltPanel(false)}
+                    className="text-[10.5px] font-medium text-[#A6A198] hover:text-[#F4F1EA] transition-colors"
+                  >
+                    {tr('Dölj styrka ✕', 'Hide strength ✕')}
+                  </button>
+                </div>
+                {renderStrengthBlock(false)}
+              </div>
+            )}
           </>
         )}
 
         {rec.type === 'strength' && (
           <>
             {renderStrengthBlock(true)}
-            <button
-              type="button"
-              aria-expanded={showAltPanel}
-              onClick={() => setShowAltPanel(v => !v)}
-              className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[12px] bg-white/[0.03] border border-white/[0.08] hover:bg-white/[0.07] text-[11px] text-[#C8C3B9] transition-colors text-left"
-            >
-              <span className="truncate">
-                {tr(`Kondition i stället · ${state.durationMin} min (${sessionPreview.day.cardio.totalMin} totalt)`, `Cardio instead · ${state.durationMin} min (${sessionPreview.day.cardio.totalMin} total)`)}
-              </span>
-              <span className="text-[10px] text-[#A6A198] shrink-0">{showAltPanel ? tr('Dölj ▴', 'Hide ▴') : tr('Visa ▾', 'Show ▾')}</span>
-            </button>
-            {showAltPanel && renderCardioBlock(false)}
+            {showAltPanel && (
+              <div className="space-y-1.5">
+                <div className="flex justify-end px-1">
+                  <button
+                    type="button"
+                    onClick={() => setShowAltPanel(false)}
+                    className="text-[10.5px] font-medium text-[#A6A198] hover:text-[#F4F1EA] transition-colors"
+                  >
+                    {tr('Dölj kondition ✕', 'Hide cardio ✕')}
+                  </button>
+                </div>
+                {renderCardioBlock(false)}
+              </div>
+            )}
           </>
         )}
 
