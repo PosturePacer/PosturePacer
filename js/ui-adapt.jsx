@@ -1978,7 +1978,7 @@
           <div className="space-y-1">
             <p className="text-[10.5px] text-[#A6A198] leading-snug">
               {state.durationMin < info.goalMin
-                ? tr(`Aktuellt tidsmål: ${state.durationMin} → ${info.goalMin} min. Du justerar alltid tiden själv när det känns lagom.`, `Current duration goal: ${state.durationMin} → ${info.goalMin} min. Adjust duration yourself whenever it feels comfortable.`)
+                ? tr(`Tidsmål: ${state.durationMin} → ${info.goalMin} min · justera fritt när som helst.`, `Duration goal: ${state.durationMin} → ${info.goalMin} min · adjust freely anytime.`)
                 : tr(`Loggat denna vecka: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} pass på ${info.goalMin} min.`, `Logged this week: ${stats.qualifyingDays}/${stats.requiredQualifyingDays} sessions at ${info.goalMin} min.`)}
             </p>
             {stats.unratedCardio7 > 0 && (
