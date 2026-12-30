@@ -695,8 +695,6 @@
   }
 
   // ---------- KOMMANDE 7 DAGAR (PROGNOS) ----------
-  const WEEKDAYS_SHORT_SV = ['Sön', 'Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör'];
-  const WEEKDAYS_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const WEEKDAYS_FULL_SV = ['Söndag', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag'];
   const WEEKDAYS_FULL_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const MONTHS_SHORT_SV = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -708,16 +706,11 @@
     return new Date(+p[0], +p[1] - 1, +p[2]);
   }
 
-  function AdaptWeekForecast({ state, today, recentHistory = null, strength = null, compact = false, onOpenFull = null }) {
-    const [selectedIdx, setSelectedIdx] = useState(null);
+  function AdaptWeekForecast({ state, today, recentHistory = null, strength = null }) {
     const forecast = useMemo(
       () => (A.forecastWeek ? A.forecastWeek(state, today, recentHistory, 7) : null),
       [state, today, recentHistory]
     );
-
-    useEffect(() => {
-      setSelectedIdx(null);
-    }, [today, state.stage, state.weeklyCardioGoal, state.weeklyStrengthGoal, state.pacingMode]);
 
     if (!forecast || !forecast.days || !forecast.days.length) return null;
 
@@ -733,7 +726,6 @@
     const enrichedDays = forecast.days.map((d) => {
       const dt = parseLocalDateStr(d.date);
       const dow = dt.getDay();
-      const wdShort = isEn() ? WEEKDAYS_SHORT_EN[dow] : WEEKDAYS_SHORT_SV[dow];
       const wdFull = isEn() ? WEEKDAYS_FULL_EN[dow] : WEEKDAYS_FULL_SV[dow];
       const monShort = isEn() ? MONTHS_SHORT_EN[dt.getMonth()] : MONTHS_SHORT_SV[dt.getMonth()];
       const dayNum = dt.getDate();
@@ -752,25 +744,20 @@
 
       const typeMeta = d.type === 'cardio'
         ? {
-            short: tr('Kond', 'Cardio'),
             label: tr('Kondition', 'Cardio'),
             detail: `${d.durationMin} min · ${stageShort(forecast.stageInfo)}`,
             pill: 'bg-[#7EB7CE]/18 border-[#7EB7CE]/35 text-[#DCEFF6]',
-            dot: 'bg-[#7EB7CE]',
-            text: 'text-[#C5E3EF]'
+            dot: 'bg-[#7EB7CE]'
           }
         : d.type === 'strength'
           ? {
-              short: tr('Styrk', 'Str'),
               label: tr('Styrka', 'Strength'),
               detail: strengthName || tr('Styrkepass', 'Strength session'),
               pill: 'bg-[#E2AE72]/18 border-[#E2AE72]/35 text-[#F4D6B0]',
-              dot: 'bg-[#E2AE72]',
-              text: 'text-[#F4D6B0]'
+              dot: 'bg-[#E2AE72]'
             }
           : d.type === 'done'
             ? {
-                short: tr('Klar', 'Done'),
                 label: tr('Klart idag', 'Done today'),
                 detail: d.todayHasCardio && d.todayHasStrength
                   ? tr('Kondition + styrka', 'Cardio + strength')
@@ -780,22 +767,17 @@
                       ? tr('Styrka klar', 'Strength done')
                       : tr('Lättare pass klart', 'Lighter session done'),
                 pill: 'bg-[#88BC9E]/20 border-[#88BC9E]/40 text-[#DCEFE3]',
-                dot: 'bg-[#88BC9E]',
-                text: 'text-[#B8DFC8]'
+                dot: 'bg-[#88BC9E]'
               }
             : {
-                short: tr('Vila', 'Rest'),
                 label: tr('Vilodag', 'Rest day'),
                 detail: d.reason === 'flare' ? tr('Återhämtning', 'Recovery') : tr('Vila & laddning', 'Rest & recharge'),
                 pill: 'bg-white/[0.04] border-white/[0.08] text-white/60',
-                dot: 'bg-white/30',
-                text: 'text-[#A6A198]'
+                dot: 'bg-white/30'
               };
 
       return {
         ...d,
-        wdShort,
-        wdFull,
         dateLabel,
         relLabel,
         typeMeta,
@@ -807,83 +789,6 @@
       `${forecast.summary.cardio} kond · ${forecast.summary.strength} styrka · ${forecast.summary.rest} vila`,
       `${forecast.summary.cardio} cardio · ${forecast.summary.strength} str · ${forecast.summary.rest} rest`
     );
-
-    if (compact) {
-      const selected = selectedIdx != null ? enrichedDays[selectedIdx] : null;
-      return (
-        <div className="pt-2.5 border-t border-white/[0.08] space-y-2">
-          <div className="flex items-center justify-between gap-2 px-0.5">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#A6A198]">
-              {tr('Närmaste 7 dagarna', 'Next 7 days')}
-            </span>
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-[10px] font-mono text-[#A6A198] truncate tabular-nums">{summaryText}</span>
-              {onOpenFull && (
-                <button
-                  type="button"
-                  onClick={onOpenFull}
-                  className="text-[10px] font-semibold text-[#B8DFC8] hover:text-white transition-colors shrink-0"
-                >
-                  {tr('Schema ›', 'Plan ›')}
-                </button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-7 gap-1" role="group" aria-label={tr('Prognos närmaste 7 dagarna', 'Next 7 days forecast')}>
-            {enrichedDays.map((d, idx) => {
-              const isSel = selectedIdx === idx;
-              const isToday = d.offset === 0;
-              return (
-                <button
-                  key={d.date}
-                  type="button"
-                  aria-pressed={isSel}
-                  onClick={() => setSelectedIdx(isSel ? null : idx)}
-                  className={`rounded-[10px] py-1.5 px-0.5 border flex flex-col items-center justify-center gap-1 transition-all active:scale-95 ${d.typeMeta.pill} ${
-                    isSel ? 'ring-1 ring-white/55 brightness-110' : isToday ? 'ring-1 ring-white/25' : ''
-                  }`}
-                >
-                  <span className={`text-[9px] leading-none font-semibold ${isToday ? 'text-[#F4F1EA]' : 'opacity-75'}`}>
-                    {isToday ? tr('Idag', 'Now') : d.wdShort}
-                  </span>
-                  {d.type === 'done' ? (
-                    <span className="text-[9.5px] leading-none font-black text-[#B8DFC8]">✓</span>
-                  ) : (
-                    <span className={`w-1.5 h-1.5 rounded-full ${d.typeMeta.dot}`} />
-                  )}
-                  <span className="text-[8.5px] leading-none font-bold tracking-tight truncate max-w-full">
-                    {d.typeMeta.short}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {selected && (
-            <div className="rounded-[12px] bg-white/[0.04] border border-white/10 px-3 py-2 space-y-1">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-[#F4F1EA] truncate">
-                  {selected.relLabel} · {selected.dateLabel}
-                </span>
-                <span className={`text-[10px] font-bold shrink-0 ${selected.typeMeta.text}`}>
-                  {selected.typeMeta.label} · {selected.typeMeta.detail}
-                </span>
-              </div>
-              {selected.reasonText && (
-                <p className="text-[10.5px] text-[#C8C3B9] leading-snug">{selected.reasonText}</p>
-              )}
-              <p className="text-[9.5px] text-white/40 leading-snug">
-                {tr(
-                  'Prognos förutsatt att du följer rekommendationerna och mår stabilt — uppdateras automatiskt efter din logg.',
-                  'Forecast assuming you follow recommendations and feel steady — updates automatically from your log.'
-                )}
-              </p>
-            </div>
-          )}
-        </div>
-      );
-    }
 
     return (
       <section className="glass-card rounded-[22px] p-4 mb-3 shrink-0 space-y-2.5">
@@ -2077,16 +1982,6 @@
             )}
           </>
         )}
-
-        {/* Kommande 7 dagar (kompakt schema-prognos) */}
-        <AdaptWeekForecast
-          state={state}
-          today={today}
-          recentHistory={recentHistory}
-          strength={strength}
-          compact
-          onOpenFull={onOpenProgram ? () => onOpenProgram('forecast') : null}
-        />
 
         {/* Fördröjd symtomcheck (PEM-vänlig, senaste 72 h) */}
         {latestEdit && (
