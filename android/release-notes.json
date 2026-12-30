@@ -1,7 +1,6 @@
 {
   "en": [
-    "Improved Polar H10 Bluetooth reliability by connecting over explicit BLE transport (TRANSPORT_LE) and using Android 13+ descriptor writes.",
-    "Fixed stale Bluetooth disconnect and scan-timeout races that could show a false reconnecting state after disconnecting or switching sensors.",
-    "Cleaned up heart rate GATT connections, BLE scans, and picker dialogs when the app activity is destroyed."
+    "Fixed silent or barely audible 3-2-1 countdown beeps after strength workout rest periods in background mode (switched one-shot workout audio cues to AudioTrack MODE_STATIC so short beeps are never swallowed by stream buffer start thresholds).",
+    "Made the strength rest countdown beep crisper and easier to hear (150 ms with a faster attack)."
   ]
 }

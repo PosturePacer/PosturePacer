@@ -1197,50 +1197,75 @@ public class CardioForegroundService extends Service {
 
                 if (isBreathCue && (cueGen != activeBreathCueGen || !MainActivity.isInBackground)) return;
 
-                int minBuf = AudioTrack.getMinBufferSize(
-                        sampleRate,
-                        AudioFormat.CHANNEL_OUT_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT
-                );
-                int bufBytes = Math.max(minBuf > 0 ? minBuf * 2 : 8192, 16384);
+                if (!isBreathCue) {
+                    int byteLen = pcm.length * 2;
+                    track = new AudioTrack.Builder()
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                    .build())
+                            .setAudioFormat(new AudioFormat.Builder()
+                                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                    .setSampleRate(sampleRate)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                    .build())
+                            .setBufferSizeInBytes(byteLen)
+                            .setTransferMode(AudioTrack.MODE_STATIC)
+                            .build();
 
-                track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(isBreathCue ? AudioAttributes.CONTENT_TYPE_MUSIC : AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build())
-                        .setAudioFormat(new AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(sampleRate)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build())
-                        .setBufferSizeInBytes(bufBytes)
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build();
+                    if (track.getState() != AudioTrack.STATE_INITIALIZED) return;
+                    track.write(pcm, 0, pcm.length);
+                    track.play();
+                    Thread.sleep((long) Math.ceil(totalMs) + 180L);
+                } else {
+                    int minBuf = AudioTrack.getMinBufferSize(
+                            sampleRate,
+                            AudioFormat.CHANNEL_OUT_MONO,
+                            AudioFormat.ENCODING_PCM_16BIT
+                    );
+                    int bufBytes = Math.max(minBuf > 0 ? minBuf * 2 : 8192, 16384);
+                    if (pcm.length * 2 < bufBytes) {
+                        short[] padded = new short[bufBytes / 2];
+                        System.arraycopy(pcm, 0, padded, 0, pcm.length);
+                        pcm = padded;
+                    }
 
-                if (track.getState() != AudioTrack.STATE_INITIALIZED) return;
+                    track = new AudioTrack.Builder()
+                            .setAudioAttributes(new AudioAttributes.Builder()
+                                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                                    .build())
+                            .setAudioFormat(new AudioFormat.Builder()
+                                    .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                                    .setSampleRate(sampleRate)
+                                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                                    .build())
+                            .setBufferSizeInBytes(bufBytes)
+                            .setTransferMode(AudioTrack.MODE_STREAM)
+                            .build();
 
-                if (isBreathCue) {
+                    if (track.getState() != AudioTrack.STATE_INITIALIZED) return;
+
                     if (cueGen != activeBreathCueGen || !MainActivity.isInBackground) return;
                     activeBreathCueTrack = track;
-                }
 
-                track.play();
-                int offset = 0;
-                final int chunk = 4096;
-                while (offset < pcm.length) {
-                    if (isBreathCue && (cueGen != activeBreathCueGen || !MainActivity.isInBackground)) {
-                        break;
+                    track.play();
+                    int offset = 0;
+                    final int chunk = 4096;
+                    while (offset < pcm.length) {
+                        if (cueGen != activeBreathCueGen || !MainActivity.isInBackground) {
+                            break;
+                        }
+                        int count = Math.min(chunk, pcm.length - offset);
+                        int written = track.write(pcm, offset, count);
+                        if (written <= 0) break;
+                        offset += written;
                     }
-                    int count = Math.min(chunk, pcm.length - offset);
-                    int written = track.write(pcm, offset, count);
-                    if (written <= 0) break;
-                    offset += written;
-                }
-                if (!isBreathCue || (cueGen == activeBreathCueGen && MainActivity.isInBackground)) {
-                    // Vänta ut kvarvarande buffert i AudioFlinger så slutet på tonen aldrig klipps av.
-                    int tailMs = Math.min(240, Math.max(80, (bufBytes * 1000) / (sampleRate * 2) + 40));
-                    Thread.sleep(tailMs);
+                    if (cueGen == activeBreathCueGen && MainActivity.isInBackground) {
+                        // Vänta ut kvarvarande buffert i AudioFlinger så slutet på tonen aldrig klipps av.
+                        int tailMs = Math.min(240, Math.max(80, (bufBytes * 1000) / (sampleRate * 2) + 40));
+                        Thread.sleep(tailMs);
+                    }
                 }
             } catch (Exception ignored) {
             } finally {
@@ -1714,7 +1739,7 @@ public class CardioForegroundService extends Service {
                     {784.0, 400.0, 400.0, 2.5, 50.0}
             }, v, "PotsWorkoutCue");
         } else if ("countdown".equals(cue)) {
-            playSineNotes(new double[][]{{880.0, 100.0, 0.0, 2.5, 50.0}}, v, "PotsWorkoutBeep");
+            playSineNotes(new double[][]{{880.0, 150.0, 0.0, 2.5, 12.0}}, v, "PotsWorkoutBeep");
         } else if ("cooldownStart".equals(cue)) {
             playSineNotes(new double[][]{{440.0, 1500.0, 0.0, 0.5, 100.0}}, v, "PotsWorkoutCue");
         } else if ("cooldownChange".equals(cue)) {

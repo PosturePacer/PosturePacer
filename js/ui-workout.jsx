@@ -206,7 +206,7 @@
                 if (key !== lastBeepKey) {
                   lastBeepKey = key;
                   if (!suppressBgAudio) {
-                    playTone(880, 0.1, audioOptsRef.current.timerVol);
+                    playTone(880, 0.15, audioOptsRef.current.timerVol, 'firm');
                   }
                 }
               }
