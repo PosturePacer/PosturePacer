@@ -1211,13 +1211,13 @@
     const levelName = I18N && I18N.txLevelLabel ? I18N.txLevelLabel(level) : (POTS && POTS.LEVEL_LABELS ? POTS.LEVEL_LABELS[level] : '');
 
     return (
-      <div className={`flex items-stretch gap-2 ${className}`}>
+      <div className={`flex items-stretch gap-1.5 ${className}`}>
         <button
           type="button"
           aria-label={tr('Sänk träningsnivå', 'Decrease strength level')}
           disabled={level <= 1}
           onClick={() => onChange && onChange(level - 1)}
-          className="pt-btn-soft w-10 shrink-0 rounded-2xl text-lg font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus-visible:ring-2"
+          className="pt-btn-soft w-9 shrink-0 rounded-[14px] text-base font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus-visible:ring-2"
         >−</button>
         <div
           ref={trackRef}
@@ -1248,21 +1248,21 @@
           onPointerMove={(e) => { if (draggingRef.current) setFromEvent(e); }}
           onPointerUp={(e) => { draggingRef.current = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) {} }}
           onPointerCancel={(e) => { draggingRef.current = false; try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (err) {} }}
-          className="pt-slider-well relative flex-1 min-w-0 h-[68px] rounded-2xl overflow-hidden cursor-pointer touch-none select-none focus-visible:ring-2"
+          className="pt-slider-well relative flex-1 min-w-0 h-[54px] rounded-[14px] overflow-hidden cursor-pointer touch-none select-none focus-visible:ring-2"
         >
           <div
             className="pt-slider-fill absolute left-0 top-0 h-full transition-all duration-150 ease-out"
             style={{ width: `${Math.max(4, pct)}%` }}
           />
-          <div className="absolute inset-0 px-2.5 sm:px-3 py-2 flex flex-col justify-between pointer-events-none">
+          <div className="absolute inset-0 px-2.5 sm:px-3 py-1.5 flex flex-col justify-between pointer-events-none">
             <div className="flex justify-between items-baseline gap-1.5 z-10 min-w-0">
-              <span className="pt-slider-label text-[9.5px] sm:text-[10px] font-semibold uppercase tracking-[0.07em] sm:tracking-[0.12em] truncate min-w-0">
+              <span className="pt-slider-label text-[9px] sm:text-[9.5px] font-semibold uppercase tracking-[0.07em] sm:tracking-[0.12em] truncate min-w-0">
                 {tr('Nivå styrka', 'Strength level')}
               </span>
               <div className="flex items-baseline gap-1 shrink-0">
-                <span className="pt-slider-accent text-[9.5px] sm:text-[10px] font-semibold whitespace-nowrap">{levelName}</span>
-                <span className="pt-slider-num text-[14px] sm:text-[15px] font-extrabold tabular-nums leading-none whitespace-nowrap">
-                  {level}<span className="pt-slider-muted text-[10px] font-semibold">/{maxLevel}</span>
+                <span className="pt-slider-accent text-[9.5px] font-semibold whitespace-nowrap">{levelName}</span>
+                <span className="pt-slider-num text-[13px] sm:text-[14px] font-extrabold tabular-nums leading-none whitespace-nowrap">
+                  {level}<span className="pt-slider-muted text-[9.5px] font-semibold">/{maxLevel}</span>
                 </span>
               </div>
             </div>
@@ -1277,7 +1277,7 @@
                     key={stepNum}
                     className={`rounded-full transition-all ${
                       current
-                        ? 'pt-slider-dot-cur w-2.5 h-2.5'
+                        ? 'pt-slider-dot-cur w-2 h-2'
                         : active
                           ? 'pt-slider-dot-on w-1.5 h-1.5'
                           : 'pt-slider-dot-off w-1.5 h-1.5'
@@ -1287,7 +1287,7 @@
               })}
             </div>
 
-            <div className="flex justify-between items-center text-[10px] font-medium z-10">
+            <div className="flex justify-between items-center text-[9.5px] leading-none font-medium z-10">
               <span className="pt-slider-sub truncate">{nextLabel ? `${nextLabel}${nextMinutes ? ` ~${nextMinutes} min` : ''}` : tr(`Nivå ${level} av ${maxLevel}`, `Level ${level} of ${maxLevel}`)}</span>
               <span className="pt-slider-accent shrink-0 ml-2">
                 {level >= hardLevel ? tr('Svårare variant', 'Harder variant') : tr('Grundvariant', 'Base variant')}
@@ -1300,7 +1300,7 @@
           aria-label={tr('Höj träningsnivå', 'Increase strength level')}
           disabled={level >= maxLevel}
           onClick={() => onChange && onChange(level + 1)}
-          className="pt-btn-soft w-10 shrink-0 rounded-2xl text-lg font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus-visible:ring-2"
+          className="pt-btn-soft w-9 shrink-0 rounded-[14px] text-base font-semibold disabled:opacity-25 active:scale-95 transition-all flex items-center justify-center focus-visible:ring-2"
         >+</button>
       </div>
     );
