@@ -420,6 +420,101 @@
     };
   }
 
+  // Tolkar en inspelad styrke-etikett (t.ex. "Knäböj · Set 1/3", "Vila → Utfall") till övningsnamn och fas.
+  function parseExerciseLabel(label) {
+    if (typeof label !== 'string') return { name: null, isRest: false, phase: null };
+    var s = label.trim();
+    if (!s) return { name: null, isRest: false, phase: null };
+    if (s === 'Vila' || s === 'Rest' || s.indexOf('Vila → ') === 0 || s.indexOf('Rest → ') === 0) {
+      return { name: null, isRest: true, phase: 'ex_rest' };
+    }
+    var sepIdx = s.indexOf(' · ');
+    var name = (sepIdx >= 0 ? s.slice(0, sepIdx) : s).trim();
+    var detail = sepIdx >= 0 ? s.slice(sepIdx + 3).trim() : '';
+    var phase = 'work';
+    if (detail.indexOf('Vila efter set') === 0 || detail.indexOf('Rest after set') === 0) phase = 'set_rest';
+    else if (detail.indexOf('Redo') === 0 || detail.indexOf('Ready') === 0) phase = 'prepare';
+    return { name: name || null, isRest: false, phase: phase };
+  }
+
+  // Grupperar en pulskurva med etiketter i kronologiska övningssegment.
+  // Bevarar ordningen när användaren hoppar fram och tillbaka mellan övningar:
+  // samma övning som återkommer senare får ett eget segment med samma colorIdx och ökat occurrence-nummer.
+  function summarizeCurveExercises(curve, labels, opts) {
+    if (!Array.isArray(curve) || !curve.length || !Array.isArray(labels) || !labels.length) return [];
+    var gapThreshold = opts && opts.gapThresholdSec != null ? Number(opts.gapThresholdSec) : GAP_THRESHOLD_SEC;
+    var segments = [];
+    var cur = null;
+    var nameToColor = {};
+    var nextColorIdx = 0;
+    var nameCounts = {};
+
+    for (var i = 0; i < curve.length; i++) {
+      var pt = curve[i];
+      if (!Array.isArray(pt) || pt.length < 2) continue;
+      var sec = Number(pt[0]) || 0;
+      var bpm = Number(pt[1]) || 0;
+      var lblIdx = pt.length >= 5 && pt[4] != null ? pt[4] : null;
+      var rawLabel = lblIdx != null && labels[lblIdx] ? labels[lblIdx] : null;
+      var parsed = parseExerciseLabel(rawLabel);
+
+      if (!parsed.name) {
+        cur = null;
+        continue;
+      }
+
+      if (cur && cur.name === parsed.name && (sec - cur.endSec) < gapThreshold) {
+        cur.endSec = sec;
+        cur.endIdx = i;
+        cur.samples++;
+        cur.sum += bpm;
+        if (bpm > cur.max) { cur.max = bpm; cur.peakIdx = i; cur.peakSec = sec; }
+        if (bpm < cur.min) cur.min = bpm;
+      } else {
+        if (nameToColor[parsed.name] === undefined) {
+          nameToColor[parsed.name] = nextColorIdx++;
+        }
+        nameCounts[parsed.name] = (nameCounts[parsed.name] || 0) + 1;
+        cur = {
+          name: parsed.name,
+          colorIdx: nameToColor[parsed.name],
+          occurrence: nameCounts[parsed.name],
+          startSec: sec,
+          endSec: sec,
+          startIdx: i,
+          endIdx: i,
+          peakIdx: i,
+          peakSec: sec,
+          samples: 1,
+          sum: bpm,
+          max: bpm,
+          min: bpm
+        };
+        segments.push(cur);
+      }
+    }
+
+    return segments.map(function (seg) {
+      return {
+        name: seg.name,
+        colorIdx: seg.colorIdx,
+        occurrence: seg.occurrence,
+        totalOccurrences: nameCounts[seg.name] || 1,
+        startSec: seg.startSec,
+        endSec: seg.endSec,
+        durationSec: Math.max(SAMPLE_SEC, seg.endSec - seg.startSec + SAMPLE_SEC),
+        startIdx: seg.startIdx,
+        endIdx: seg.endIdx,
+        peakIdx: seg.peakIdx,
+        peakSec: seg.peakSec,
+        samples: seg.samples,
+        avg: Math.round(seg.sum / seg.samples),
+        max: seg.max,
+        min: seg.min
+      };
+    });
+  }
+
   var api = {
     SAMPLE_SEC: SAMPLE_SEC,
     GAP_THRESHOLD_SEC: GAP_THRESHOLD_SEC,
@@ -438,7 +533,9 @@
     standardZoneBreakdown: standardZoneBreakdown,
     isReliableCoverage: isReliableCoverage,
     resolveCurveDurationSec: resolveCurveDurationSec,
-    analyzeCurveGaps: analyzeCurveGaps
+    analyzeCurveGaps: analyzeCurveGaps,
+    parseExerciseLabel: parseExerciseLabel,
+    summarizeCurveExercises: summarizeCurveExercises
   };
   root.HR = Object.assign(root.HR || {}, api);
   if (typeof module !== 'undefined' && module.exports) module.exports = root.HR;

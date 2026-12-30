@@ -419,6 +419,20 @@
             };
           }, []);
 
+          const formatStrengthHrLabel = useCallback((phase, curEx, nxtEx, setIdx) => {
+            if (phase === PHASES.EX_REST) {
+              return nxtEx ? `Vila → ${nxtEx.name}` : 'Vila';
+            }
+            if (!curEx) return null;
+            const totSets = curEx.sets || 1;
+            if (phase === PHASES.SET_REST) return `${curEx.name} · Vila efter set ${setIdx}/${totSets}`;
+            if (phase === PHASES.PREPARE) return `${curEx.name} · Redo (Set ${setIdx}/${totSets})`;
+            return `${curEx.name} · Set ${setIdx}/${totSets}`;
+          }, []);
+
+          const lastSyncPlanRef = useRef(null);
+          if (state.syncPlan) lastSyncPlanRef.current = state.syncPlan;
+
           // Hämta buffrade bakgrundspulsprover från Android-tjänsten (när appen varit i bakgrunden).
           const drainNativeWorkoutHr = useCallback(() => {
             const bridge = typeof window !== 'undefined' ? window.AndroidCardio : null;
@@ -428,19 +442,33 @@
               if (!raw || raw === '[]') return;
               const arr = JSON.parse(raw);
               if (!Array.isArray(arr) || !arr.length) return;
-              const baseOffset = (startedAtRef.current && state.syncPlan)
-                ? Math.max(0, Math.round((state.syncPlan.startedAtMs - startedAtRef.current) / 1000))
+              const plan = state.syncPlan || lastSyncPlanRef.current;
+              const baseOffset = (startedAtRef.current && plan)
+                ? Math.max(0, Math.round((plan.startedAtMs - startedAtRef.current) / 1000))
                 : 0;
+              const planSegs = plan && Array.isArray(plan.segments) ? plan.segments : null;
+              const findPlanSeg = (relSec) => {
+                if (!planSegs || !planSegs.length) return null;
+                for (let j = 0; j < planSegs.length; j++) {
+                  const s = planSegs[j];
+                  if (relSec >= s.start && relSec < s.start + s.seconds) return s;
+                }
+                return planSegs[planSegs.length - 1];
+              };
               for (let i = 0; i < arr.length; i++) {
                 const item = arr[i];
                 if (!Array.isArray(item) || item.length < 2) continue;
                 const sec = Number(item[0]);
                 const bpm = Number(item[1]);
                 if (!isFinite(sec) || !bpm || bpm <= 0) continue;
-                hrRecRef.current.add(baseOffset + sec, bpm, { zone: 'strength', status: null });
+                const seg = findPlanSeg(sec);
+                const hrLabel = seg
+                  ? formatStrengthHrLabel(seg.phase, exercises[passIds[seg.exIdx]], exercises[passIds[seg.exIdx + 1]], seg.setIdx)
+                  : null;
+                hrRecRef.current.add(baseOffset + sec, bpm, { zone: 'strength', status: null, ...(hrLabel ? { label: hrLabel } : {}) });
               }
             } catch (e) {}
-          }, [state.syncPlan]);
+          }, [state.syncPlan, exercises, passIds, formatStrengthHrLabel]);
 
           useEffect(() => {
             const onVis = () => { if (!document.hidden) drainNativeWorkoutHr(); };
@@ -458,17 +486,9 @@
             const elapsedSec = startedAtRef.current ? Math.max(0, Math.round((Date.now() - startedAtRef.current) / 1000)) : 0;
             const curEx = exercises[passIds[state.exIdx]];
             const nxtEx = exercises[passIds[state.exIdx + 1]];
-            let hrLabel = null;
-            if (state.phase === PHASES.EX_REST) {
-              hrLabel = nxtEx ? `Vila → ${nxtEx.name}` : 'Vila';
-            } else if (curEx) {
-              const totSets = curEx.sets || 1;
-              if (state.phase === PHASES.SET_REST) hrLabel = `${curEx.name} · Vila efter set ${state.setIdx}/${totSets}`;
-              else if (state.phase === PHASES.PREPARE) hrLabel = `${curEx.name} · Redo (Set ${state.setIdx}/${totSets})`;
-              else hrLabel = `${curEx.name} · Set ${state.setIdx}/${totSets}`;
-            }
+            const hrLabel = formatStrengthHrLabel(state.phase, curEx, nxtEx, state.setIdx);
             hrRecRef.current.add(elapsedSec, hr.bpm, { zone: 'strength', status: null, label: hrLabel });
-          }, [hr.bpm, hr.ts, hr.status, state.phase, state.paused, state.exIdx, state.setIdx, passIds, exercises]);
+          }, [hr.bpm, hr.ts, hr.status, state.phase, state.paused, state.exIdx, state.setIdx, passIds, exercises, formatStrengthHrLabel]);
 
           const currentId = passIds[state.exIdx];
           const ex = exercises[currentId];

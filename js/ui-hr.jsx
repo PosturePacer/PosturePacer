@@ -109,7 +109,18 @@
     return `${m}:${r < 10 ? '0' : ''}${r}`;
   }
 
-  // Linjegraf. Med `interactive` + `curve` ([sec, bpm, zone, status, labelIdx?]) visas full passtid, luckor utan pulsdata, axelskalor och pekmarkör.
+  const EXERCISE_SEGMENT_COLORS = [
+    { hex: '#E2AE72', fill: 'rgba(226,174,114,0.15)', dot: 'bg-[#E2AE72]' },
+    { hex: '#88BC9E', fill: 'rgba(136,188,158,0.15)', dot: 'bg-[#88BC9E]' },
+    { hex: '#A78BFA', fill: 'rgba(167,139,250,0.15)', dot: 'bg-violet-400' },
+    { hex: '#F472B6', fill: 'rgba(244,114,182,0.15)', dot: 'bg-pink-400' },
+    { hex: '#38BDF8', fill: 'rgba(56,189,248,0.15)',  dot: 'bg-sky-400' },
+    { hex: '#FBBF24', fill: 'rgba(251,191,36,0.15)',  dot: 'bg-amber-400' },
+    { hex: '#FB7185', fill: 'rgba(251,113,133,0.15)', dot: 'bg-rose-400' },
+    { hex: '#34D399', fill: 'rgba(52,211,153,0.15)',  dot: 'bg-emerald-400' }
+  ];
+
+  // Linjegraf. Med `interactive` + `curve` ([sec, bpm, zone, status, labelIdx?]) visas full passtid, luckor utan pulsdata, axelskalor, övningssegment och pekmarkör.
   function HrLine({ values, curve, labels, band, height = 56, stroke = '#22d3ee', interactive = false, maxHr = null, chopZones = null, totalSec = null }) {
     const [activeCursor, setActiveCursor] = useState(null);
     const svgRef = useRef(null);
@@ -128,6 +139,12 @@
       }
       return [];
     }, [curve, values, labels]);
+
+    const exerciseSegments = useMemo(() => {
+      if (chopZones || !Array.isArray(curve) || curve.length < 2 || !Array.isArray(labels) || !labels.length) return [];
+      if (!HR || !HR.summarizeCurveExercises) return [];
+      return HR.summarizeCurveExercises(curve, labels);
+    }, [chopZones, curve, labels]);
 
     const hasTimes = ptsData.length >= 2 && ptsData[0].sec != null && ptsData[ptsData.length - 1].sec != null;
     const gapAnalysis = useMemo(() => {
@@ -161,9 +178,15 @@
     const missingSec = gapAnalysis.missingSec;
     const hasSignificantGaps = gapAnalysis.hasSignificantGaps;
 
+    const stepSec = (HR && HR.SAMPLE_SEC) || 5;
     const useTimeScale = hasTimes && spanSec > 0;
     const xOfSec = (sec) => (spanSec > 0 ? Math.max(0, Math.min(W, (sec / spanSec) * W)) : 0);
     const xOfIdx = (i) => (useTimeScale ? xOfSec(ptsData[i].sec) : (i / (ptsData.length - 1)) * W);
+    const segSpanX = (seg) => {
+      const x1 = useTimeScale ? xOfSec(seg.startSec) : xOfIdx(seg.startIdx);
+      const x2 = useTimeScale ? xOfSec(Math.min(spanSec, seg.endSec + stepSec)) : xOfIdx(seg.endIdx);
+      return { x1, x2: Math.max(x1 + 1.5, x2) };
+    };
 
     const gapPatternDef = gaps.length > 0 ? (
       <defs>
@@ -205,6 +228,11 @@
           {gapPatternDef}
           {band && band.low != null && band.high != null && <rect x="0" width={W} y={y(band.high)} height={Math.max(1, y(band.low) - y(band.high))} fill="rgba(52,211,153,0.15)" />}
           {renderGapBands()}
+          {exerciseSegments.map((seg, i) => {
+            const { x1, x2 } = segSpanX(seg);
+            const col = EXERCISE_SEGMENT_COLORS[seg.colorIdx % EXERCISE_SEGMENT_COLORS.length];
+            return <rect key={`exs-s-${i}`} x={x1} y="0" width={x2 - x1} height="2.5" fill={col.hex} opacity="0.85" />;
+          })}
           {renderCurveLines()}
         </svg>
       );
@@ -266,6 +294,10 @@
           ? `CHOP: ${I18N ? I18N.txZoneName(sel.zone, CHOP.ZONES[sel.zone].name) : CHOP.ZONES[sel.zone].name}`
           : null))
       : null;
+
+    const activeExSegIdx = sel && exerciseSegments.length > 0
+      ? exerciseSegments.findIndex(seg => activeCursor.idx >= seg.startIdx && activeCursor.idx <= seg.endIdx)
+      : -1;
 
     // Fasbyten & fasremsa i toppen när kurvan innehåller CHOP-segmentzoner (bryts vid luckor).
     const phaseSegments = [];
@@ -400,6 +432,12 @@
               )}
               {band && band.low != null && band.high != null && <rect x="0" width={W} y={y(band.high)} height={Math.max(1, y(band.low) - y(band.high))} fill="rgba(52,211,153,0.15)" />}
               {renderGapBands()}
+              {activeExSegIdx >= 0 && (() => {
+                const seg = exerciseSegments[activeExSegIdx];
+                const { x1, x2 } = segSpanX(seg);
+                const col = EXERCISE_SEGMENT_COLORS[seg.colorIdx % EXERCISE_SEGMENT_COLORS.length];
+                return <rect x={x1} y="0" width={x2 - x1} height={height} fill={col.fill} />;
+              })()}
               {phaseSegments.map((ps, i) => {
                 const x1 = xOfIdx(ps.startIdx);
                 const x2 = xOfIdx(ps.endIdx);
@@ -409,6 +447,19 @@
               {phaseTransitions.map((pt, i) => (
                 <line key={`pt-${i}`} x1={pt.x} x2={pt.x} y1="3" y2={height} stroke="rgba(255,255,255,0.22)" strokeDasharray="2 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               ))}
+              {exerciseSegments.map((seg, i) => {
+                const { x1, x2 } = segSpanX(seg);
+                const col = EXERCISE_SEGMENT_COLORS[seg.colorIdx % EXERCISE_SEGMENT_COLORS.length];
+                const dim = activeExSegIdx >= 0 && activeExSegIdx !== i;
+                return (
+                  <g key={`exs-${i}`}>
+                    <rect x={x1} y="0" width={x2 - x1} height="3" fill={col.hex} opacity={dim ? '0.35' : '0.9'} />
+                    {i > 0 && x1 > 0 && (
+                      <line x1={x1} x2={x1} y1="3" y2={height} stroke="rgba(255,255,255,0.16)" strokeDasharray="2 3" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+                    )}
+                  </g>
+                );
+              })}
               {renderCurveLines()}
               {(sel || selGap) && (
                 <line x1={selX} x2={selX} y1="0" y2={height} stroke={selGap ? 'rgba(251,191,36,0.55)' : 'rgba(255,255,255,0.45)'} strokeWidth="1" vectorEffect="non-scaling-stroke" />
@@ -442,6 +493,47 @@
                 ? gaps.map(g => `${fmtMinSec(g.startSec)}–${fmtMinSec(g.endSec)}`).join(', ')
                 : `${fmtMinSec(missingSec)} (${gaps.length} ${tr('avbrott', 'gaps')})`}
             </span>
+          </div>
+        )}
+        {exerciseSegments.length > 0 && (
+          <div className="mt-2.5 pt-2 border-t border-white/[0.07]">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[9px] font-bold uppercase tracking-wider text-white/45">
+                {tr('Övningar i passet', 'Exercises in session')}
+              </span>
+              <span className="text-[9px] text-white/35">
+                {tr('Tryck för att markera', 'Tap to highlight')}
+              </span>
+            </div>
+            <div className="space-y-1">
+              {exerciseSegments.map((seg, i) => {
+                const col = EXERCISE_SEGMENT_COLORS[seg.colorIdx % EXERCISE_SEGMENT_COLORS.length];
+                const isActive = activeExSegIdx === i;
+                const segEnd = endSec > 0 ? Math.min(endSec, seg.endSec + stepSec) : (seg.endSec + stepSec);
+                return (
+                  <button
+                    key={`${seg.name}-${seg.startSec}-${i}`}
+                    type="button"
+                    onClick={() => setActiveCursor(isActive ? null : { kind: 'point', idx: seg.peakIdx })}
+                    className={`w-full text-left flex items-center justify-between gap-2 px-2 py-1.5 rounded-[10px] border transition-colors ${isActive ? 'bg-white/10 border-white/20' : 'bg-black/15 border-white/[0.06] hover:bg-white/[0.06]'}`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${col.dot}`} />
+                      <span className="text-[11px] font-medium text-white/90 truncate">{seg.name}</span>
+                      {seg.totalOccurrences > 1 && (
+                        <span className="text-[9px] font-mono text-white/45 shrink-0">#{seg.occurrence}</span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 text-[10px] tabular-nums">
+                      <span className="font-mono text-[9px] text-white/40">{fmtMinSec(seg.startSec)}–{fmtMinSec(segEnd)}</span>
+                      <span className="text-white/60">
+                        {tr('snitt', 'avg')} <b className="text-white/90">{seg.avg}</b> · max <b className="text-cyan-300/90">{seg.max}</b>
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
       </div>
@@ -1758,6 +1850,7 @@
                       {it.summary && it.summary.curve && it.summary.curve.length >= 2 && (
                         <HrLine
                           curve={it.summary.curve}
+                          labels={it.summary.labels}
                           totalSec={HR && HR.resolveCurveDurationSec
                             ? HR.resolveCurveDurationSec(it.summary.curve, it.summary.durationSec, it.dur ? it.dur.minutes : (it.hrLog ? it.hrLog.minutes : null))
                             : it.summary.durationSec}

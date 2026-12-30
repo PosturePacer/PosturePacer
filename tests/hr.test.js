@@ -557,4 +557,82 @@ test('lagring & återställning sanerar korrupt JSON i logg, prefs, senaste enhe
   assert.strictEqual(rec.result(60).avg, 120);
 });
 
+test('parseExerciseLabel tolkar övning, setvila, redo och övningsvila', () => {
+  assert.deepStrictEqual(HR.parseExerciseLabel('Knäböj · Set 1/3'), { name: 'Knäböj', isRest: false, phase: 'work' });
+  assert.deepStrictEqual(HR.parseExerciseLabel('Knäböj · Redo (Set 1/3)'), { name: 'Knäböj', isRest: false, phase: 'prepare' });
+  assert.deepStrictEqual(HR.parseExerciseLabel('Knäböj · Vila efter set 1/3'), { name: 'Knäböj', isRest: false, phase: 'set_rest' });
+  assert.deepStrictEqual(HR.parseExerciseLabel('Vila → Utfall'), { name: null, isRest: true, phase: 'ex_rest' });
+  assert.deepStrictEqual(HR.parseExerciseLabel('Vila'), { name: null, isRest: true, phase: 'ex_rest' });
+  assert.deepStrictEqual(HR.parseExerciseLabel('Plankan'), { name: 'Plankan', isRest: false, phase: 'work' });
+  assert.deepStrictEqual(HR.parseExerciseLabel(null), { name: null, isRest: false, phase: null });
+});
+
+test('summarizeCurveExercises hanterar hopp fram och tillbaka i kronologisk ordning', () => {
+  const rec = HR.createRecorder();
+  // Övning A: 0–15 s (inkl. setvila som slås ihop till samma övningssegment)
+  rec.add(0, 96, { zone: 'strength', label: 'Bäckenlyft · Redo (Set 1/2)' });
+  rec.add(5, 112, { zone: 'strength', label: 'Bäckenlyft · Set 1/2' });
+  rec.add(10, 108, { zone: 'strength', label: 'Bäckenlyft · Vila efter set 1/2' });
+  rec.add(15, 120, { zone: 'strength', label: 'Bäckenlyft · Set 2/2' });
+  // Övningsvila
+  rec.add(20, 100, { zone: 'strength', label: 'Vila → Knäböj' });
+  // Övning B: 25–30 s
+  rec.add(25, 130, { zone: 'strength', label: 'Knäböj · Set 1/2' });
+  rec.add(30, 140, { zone: 'strength', label: 'Knäböj · Set 2/2' });
+  // Hopp tillbaka till Övning A: 35–40 s
+  rec.add(35, 118, { zone: 'strength', label: 'Bäckenlyft · Set 1/2' });
+  rec.add(40, 124, { zone: 'strength', label: 'Bäckenlyft · Set 2/2' });
+  // Hopp fram till Övning C: 45 s
+  rec.add(45, 105, { zone: 'strength', label: 'Plankan · Set 1/1' });
+
+  const res = rec.result(50);
+  const segs = HR.summarizeCurveExercises(res.curve, res.labels);
+  assert.strictEqual(segs.length, 4);
+
+  assert.strictEqual(segs[0].name, 'Bäckenlyft');
+  assert.strictEqual(segs[0].colorIdx, 0);
+  assert.strictEqual(segs[0].occurrence, 1);
+  assert.strictEqual(segs[0].totalOccurrences, 2);
+  assert.strictEqual(segs[0].startSec, 0);
+  assert.strictEqual(segs[0].endSec, 15);
+  assert.strictEqual(segs[0].avg, 109);
+  assert.strictEqual(segs[0].max, 120);
+  assert.strictEqual(segs[0].peakSec, 15);
+
+  assert.strictEqual(segs[1].name, 'Knäböj');
+  assert.strictEqual(segs[1].colorIdx, 1);
+  assert.strictEqual(segs[1].occurrence, 1);
+  assert.strictEqual(segs[1].totalOccurrences, 1);
+  assert.strictEqual(segs[1].avg, 135);
+  assert.strictEqual(segs[1].max, 140);
+
+  // Återkomst till Bäckenlyft får samma färgindex men separat kronologiskt segment (#2)
+  assert.strictEqual(segs[2].name, 'Bäckenlyft');
+  assert.strictEqual(segs[2].colorIdx, 0);
+  assert.strictEqual(segs[2].occurrence, 2);
+  assert.strictEqual(segs[2].totalOccurrences, 2);
+  assert.strictEqual(segs[2].startSec, 35);
+  assert.strictEqual(segs[2].endSec, 40);
+  assert.strictEqual(segs[2].avg, 121);
+  assert.strictEqual(segs[2].max, 124);
+
+  assert.strictEqual(segs[3].name, 'Plankan');
+  assert.strictEqual(segs[3].colorIdx, 2);
+  assert.strictEqual(segs[3].occurrence, 1);
+  assert.strictEqual(segs[3].totalOccurrences, 1);
+});
+
+test('summarizeCurveExercises delar upp vid lång paus (>= 30 s) och returnerar [] utan etiketter', () => {
+  assert.deepStrictEqual(HR.summarizeCurveExercises([[0, 100, 'strength', null]], null), []);
+  const rec = HR.createRecorder();
+  rec.add(0, 110, { zone: 'strength', label: 'Utfall · Set 1/2' });
+  rec.add(45, 122, { zone: 'strength', label: 'Utfall · Set 2/2' });
+  const res = rec.result(50);
+  const segs = HR.summarizeCurveExercises(res.curve, res.labels);
+  assert.strictEqual(segs.length, 2);
+  assert.strictEqual(segs[0].occurrence, 1);
+  assert.strictEqual(segs[1].occurrence, 2);
+  assert.strictEqual(segs[0].colorIdx, segs[1].colorIdx);
+});
+
 setTimeout(() => { console.log(`\n${passed} lyckades, ${failed} misslyckades`); process.exit(failed ? 1 : 0); }, 300);

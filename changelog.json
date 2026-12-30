@@ -81,6 +81,14 @@
   "web": [
     {
       "date": "2026-12-30",
+      "title": "Exercise breakdown on strength heart rate charts",
+      "notes": [
+        "Added a color-coded exercise strip, transition markers, and interactive chronological exercise breakdown (time range, average and peak HR) below strength heart rate charts after workouts and in HR History.",
+        "Preserves exact chronological segments when jumping back and forth between exercises, reusing the same color and numbering repeated occurrences (#1, #2) and keeping exercise labels for background Android HR samples."
+      ]
+    },
+    {
+      "date": "2026-12-30",
       "title": "ADaPT 7-day lookahead schedule",
       "notes": [
         "Added a 7-day forecast to ADaPT that simulates the upcoming week (today + 6 days) assuming you follow the app's daily recommendations and feel steady, respecting weekly cardio/strength goals, 48h strength recovery, pacing mode, flares, and completed sessions.",
