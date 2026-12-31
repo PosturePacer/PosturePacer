@@ -89,6 +89,13 @@
   ],
   "web": [
     {
+      "date": "2026-12-31",
+      "title": "3-2-1 countdown beeps in Groin Prep routine",
+      "notes": [
+        "Added 3-2-1 countdown beeps at the end of rest and preparation stages before work intervals in the Groin Prep routine (both in-app and in Android background notifications), while keeping post-workout stretches calm."
+      ]
+    },
+    {
       "date": "2026-12-30",
       "title": "Complete exercise GIFs for Strength A/B workouts",
       "notes": [

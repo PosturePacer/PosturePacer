@@ -103,7 +103,15 @@
     const skipped = useRef(restored ? restored.skipped : false);
     const deadline = useRef(restored ? restored.deadlineMs : 0);
     const cancelCue = useRef(null);
+    const lastBeepKeyRef = useRef('');
     const stopCue = () => { if (cancelCue.current) cancelCue.current(); cancelCue.current = null; };
+    const stageHasCountdown = (idx) => {
+      if (stretching) return false;
+      const s = routine.stages[idx];
+      const next = routine.stages[idx + 1];
+      if (!s || !next) return false;
+      return (s.kind === 'rest' || s.kind === 'prepare') && next.kind === 'work' && s.seconds >= 4;
+    };
     const stage = routine.stages[index];
     const displayStage = stage && I18N ? I18N.txStage(stage) : stage;
     const step = useMemo(() => stage ? window.ChopStretch.playerStep(routine, index) : null, [routine, index]);
@@ -117,6 +125,7 @@
     useScreenWakeLock(running);
     const enter = (next, startedAt = Date.now(), remainingOverride = null) => {
       stopCue();
+      lastBeepKeyRef.current = '';
       const cue = window.ChopStretch.playerCue(routine, next, stretching);
       if (cue) cancelCue.current = audio.cue(cue);
       if (next >= routine.stages.length) { setRunning(false); setIndex(next); return; }
@@ -136,7 +145,21 @@
       const tick = () => {
         const advanced = window.ChopStretch.playerAdvance(routine, index, deadline.current, Date.now());
         setRemaining(advanced.remaining);
-        if (advanced.index !== index) enter(advanced.index, advanced.startedAt, advanced.remaining);
+        if (advanced.index !== index) {
+          enter(advanced.index, advanced.startedAt, advanced.remaining);
+          return;
+        }
+        const remSec = Math.ceil(advanced.remaining);
+        if (stageHasCountdown(index) && remSec >= 1 && remSec <= 3) {
+          const key = `${index}-${remSec}`;
+          if (key !== lastBeepKeyRef.current) {
+            lastBeepKeyRef.current = key;
+            const nativeBg = !!(routineNotifRef.current && routineNotifRef.current.isNative && routineNotifRef.current.isNative() && document.hidden);
+            if (!nativeBg && audio && audio.soundsEnabled !== false && typeof audio.tone === 'function') {
+              audio.tone(880, 0.15, 'firm');
+            }
+          }
+        }
       };
       const timer = setInterval(tick, 100);
       const onVis = () => { if (!document.hidden) tick(); };
@@ -229,7 +252,7 @@
           speak: stepChanged ? (s.transition ? tr('Släpp lugnt. Nästa: ', 'Release gently. Next: ') + spokenName : spokenName) : '',
           alert: false,
           brakeAt: -1,
-          countdown: false,
+          countdown: stageHasCountdown(i),
           low: null,
           high: null
         });
