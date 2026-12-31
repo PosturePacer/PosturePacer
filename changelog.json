@@ -90,6 +90,14 @@
   "web": [
     {
       "date": "2026-12-31",
+      "title": "Program-neutral HR summary and shared UI labels",
+      "notes": [
+        "Removed hardcoded 'CHOP' labels from the post-workout and history heart rate chart tooltips ('Target: ...') and zone breakdown ('HR zones') so ADaPT and other programs no longer show CHOP branding.",
+        "Updated Settings -> Pulse, shared stretch prompts/disclaimers, and onboarding strength notes to be program-agnostic or adapt to the active program."
+      ]
+    },
+    {
+      "date": "2026-12-31",
       "title": "3-2-1 countdown beeps in Groin Prep routine",
       "notes": [
         "Added 3-2-1 countdown beeps at the end of rest and preparation stages before work intervals in the Groin Prep routine (both in-app and in Android background notifications), while keeping post-workout stretches calm."

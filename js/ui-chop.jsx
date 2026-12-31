@@ -3487,7 +3487,7 @@
               )}
 
               <div className="rounded-[14px] bg-white/[0.03] border border-white/10 px-3.5 py-2.5 text-[10.5px] text-white/60 leading-relaxed mb-3">
-                <strong className="text-white/80">{tr('CHOP-råd för styrka:', 'CHOP strength note:')}</strong>{' '}
+                <strong className="text-white/80">{tr('Råd för styrka:', 'Strength note:')}</strong>{' '}
                 {tr(
                   'Börja gärna med kroppsvikt, gummiband eller sittande maskiner innan tyngre fria vikter. Har du överrörliga leder (t.ex. EDS/HSD) bör du stämma av övningar och teknik med fysioterapeut.',
                   'Start with bodyweight, bands, or seated machines before heavier free weights. If you have joint hypermobility (e.g. EDS/HSD), review exercises and technique with a physiotherapist.'

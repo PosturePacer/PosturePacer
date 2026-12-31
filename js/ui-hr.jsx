@@ -291,7 +291,7 @@
       ? (sel.label
         ? (I18N ? I18N.txHrContext(sel.label) : sel.label)
         : (sel.zone && CHOP && CHOP.ZONES && CHOP.ZONES[sel.zone]
-          ? `CHOP: ${I18N ? I18N.txZoneName(sel.zone, CHOP.ZONES[sel.zone].name) : CHOP.ZONES[sel.zone].name}`
+          ? `${tr('Mål', 'Target')}: ${I18N ? I18N.txZoneName(sel.zone, CHOP.ZONES[sel.zone].name) : CHOP.ZONES[sel.zone].name}`
           : null))
       : null;
 
@@ -744,7 +744,7 @@
     return (
       <div className="space-y-2 pt-2 border-t border-white/10">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[9px] font-bold uppercase tracking-widest text-white/45">{tr('CHOP-pulszoner', 'CHOP HR zones')}</span>
+          <span className="text-[9px] font-bold uppercase tracking-widest text-white/45">{tr('Pulszoner', 'HR zones')}</span>
           <span className="text-[9px] text-white/35">{tr('Base Pace', 'Base Pace')} {chopZones.bpLow}–{chopZones.bpHigh} bpm</span>
         </div>
         <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-black/30">
@@ -1956,8 +1956,8 @@
               <div className="text-xs sm:text-sm text-white/90 font-semibold">{tr('Maxpuls för vanliga pulszoner (Z1–Z5)', 'Max HR for standard HR zones (Z1–Z5)')}</div>
               <div className="text-[10px] text-white/45 leading-snug">
                 {tr(
-                  `Visas efter alla pass (utöver CHOP-zonerna). ${resolved.source === 'custom' ? 'Eget värde.' : `Just nu uppskattad till ${resolved.maxHr} bpm.`}`,
-                  `Shown after all workouts (in addition to CHOP zones). ${resolved.source === 'custom' ? 'Custom value.' : `Currently estimated at ${resolved.maxHr} bpm.`}`
+                  `Visas efter styrke- och fria pass (utöver programmets pulszoner). ${resolved.source === 'custom' ? 'Eget värde.' : `Just nu uppskattad till ${resolved.maxHr} bpm.`}`,
+                  `Shown after strength and free workouts (alongside program HR zones). ${resolved.source === 'custom' ? 'Custom value.' : `Currently estimated at ${resolved.maxHr} bpm.`}`
                 )}
               </div>
             </div>

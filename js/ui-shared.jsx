@@ -890,7 +890,7 @@
           <svg aria-hidden="true" className="w-3.5 h-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M19 9l-7 7-7-7" /></svg>
         </summary>
         <div className="mt-2.5 space-y-1.5 leading-relaxed">
-          <p>{tr('Urval och stödda anpassningar är appens förslag, inte ett kliniskt validerat CHOP-stretchprogram.', 'Selection and supported adaptations are app suggestions, not a clinically validated CHOP stretching protocol.')}</p>
+          <p>{tr('Urval och stödda anpassningar är appens förslag, inte ett kliniskt validerat stretchprogram.', 'Selection and supported adaptations are app suggestions, not a clinically validated stretching protocol.')}</p>
           <a className="underline block" href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/" target="_blank" rel="noopener noreferrer">{tr('NHS: stretch', 'NHS: stretching')}</a>
           <a className="underline block" href="https://www.potsuk.org/managingpots/pots-and-exercise/" target="_blank" rel="noopener noreferrer">{tr('PoTS UK: träning och återhämtning', 'PoTS UK: exercise & recovery')}</a>
           <a className="underline block" href="https://www.cochrane.org/evidence/CD004577_stretching-prevent-or-reduce-muscle-soreness-after-exercise" target="_blank" rel="noopener noreferrer">{tr('Cochrane: träningsvärk', 'Cochrane: muscle soreness')}</a>

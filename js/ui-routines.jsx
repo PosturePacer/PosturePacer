@@ -516,7 +516,7 @@
                     {stage.source && <p className="text-white/55">{tr('Underlag', 'Source')}: {stage.source}</p>}
                     {stretching && (
                       <div className="text-white/60 space-y-1 pt-1" onClick={e => e.stopPropagation()}>
-                        <p>{tr('Urval och stödda anpassningar är appens förslag, inte ett kliniskt validerat CHOP-stretchprogram.', 'Selection and supported adaptations are app suggestions, not a clinically validated CHOP stretch program.')}</p>
+                        <p>{tr('Urval och stödda anpassningar är appens förslag, inte ett kliniskt validerat stretchprogram.', 'Selection and supported adaptations are app suggestions, not a clinically validated stretch program.')}</p>
                         <a className="underline block" href="https://www.nhs.uk/live-well/exercise/how-to-stretch-after-exercising/" target="_blank" rel="noopener noreferrer">{tr('NHS: stretch', 'NHS: stretching')}</a>
                         <a className="underline block" href="https://www.potsuk.org/managingpots/pots-and-exercise/" target="_blank" rel="noopener noreferrer">{tr('PoTS UK: träning och återhämtning', 'PoTS UK: exercise & recovery')}</a>
                       </div>
@@ -714,8 +714,8 @@
               <li className="flex gap-2.5">
                 <span className="pt-text-lavender shrink-0 mt-0.5">•</span>
                 <span>
-                  <strong className="text-white/95">{tr('I 8-månadersschemat:', 'In the 8-month schedule:')}</strong>{' '}
-                  {tr('CHOP-schemat kräver inte stretch efter kondition eller styrka. Vill du stretcha är liggande eller sittande stretch skonsamt, men att hoppa över och vila direkt är helt okej.', 'The CHOP-inspired schedule does not require stretching after cardio or strength. If you like stretching, lying or seated stretches are gentle — skipping it and resting is completely fine.')}
+                  <strong className="text-white/95">{tr('I programmen:', 'In the programs:')}</strong>{' '}
+                  {tr('Inget av programmen kräver stretch efter kondition eller styrka. Vill du stretcha är liggande eller sittande stretch skonsamt, men att hoppa över och vila direkt är helt okej.', 'None of the programs require stretching after cardio or strength. If you like stretching, lying or seated stretches are gentle — skipping it and resting is completely fine.')}
                 </span>
               </li>
             </ul>

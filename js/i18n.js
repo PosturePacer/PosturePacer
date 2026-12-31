@@ -1020,7 +1020,7 @@
     if (name.indexOf('Lugn uppvärmning') === 0 || name.indexOf('Uppvärmning') === 0) {
       return Object.assign({}, stage, {
         name: name.replace('Lugn uppvärmning', 'Easy warm-up').replace('Uppvärmning', 'Warm-up'),
-        instruction: 'Start calmly at low effort (RPE 2–3) before the main CHOP workout.',
+        instruction: 'Start calmly at low effort (RPE 2–3) before the main workout.',
         posture: posture
       });
     }
