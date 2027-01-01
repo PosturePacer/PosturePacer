@@ -285,6 +285,61 @@ Lycka till!`;
     assert.ok(errMsg.includes('[REDACTED]'));
   });
 
+  await test('resolveProgramStrength hanterar tomt, ett fast pass, växling A<->B och borttaget primaryId', () => {
+    const passA = { id: 'cp_a', name: 'Eget Pass A', exercises: [] };
+    const passB = { id: 'cp_b', name: 'Eget Pass B', exercises: [] };
+    const passC = { id: 'cp_c', name: 'Eget Pass C', exercises: [] };
+
+    // Tom lista -> null
+    assert.strictEqual(CP.resolveProgramStrength([], { primaryId: 'cp_a', secondaryId: null }, []), null);
+    assert.strictEqual(CP.resolveProgramStrength(null, null, []), null);
+
+    // Enkelt läge (secondaryId null eller samma som primaryId)
+    const single1 = CP.resolveProgramStrength([passA, passB], { primaryId: 'cp_a', secondaryId: null }, [{ name: 'Eget Pass A' }]);
+    assert.strictEqual(single1.mode, 'single');
+    assert.strictEqual(single1.primary.id, 'cp_a');
+    assert.strictEqual(single1.secondary, null);
+    assert.strictEqual(single1.next.id, 'cp_a');
+    assert.strictEqual(single1.other, null);
+
+    const single2 = CP.resolveProgramStrength([passA, passB], { primaryId: 'cp_a', secondaryId: 'cp_a' }, []);
+    assert.strictEqual(single2.mode, 'single');
+    assert.strictEqual(single2.next.id, 'cp_a');
+    assert.strictEqual(single2.other, null);
+
+    // Växlande läge: ingen historik -> A
+    const alt0 = CP.resolveProgramStrength([passA, passB, passC], { primaryId: 'cp_a', secondaryId: 'cp_b' }, []);
+    assert.strictEqual(alt0.mode, 'alternate');
+    assert.strictEqual(alt0.next.id, 'cp_a');
+    assert.strictEqual(alt0.other.id, 'cp_b');
+
+    // Matchning via namn och ignorerar avbrutna + orelaterade pass -> B
+    const alt1 = CP.resolveProgramStrength([passA, passB, passC], { primaryId: 'cp_a', secondaryId: 'cp_b' }, [
+      { name: 'Eget Pass C' },
+      { name: 'Eget Pass B', status: 'aborted' },
+      { name: 'Eget Pass A' }
+    ]);
+    assert.strictEqual(alt1.next.id, 'cp_b');
+    assert.strictEqual(alt1.other.id, 'cp_a');
+
+    // Matchning via customPassId (även om passnamnet ändrats) -> A
+    const alt2 = CP.resolveProgramStrength([passA, passB], { primaryId: 'cp_a', secondaryId: 'cp_b' }, [
+      { customPassId: 'cp_b', name: 'Gammalt namn B' },
+      { name: 'Eget Pass A' }
+    ]);
+    assert.strictEqual(alt2.next.id, 'cp_a');
+    assert.strictEqual(alt2.other.id, 'cp_b');
+
+    // Borttaget primaryId faller tillbaka till första giltiga passet
+    const fb = CP.resolveProgramStrength([passB, passC], { primaryId: 'cp_deleted', secondaryId: 'cp_c' }, [
+      { customPassId: 'cp_b', name: 'Eget Pass B' }
+    ]);
+    assert.strictEqual(fb.mode, 'alternate');
+    assert.strictEqual(fb.primary.id, 'cp_b');
+    assert.strictEqual(fb.next.id, 'cp_c');
+    assert.strictEqual(fb.other.id, 'cp_b');
+  });
+
   console.log(`\n${passed} lyckades, ${failed} misslyckades`);
   process.exit(failed ? 1 : 0);
 })();

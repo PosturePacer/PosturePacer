@@ -165,7 +165,7 @@
   function BaseHomeCard({
     base, activeProgram = 'base', onSwitchProgram,
     onSetup, onOpenProgram, onStartCardio, onStartStrength,
-    customPasses = [], onStartCustomPass, onCreateCustomPass,
+    customPasses = [], onStartCustomPass, onCreateCustomPass, onOpenStrengthSetup = null,
     onChangeLevel, strength, onToggleStandingTrack
   }) {
     const { state, day, status, actions } = base;
@@ -415,7 +415,7 @@
                           {item.label} ›
                         </button>
                       ))}
-                    {onStartCustomPass && (customPasses || []).map(cp => (
+                    {onStartCustomPass && (customPasses || []).filter(cp => cp && cp.id !== strengthNext.next.id && (!strengthNext.otherSlot || cp.id !== strengthNext.otherSlot.id)).map(cp => (
                       <button
                         key={cp.id}
                         type="button"
@@ -432,6 +432,15 @@
                         className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-dashed border-white/20 text-white/75 hover:bg-white/[0.08] transition-colors"
                       >
                         {tr('+ Skapa eget pass', '+ Create own workout')}
+                      </button>
+                    )}
+                    {onOpenStrengthSetup && (
+                      <button
+                        type="button"
+                        onClick={onOpenStrengthSetup}
+                        className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-white/15 text-[#C8C3B9] hover:text-[#F4F1EA] hover:bg-white/[0.08] transition-colors"
+                      >
+                        {tr('⚙ Styrkeupplägg ›', '⚙ Strength setup ›')}
                       </button>
                     )}
                   </div>

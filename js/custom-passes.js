@@ -687,6 +687,42 @@
     return sanitizeSvgToDataUrl(text);
   }
 
+  function resolveProgramStrength(customPasses, plan, history) {
+    var list = Array.isArray(customPasses) ? customPasses : [];
+    var valid = list.filter(function (cp) {
+      return cp && typeof cp === 'object' && typeof cp.id === 'string' && cp.id.trim() !== '' && typeof cp.name === 'string' && cp.name.trim() !== '';
+    });
+    if (!valid.length) return null;
+
+    var pId = plan && typeof plan.primaryId === 'string' ? plan.primaryId : null;
+    var sId = plan && typeof plan.secondaryId === 'string' ? plan.secondaryId : null;
+
+    var primary = (pId && valid.find(function (cp) { return cp.id === pId; })) || valid[0];
+    var secondary = (sId && sId !== primary.id && valid.find(function (cp) { return cp.id === sId; })) || null;
+
+    if (!secondary) {
+      return { mode: 'single', primary: primary, secondary: null, next: primary, other: null };
+    }
+
+    var hist = Array.isArray(history) ? history : [];
+    var matched = null;
+    for (var i = 0; i < hist.length; i++) {
+      var h = hist[i];
+      if (!h || h.status === 'aborted') continue;
+      var isPrimary = h.customPassId === primary.id || h.name === primary.name;
+      var isSecondary = h.customPassId === secondary.id || h.name === secondary.name;
+      if (isPrimary || isSecondary) {
+        matched = isPrimary ? 'primary' : 'secondary';
+        break;
+      }
+    }
+
+    if (matched === 'primary') {
+      return { mode: 'alternate', primary: primary, secondary: secondary, next: secondary, other: primary };
+    }
+    return { mode: 'alternate', primary: primary, secondary: secondary, next: primary, other: secondary };
+  }
+
   var api = {
     AI_PROMPT: AI_PROMPT,
     AI_PROMPT_EN: AI_PROMPT_EN,
@@ -695,6 +731,7 @@
     normalizePass: normalizePass,
     parseImportedPass: parseImportedPass,
     toWorkoutSpec: toWorkoutSpec,
+    resolveProgramStrength: resolveProgramStrength,
     createEmptyExercise: createEmptyExercise,
     getGeminiKey: getGeminiKey,
     setGeminiKey: setGeminiKey,

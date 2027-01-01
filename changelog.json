@@ -90,6 +90,14 @@
   "web": [
     {
       "date": "2027-01-01",
+      "title": "Permanent custom strength workouts (single or A/B rotation)",
+      "notes": [
+        "Added an 'Own workouts' option under Settings -> Program & strength so users can permanently use 1 fixed custom workout or alternate between 2 custom workouts (A <-> B) across CHOP, ADaPT, and Base Builder.",
+        "Added custom workout and Strength setup shortcuts across the CHOP, ADaPT, and Base Builder home cards without duplicate pills, and tracked customPassId in workout history for reliable rotation."
+      ]
+    },
+    {
+      "date": "2027-01-01",
       "title": "Exclude rehab passes from ADaPT and allow custom strength workouts",
       "notes": [
         "Stopped counting standalone rehab, mobility, and other non-program passes (such as Pass BR: Thoracic Spine) as lighter ADaPT sessions in weekly load and daily completion.",

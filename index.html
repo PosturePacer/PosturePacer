@@ -96,15 +96,15 @@
     <script defer src="js/chop-engine.js?v=5"></script>
     <script defer src="js/adapt-engine.js?v=25"></script>
     <script defer src="js/base-engine.js?v=3"></script>
-    <script defer src="js/custom-passes.js?v=14"></script>
+    <script defer src="js/custom-passes.js?v=15"></script>
     <script defer src="js/jsx-loader.js?v=1"></script>
     <script type="text/babel" src="js/ui-shared.jsx?v=41"></script>
     <script type="text/babel" src="js/ui-hr.jsx?v=20"></script>
     <script type="text/babel" src="js/ui-bike.jsx?v=3"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=45"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=53"></script>
-    <script type="text/babel" src="js/ui-chop.jsx?v=70"></script>
-    <script type="text/babel" src="js/ui-base.jsx?v=5"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=54"></script>
+    <script type="text/babel" src="js/ui-chop.jsx?v=71"></script>
+    <script type="text/babel" src="js/ui-base.jsx?v=6"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=9"></script>
     <script type="text/babel" src="js/ui-breathing-shared.jsx?v=1"></script>
     <script type="text/babel" src="js/ui-breathing-pacer.jsx?v=1"></script>
@@ -569,6 +569,7 @@
               cirkelRounds: 5,
               chopRest: { setRest: 30, exRest: 45, sideRest: 30 },
               chopStrengthMode: 'protocol',
+              customStrengthPlan: { primaryId: null, secondaryId: null },
               chopSkipped: {},
               homePassVisibility: {},
               groinPrep: { ...window.GroinPrep.defaults },
@@ -597,6 +598,11 @@
             merged.chopRest = { ...defaultSettings.chopRest, ...(isPlainObj(s.chopRest) ? s.chopRest : {}) };
             merged.groinPrep = { ...defaultSettings.groinPrep, ...(isPlainObj(s.groinPrep) ? s.groinPrep : {}) };
             merged.cardioChoice = { ...defaultSettings.cardioChoice, ...(isPlainObj(s.cardioChoice) ? s.cardioChoice : {}) };
+            const csp = isPlainObj(s.customStrengthPlan) ? s.customStrengthPlan : {};
+            merged.customStrengthPlan = {
+              primaryId: typeof csp.primaryId === 'string' && csp.primaryId ? csp.primaryId : null,
+              secondaryId: typeof csp.secondaryId === 'string' && csp.secondaryId ? csp.secondaryId : null
+            };
             merged.dismissedSeatedMilestones = isPlainObj(s.dismissedSeatedMilestones) ? s.dismissedSeatedMilestones : {};
             merged.dismissedStandingPrompt = isPlainObj(s.dismissedStandingPrompt) ? s.dismissedStandingPrompt : {};
             merged.chopSkipped = isPlainObj(s.chopSkipped) ? s.chopSkipped : {};
@@ -953,7 +959,8 @@
                 dayIdx: null,
                 stretch: false,
                 saved: false,
-                ...(opts && opts.countAsAdaptStrength ? { countAsAdaptStrength: true } : {})
+                customPassId: customPass.id,
+                ...(opts && (opts.countAsProgramStrength || opts.countAsAdaptStrength) ? { countAsProgramStrength: true } : {})
               };
               setActivePassIds(spec.ids);
               setActivePassName(spec.pass.name);
@@ -979,6 +986,18 @@
               if (save(next, null)) { setSettings(next); setEditingCustomPass(null); setView(customPassReturnView); }
               return;
             }
+            const curPlan = settings.customStrengthPlan || { primaryId: null, secondaryId: null };
+            const primaryValid = curPlan.primaryId && nextList.some(p => p && p.id === curPlan.primaryId);
+            if (settings.chopStrengthMode === 'custom' && !primaryValid) {
+              const nextPlan = { primaryId: pass.id, secondaryId: curPlan.secondaryId && curPlan.secondaryId !== pass.id ? curPlan.secondaryId : null };
+              const next = { ...settings, customPasses: nextList, customStrengthPlan: nextPlan };
+              if (save(next, null)) {
+                setSettings(next);
+                setEditingCustomPass(null);
+                setView(customPassReturnView);
+              }
+              return;
+            }
             if (persistSetting('customPasses', nextList)) {
               setEditingCustomPass(null);
               setView(customPassReturnView);
@@ -991,7 +1010,32 @@
             const nextVis = { ...(settings.homePassVisibility || {}) };
             delete nextVis[passId];
             const nextWarmup = settings.preCardioWarmup === `custom:${passId}` ? 'none' : settings.preCardioWarmup;
-            const next = { ...settings, customPasses: nextList, homePassVisibility: nextVis, preCardioWarmup: nextWarmup, personalWarmupId: settings.personalWarmupId === passId ? null : settings.personalWarmupId };
+            const curPlan = settings.customStrengthPlan || { primaryId: null, secondaryId: null };
+            let nextPrimary = curPlan.primaryId === passId ? null : curPlan.primaryId;
+            let nextSecondary = curPlan.secondaryId === passId ? null : curPlan.secondaryId;
+            if (!nextPrimary && nextSecondary) {
+              nextPrimary = nextSecondary;
+              nextSecondary = null;
+            }
+            if (nextPrimary && !nextList.some(p => p && p.id === nextPrimary)) nextPrimary = null;
+            if (nextSecondary && (!nextList.some(p => p && p.id === nextSecondary) || nextSecondary === nextPrimary)) nextSecondary = null;
+            let nextMode = settings.chopStrengthMode;
+            if (nextMode === 'custom') {
+              if (!nextList.length) {
+                nextMode = 'protocol';
+              } else if (!nextPrimary) {
+                nextPrimary = nextList[0].id;
+              }
+            }
+            const next = {
+              ...settings,
+              customPasses: nextList,
+              homePassVisibility: nextVis,
+              preCardioWarmup: nextWarmup,
+              personalWarmupId: settings.personalWarmupId === passId ? null : settings.personalWarmupId,
+              chopStrengthMode: nextMode,
+              customStrengthPlan: { primaryId: nextPrimary, secondaryId: nextSecondary }
+            };
             if (save(next, null)) {
               setSettings(next);
               setEditingCustomPass(null);
@@ -1042,6 +1086,7 @@
               performedIds,
               level: settings.level,
               levelMax: POTS.MAX_LEVEL,
+              ...(session.customPassId ? { customPassId: session.customPassId } : {}),
               ...(meta?.minutes != null ? { minutes: meta.minutes } : {}),
               ...(meta?.hrLogId ? { hrLogId: meta.hrLogId } : {}),
               ...(meta?.avgHr != null ? { avgHr: meta.avgHr } : {}),
@@ -1059,11 +1104,18 @@
             setSettings(next);
             const donePass = POTS.getPassByName(activePassName);
             const isCustomPass = !donePass && (settings.customPasses || []).some(cp => cp && cp.name === activePassName);
-            const countsAsProgramStrength = activeProgram === 'adapt'
-              ? !!(donePass?.countsAsChopStrength || (session.countAsAdaptStrength && !isCardioReturn))
-              : activeProgram === 'base'
-                ? !!(donePass?.countsAsChopStrength || (isCustomPass && !isCardioReturn))
-                : !!donePass?.countsAsChopStrength;
+            const customStrengthResolved = (settings.chopStrengthMode === 'custom' && window.CustomPasses && window.CustomPasses.resolveProgramStrength)
+              ? window.CustomPasses.resolveProgramStrength(settings.customPasses || [], settings.customStrengthPlan, settings.workoutHistory || [])
+              : null;
+            const isAssignedCustomStrength = !!(customStrengthResolved && (
+              (session.customPassId && (session.customPassId === customStrengthResolved.primary.id || (customStrengthResolved.secondary && session.customPassId === customStrengthResolved.secondary.id))) ||
+              activePassName === customStrengthResolved.primary.name ||
+              (customStrengthResolved.secondary && activePassName === customStrengthResolved.secondary.name)
+            ));
+            const customCountsAsProgram = !isCardioReturn && !!(session.countAsProgramStrength || session.countAsAdaptStrength || isAssignedCustomStrength);
+            const countsAsProgramStrength = activeProgram === 'base'
+              ? !!(donePass?.countsAsChopStrength || customCountsAsProgram || (isCustomPass && !isCardioReturn))
+              : !!(donePass?.countsAsChopStrength || customCountsAsProgram);
             if (countsAsProgramStrength) {
               if (activeProgram === 'adapt') {
                 if (adapt.state.started) {
@@ -1574,27 +1626,57 @@
               ? tr('Kroppsvikt', 'Bodyweight')
               : tr('Band & hantlar', 'Bands & dumbbells');
           };
-          const nextStrengthId = isStandingTrack
+          const defaultNextStrengthId = isStandingTrack
             ? POTS.nextStandingStrengthId(history, activeStrengthMode)
             : POTS.nextChopStrengthId(history, activeStrengthMode);
+          const customStrengthResolved = (activeStrengthMode === 'custom' && window.CustomPasses && window.CustomPasses.resolveProgramStrength)
+            ? window.CustomPasses.resolveProgramStrength(settings.customPasses || [], settings.customStrengthPlan, history)
+            : null;
           const altStrength = isStandingTrack
-            ? POTS.altStandingStrengthIds(nextStrengthId)
-            : POTS.altChopStrengthIds(nextStrengthId);
+            ? POTS.altStandingStrengthIds(defaultNextStrengthId)
+            : POTS.altChopStrengthIds(defaultNextStrengthId);
           const pass2Def = POTS.getPassById('pass2');
           const gentleStrengthPlan = (activeProgram === 'adapt' && window.AdaptEngine && window.AdaptEngine.buildGentleStrengthPlan)
-            ? window.AdaptEngine.buildGentleStrengthPlan(nextStrengthId, exercises, settings, POTS)
+            ? window.AdaptEngine.buildGentleStrengthPlan(defaultNextStrengthId, exercises, settings, POTS)
             : null;
-          const strengthInfo = {
-            level: settings.level,
-            isStandingTrack,
-            canStand,
-            gentleMinutes: gentleStrengthPlan ? gentleStrengthPlan.minutes : null,
-            next: { id: nextStrengthId, label: strengthLabel(nextStrengthId), trackLabel: strengthTrackLabel(nextStrengthId), minutes: passMinutes(POTS.getPassById(nextStrengthId)) },
-            sameSlot: { id: altStrength.sameSlotId, label: strengthLabel(altStrength.sameSlotId) },
-            otherSlot: { id: altStrength.otherSlotId, label: strengthLabel(altStrength.otherSlotId) },
-            other: { id: altStrength.otherSlotId, label: strengthLabel(altStrength.otherSlotId) },
-            showPass2: POTS.isPassAvailable(pass2Def) && !POTS.isPassRemoved(pass2Def, settings)
-          };
+          let customNextMinutes = 20;
+          if (customStrengthResolved) {
+            try {
+              customNextMinutes = window.CustomPasses.toWorkoutSpec(customStrengthResolved.next).estimatedMinutes;
+            } catch (e) {}
+          }
+          const strengthInfo = customStrengthResolved
+            ? {
+                isCustomMode: true,
+                level: null,
+                isStandingTrack: false,
+                canStand: false,
+                gentleMinutes: gentleStrengthPlan ? gentleStrengthPlan.minutes : null,
+                next: {
+                  id: customStrengthResolved.next.id,
+                  label: customStrengthResolved.next.name,
+                  trackLabel: customStrengthResolved.secondary
+                    ? tr('Eget pass · A ↔ B', 'Own workout · A ↔ B')
+                    : tr('Eget pass · Varje gång', 'Own workout · Every time'),
+                  minutes: customNextMinutes
+                },
+                sameSlot: null,
+                otherSlot: customStrengthResolved.other ? { id: customStrengthResolved.other.id, label: customStrengthResolved.other.name } : null,
+                other: customStrengthResolved.other ? { id: customStrengthResolved.other.id, label: customStrengthResolved.other.name } : null,
+                showPass2: false
+              }
+            : {
+                isCustomMode: false,
+                level: settings.level,
+                isStandingTrack,
+                canStand,
+                gentleMinutes: gentleStrengthPlan ? gentleStrengthPlan.minutes : null,
+                next: { id: defaultNextStrengthId, label: strengthLabel(defaultNextStrengthId), trackLabel: strengthTrackLabel(defaultNextStrengthId), minutes: passMinutes(POTS.getPassById(defaultNextStrengthId)) },
+                sameSlot: { id: altStrength.sameSlotId, label: strengthLabel(altStrength.sameSlotId) },
+                otherSlot: { id: altStrength.otherSlotId, label: strengthLabel(altStrength.otherSlotId) },
+                other: { id: altStrength.otherSlotId, label: strengthLabel(altStrength.otherSlotId) },
+                showPass2: POTS.isPassAvailable(pass2Def) && !POTS.isPassRemoved(pass2Def, settings)
+              };
           const adaptRecentHistory = (activeProgram === 'adapt' || view === 'adapt_program')
             ? (history || []).slice(0, 60).map(h => {
                 if (!h || !h.date || h.status === 'aborted') return null;
@@ -1605,17 +1687,30 @@
                 if (isCardio) return { date: localDate, type: 'cardio' };
                 const p = h.name ? POTS.getPassByName(h.name) : null;
                 if (p && p.countsAsChopStrength) return { date: localDate, type: 'strength' };
+                if (customStrengthResolved && (
+                  (h.customPassId && (h.customPassId === customStrengthResolved.primary.id || (customStrengthResolved.secondary && h.customPassId === customStrengthResolved.secondary.id))) ||
+                  h.name === customStrengthResolved.primary.name ||
+                  (customStrengthResolved.secondary && h.name === customStrengthResolved.secondary.name)
+                )) {
+                  return { date: localDate, type: 'strength' };
+                }
                 return null;
               }).filter(Boolean)
             : null;
           const startPassById = (id, returnTo = null) => {
+            const cp = (settings.customPasses || []).find(item => item && item.id === id);
+            if (cp) {
+              startCustomPass(cp, returnTo, { countAsProgramStrength: true });
+              return;
+            }
             const p = POTS.getPassById(id);
             if (!p) return;
             handleStartWorkout(() => POTS.passIds(p, settings), p.name, returnTo);
           };
           const startGentleStrength = (id) => {
+            const passId = (id && POTS.getPassById(id)) ? id : defaultNextStrengthId;
             const plan = (window.AdaptEngine && window.AdaptEngine.buildGentleStrengthPlan)
-              ? window.AdaptEngine.buildGentleStrengthPlan(id || nextStrengthId, exercises, settings, POTS)
+              ? window.AdaptEngine.buildGentleStrengthPlan(passId, exercises, settings, POTS)
               : null;
             if (!plan || !plan.ids.length) {
               setToastMessage(tr("Alla övningar i passet är bortfiltrerade (se Inställningar).", "All exercises in this workout are filtered out (see Settings)."));
@@ -1798,8 +1893,9 @@
                           onStartStrength={startPassById}
                           onStartGentleStrength={startGentleStrength}
                           customPasses={settings.customPasses || []}
-                          onStartCustomStrength={cp => startCustomPass(cp, null, { countAsAdaptStrength: true })}
+                          onStartCustomStrength={cp => startCustomPass(cp, null, { countAsProgramStrength: true })}
                           onCreateCustomPass={() => openCustomPassBuilder(null, 'home')}
+                          onOpenStrengthSetup={() => openSettingsSection('program')}
                           onChangeLevel={setLevelValue}
                           strength={strengthInfo}
                           onContinueBase={() => { if (!base.state.started) base.actions.start(6); switchProgram('base'); }}
@@ -1818,8 +1914,9 @@
                           onStartCardio={startBaseCardio}
                           onStartStrength={startPassById}
                           customPasses={settings.customPasses || []}
-                          onStartCustomPass={cp => startCustomPass(cp)}
+                          onStartCustomPass={cp => startCustomPass(cp, null, { countAsProgramStrength: true })}
                           onCreateCustomPass={() => openCustomPassBuilder(null, 'home')}
+                          onOpenStrengthSetup={() => openSettingsSection('program')}
                           onChangeLevel={setLevelValue}
                           strength={strengthInfo}
                           onToggleStandingTrack={toggleStandingTrack}
@@ -1838,6 +1935,10 @@
                           onOpenProgram={() => setView('chop_program')}
                           onStartCardio={startChopCardio}
                           onStartStrength={startPassById}
+                          customPasses={settings.customPasses || []}
+                          onStartCustomStrength={cp => startCustomPass(cp, null, { countAsProgramStrength: true })}
+                          onCreateCustomPass={() => openCustomPassBuilder(null, 'home')}
+                          onOpenStrengthSetup={() => openSettingsSection('program')}
                           onOpenZones={() => openSettingsSection('program', { openZones: true })}
                           onChangeLevel={setLevelValue}
                           strength={strengthInfo}
@@ -2244,131 +2345,248 @@
                     </button>
                   );
 
-                  const strengthConfigCard = (
-                    <section className="nordic-card p-4 sm:p-5 rounded-[22px] flex flex-col gap-4">
-                      <div className="space-y-2">
-                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Styrkeupplägg', 'Strength setup')}</div>
-                        <div className="grid grid-cols-3 gap-1.5" role="radiogroup" aria-label={tr('Styrkeupplägg', 'Strength setup')}>
-                          {[
-                            { id: 'protocol', label: tr('Kroppsvikt', 'Bodyweight'), sub: tr('Golv & stol', 'Floor & chair') },
-                            { id: 'equipment', label: tr('Band & hantlar', 'Gear'), sub: tr('Hemma', 'Home') },
-                            { id: 'mix', label: tr('Mixa båda', 'Mix both'), sub: 'A → B' }
-                          ].map(opt => {
-                            const active = activeStrengthMode === opt.id;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                role="radio"
-                                aria-checked={active}
-                                onClick={() => updateSetting('chopStrengthMode', opt.id)}
-                                className={`py-2.5 px-2 rounded-[14px] border text-center transition-all active:scale-[0.98] ${
-                                  active
-                                    ? 'bg-violet-500/20 border-violet-400/50 text-violet-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
-                                    : 'bg-white/[0.04] border-white/10 pt-ink-2 hover:bg-white/[0.08]'
-                                }`}
-                              >
-                                <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
-                                <div className="text-[9.5px] opacity-70 mt-0.5 leading-tight">{opt.sub}</div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className="text-[11px] pt-ink-3 leading-relaxed">
-                          {activeStrengthMode === 'protocol' && tr('Kroppsvikt A/B: övningar utan redskap (matta, kudde & stol).', 'Bodyweight A/B: workouts with no gear (mat, pillow & chair).')}
-                          {activeStrengthMode === 'equipment' && tr('Redskap A/B: hemmaövningar med långt gummiband, loopband och hantlar.', 'Equipment A/B: home workouts with a long resistance band, loop band, and dumbbells.')}
-                          {activeStrengthMode === 'mix' && tr('Växlar Kroppsvikt A → Kroppsvikt B → Redskap A → Redskap B. Du kan alltid byta på startsidan.', 'Rotates Bodyweight A → Bodyweight B → Equipment A → Equipment B. Swap anytime on the home card.')}
-                        </p>
-                      </div>
+                  const strengthConfigCard = (() => {
+                    const savedCustomPasses = Array.isArray(settings.customPasses)
+                      ? settings.customPasses.filter(cp => cp && typeof cp.id === 'string' && cp.id && typeof cp.name === 'string' && cp.name)
+                      : [];
+                    const curCustomPlan = settings.customStrengthPlan || { primaryId: null, secondaryId: null };
+                    const selectedPrimary = savedCustomPasses.find(cp => cp.id === curCustomPlan.primaryId) || savedCustomPasses[0] || null;
+                    const selectedPrimaryId = selectedPrimary ? selectedPrimary.id : '';
+                    const secondaryOptions = savedCustomPasses.filter(cp => cp.id !== selectedPrimaryId);
+                    const selectedSecondary = (curCustomPlan.secondaryId && curCustomPlan.secondaryId !== selectedPrimaryId)
+                      ? (secondaryOptions.find(cp => cp.id === curCustomPlan.secondaryId) || null)
+                      : null;
+                    const selectedSecondaryId = selectedSecondary ? selectedSecondary.id : '';
 
-                      <div className="space-y-2 border-t border-white/10 pt-3">
-                        <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Styrkeposition', 'Strength posture')}</div>
-                        <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={tr('Styrkeposition', 'Strength posture')}>
-                          {[
-                            { id: 'floor', label: tr('Golv & sittande', 'Floor & seated'), sub: tr('Låg gravitation', 'Low gravity') },
-                            { id: 'standing', label: tr('Stående & bål', 'Standing & core'), sub: canStand ? tr('Stående först', 'Standing first') : tr('Stående avstängt', 'Standing off') }
-                          ].map(opt => {
-                            const active = opt.id === 'standing' ? isStandingTrack : !isStandingTrack;
-                            const disabled = opt.id === 'standing' && !canStand;
-                            return (
-                              <button
-                                key={opt.id}
-                                type="button"
-                                role="radio"
-                                disabled={disabled}
-                                aria-checked={active}
-                                onClick={() => {
-                                  const key = activeProgram === 'base' ? 'baseStrengthTrack' : 'strengthPostureTrack';
-                                  updateSetting(key, opt.id);
-                                }}
-                                className={`py-2.5 px-2 rounded-[14px] border text-center transition-all active:scale-[0.98] ${
-                                  active
-                                    ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
-                                    : disabled
-                                      ? 'bg-white/[0.02] border-white/[0.06] text-white/30 cursor-not-allowed'
+                    return (
+                      <section className="nordic-card p-4 sm:p-5 rounded-[22px] flex flex-col gap-4">
+                        <div className="space-y-2">
+                          <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Styrkeupplägg', 'Strength setup')}</div>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="radiogroup" aria-label={tr('Styrkeupplägg', 'Strength setup')}>
+                            {[
+                              { id: 'protocol', label: tr('Kroppsvikt', 'Bodyweight'), sub: tr('Golv & stol', 'Floor & chair') },
+                              { id: 'equipment', label: tr('Band & hantlar', 'Gear'), sub: tr('Hemma', 'Home') },
+                              { id: 'mix', label: tr('Mixa båda', 'Mix both'), sub: 'A → B' },
+                              { id: 'custom', label: tr('Egna pass', 'Own workouts'), sub: tr('1 eller 2 pass', '1 or 2 workouts') }
+                            ].map(opt => {
+                              const active = activeStrengthMode === opt.id;
+                              return (
+                                <button
+                                  key={opt.id}
+                                  type="button"
+                                  role="radio"
+                                  aria-checked={active}
+                                  onClick={() => {
+                                    if (opt.id === 'custom' && !curCustomPlan.primaryId && savedCustomPasses.length > 0) {
+                                      const next = {
+                                        ...settings,
+                                        chopStrengthMode: 'custom',
+                                        customStrengthPlan: { primaryId: savedCustomPasses[0].id, secondaryId: null }
+                                      };
+                                      if (save(next, null)) setSettings(next);
+                                      return;
+                                    }
+                                    updateSetting('chopStrengthMode', opt.id);
+                                  }}
+                                  className={`py-2.5 px-2 rounded-[14px] border text-center transition-all active:scale-[0.98] ${
+                                    active
+                                      ? 'bg-violet-500/20 border-violet-400/50 text-violet-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
                                       : 'bg-white/[0.04] border-white/10 pt-ink-2 hover:bg-white/[0.08]'
-                                }`}
-                              >
-                                <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
-                                <div className="text-[9.5px] opacity-70 mt-0.5 leading-tight">{opt.sub}</div>
-                              </button>
-                            );
-                          })}
-                        </div>
-                        <p className="text-[11px] pt-ink-3 leading-relaxed">
-                          {isStandingTrack
-                            ? tr('Stående A/B kör alla stående övningar först och avslutar med bål på golvet. Byt tillbaka hit eller på startsidan när du vill.', 'Standing A/B runs all standing moves first and finishes with core on the floor. Switch back here or on the home card anytime.')
-                            : tr('Golv & sittande är standard för CHOP/ADaPT. Stående A/B är valfritt när du känner dig redo (standard i Basbyggare).', 'Floor & seated is default for CHOP/ADaPT. Standing A/B is opt-in whenever you feel ready (default in Base Builder).')}
-                        </p>
-                      </div>
-
-                      <StrengthLevelSlider
-                        level={settings.level}
-                        onChange={setLevelValue}
-                        nextLabel={strengthInfo.next.label}
-                        nextMinutes={strengthInfo.next.minutes}
-                      />
-
-                      <div className="divide-y divide-white/[0.07] border-t border-white/[0.07] -mx-4 sm:-mx-5 px-4 sm:px-5 pt-1">
-                        <details className="py-3">
-                          <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold pt-ink">{tr('Vilotider (programstyrka)', 'Rest timers (program strength)')}</span>
-                            <span className="text-[11px] pt-ink-3 tabular-nums">{settings.chopRest.setRest}s · {settings.chopRest.exRest}s · {settings.chopRest.sideRest}s ▾</span>
-                          </summary>
-                          <div className="mt-3 space-y-2.5">
-                            <SettingNumberRow nested label={tr("Vila mellan set", "Rest between sets")} value={settings.chopRest.setRest} onChange={(val) => updateSetting('chopRest', { ...settings.chopRest, setRest: val })} />
-                            <SettingNumberRow nested label={tr("Vila mellan övningar", "Rest between exercises")} value={settings.chopRest.exRest} onChange={(val) => updateSetting('chopRest', { ...settings.chopRest, exRest: val })} />
-                            <SettingNumberRow nested label={tr("Sidbyte (vänster/höger)", "Side switch (left/right)")} value={settings.chopRest.sideRest} onChange={(val) => updateSetting('chopRest', { ...settings.chopRest, sideRest: val })} />
+                                  }`}
+                                >
+                                  <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
+                                  <div className="text-[9.5px] opacity-70 mt-0.5 leading-tight">{opt.sub}</div>
+                                </button>
+                              );
+                            })}
                           </div>
-                        </details>
+                          <p className="text-[11px] pt-ink-3 leading-relaxed">
+                            {activeStrengthMode === 'protocol' && tr('Kroppsvikt A/B: övningar utan redskap (matta, kudde & stol).', 'Bodyweight A/B: workouts with no gear (mat, pillow & chair).')}
+                            {activeStrengthMode === 'equipment' && tr('Redskap A/B: hemmaövningar med långt gummiband, loopband och hantlar.', 'Equipment A/B: home workouts with a long resistance band, loop band, and dumbbells.')}
+                            {activeStrengthMode === 'mix' && tr('Växlar Kroppsvikt A → Kroppsvikt B → Redskap A → Redskap B. Du kan alltid byta på startsidan.', 'Rotates Bodyweight A → Bodyweight B → Equipment A → Equipment B. Swap anytime on the home card.')}
+                            {activeStrengthMode === 'custom' && tr('Använd 1 fast eget pass eller växla automatiskt mellan 2 egna pass (A ↔ B) i CHOP, ADaPT och Basbyggare.', 'Use 1 fixed custom workout or alternate automatically between 2 custom workouts (A ↔ B) in CHOP, ADaPT, and Base Builder.')}
+                          </p>
+                        </div>
 
-                        <details className="pt-3 pb-1">
-                          <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold pt-ink">{tr('Övningar som ingår', 'Included exercises')}</span>
-                            <span className="text-[11px] pt-ink-3 tabular-nums">{activeChopExercises}/{totalChopExercises} ▾</span>
-                          </summary>
-                          <div className="mt-3 space-y-2.5">
-                            {chopSkipGroups.map(group => (
-                              <div key={group.key} className="space-y-2">
-                                {chopSkipGroups.length > 1 && (
-                                  <div className="text-[10px] font-bold uppercase tracking-wider text-violet-300/80 pt-1">{group.title}</div>
+                        {activeStrengthMode === 'custom' ? (
+                          <div className="space-y-3 border-t border-white/10 pt-3">
+                            {savedCustomPasses.length === 0 ? (
+                              <div className="rounded-[16px] bg-white/[0.04] border border-white/10 p-3.5 space-y-2.5">
+                                <p className="text-[11.5px] pt-ink-2 leading-relaxed">
+                                  {tr(
+                                    'Du har inga egna pass än. Skapa ett eller två egna styrkepass för att använda dem som fast styrkeupplägg i alla program.',
+                                    'You do not have any custom workouts yet. Create one or two custom strength workouts to use them permanently across all programs.'
+                                  )}
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => openCustomPassBuilder(null, 'settings')}
+                                  className="px-3.5 py-2 rounded-[12px] text-[11.5px] font-semibold bg-violet-500/20 border border-violet-400/40 text-violet-100 hover:bg-violet-500/30 transition-colors"
+                                >
+                                  {tr('+ Skapa eget pass', '+ Create own workout')}
+                                </button>
+                              </div>
+                            ) : (
+                              <>
+                                <div className="space-y-1.5">
+                                  <label htmlFor="custom-strength-primary" className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">
+                                    {tr('Pass A (huvudpass)', 'Workout A (primary)')}
+                                  </label>
+                                  <select
+                                    id="custom-strength-primary"
+                                    value={selectedPrimaryId}
+                                    onChange={(e) => {
+                                      const nextPrimary = e.target.value || null;
+                                      const nextSecondary = selectedSecondaryId && selectedSecondaryId !== nextPrimary ? selectedSecondaryId : null;
+                                      updateSetting('customStrengthPlan', { primaryId: nextPrimary, secondaryId: nextSecondary });
+                                    }}
+                                    className="w-full rounded-[12px] bg-slate-950/70 border border-white/15 px-3 py-2.5 text-[12.5px] font-medium text-[#F4F1EA] focus:outline-none focus:border-violet-400/60"
+                                  >
+                                    {savedCustomPasses.map(cp => (
+                                      <option key={cp.id} value={cp.id}>{cp.name}</option>
+                                    ))}
+                                  </select>
+                                </div>
+
+                                <div className="space-y-1.5">
+                                  <label htmlFor="custom-strength-secondary" className="block text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">
+                                    {tr('Pass B (valfritt · växla A ↔ B)', 'Workout B (optional · alternate A ↔ B)')}
+                                  </label>
+                                  <select
+                                    id="custom-strength-secondary"
+                                    value={selectedSecondaryId}
+                                    onChange={(e) => {
+                                      const nextSecondary = e.target.value || null;
+                                      updateSetting('customStrengthPlan', { primaryId: selectedPrimaryId || null, secondaryId: nextSecondary });
+                                    }}
+                                    className="w-full rounded-[12px] bg-slate-950/70 border border-white/15 px-3 py-2.5 text-[12.5px] font-medium text-[#F4F1EA] focus:outline-none focus:border-violet-400/60"
+                                  >
+                                    <option value="">{tr('Inget — kör samma pass varje gång', 'None — same workout every time')}</option>
+                                    {secondaryOptions.map(cp => (
+                                      <option key={cp.id} value={cp.id}>{cp.name}</option>
+                                    ))}
+                                  </select>
+                                </div>
+
+                                {selectedPrimary && (
+                                  <div className="rounded-[12px] bg-white/[0.04] border border-white/[0.08] px-3 py-2 text-[11px] text-[#DCEFE3] leading-snug">
+                                    {selectedSecondary
+                                      ? tr(`Växlar A ↔ B: ${selectedPrimary.name} · ${selectedSecondary.name}`, `Alternates A ↔ B: ${selectedPrimary.name} · ${selectedSecondary.name}`)
+                                      : tr(`Kör alltid: ${selectedPrimary.name}`, `Always runs: ${selectedPrimary.name}`)}
+                                  </div>
                                 )}
-                                {group.items.map(o => {
-                                  const on = !(settings.chopSkipped || {})[o.key];
+
+                                <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => openCustomPassBuilder(null, 'settings')}
+                                    className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-dashed border-white/20 text-white/80 hover:bg-white/[0.08] transition-colors"
+                                  >
+                                    {tr('+ Skapa nytt eget pass', '+ Create new own workout')}
+                                  </button>
+                                </div>
+                              </>
+                            )}
+                            <p className="text-[11px] pt-ink-3 leading-relaxed border-t border-white/[0.07] pt-2.5">
+                              {tr(
+                                'Egna pass använder sina egna övningar, set, repetitioner och vilotider. Du redigerar dem i passbyggaren.',
+                                'Custom workouts use their own exercises, sets, reps, and rest timers. Edit them in the workout builder.'
+                              )}
+                            </p>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="space-y-2 border-t border-white/10 pt-3">
+                              <div className="text-[10.5px] font-semibold uppercase tracking-[0.12em] pt-ink-2">{tr('Styrkeposition', 'Strength posture')}</div>
+                              <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={tr('Styrkeposition', 'Strength posture')}>
+                                {[
+                                  { id: 'floor', label: tr('Golv & sittande', 'Floor & seated'), sub: tr('Låg gravitation', 'Low gravity') },
+                                  { id: 'standing', label: tr('Stående & bål', 'Standing & core'), sub: canStand ? tr('Stående först', 'Standing first') : tr('Stående avstängt', 'Standing off') }
+                                ].map(opt => {
+                                  const active = opt.id === 'standing' ? isStandingTrack : !isStandingTrack;
+                                  const disabled = opt.id === 'standing' && !canStand;
                                   return (
-                                    <div key={o.key} className="flex justify-between items-center gap-3">
-                                      <span className="text-xs sm:text-sm pt-ink">{o.label}</span>
-                                      {renderSwitch(on, () => updateSetting('chopSkipped', { ...(settings.chopSkipped || {}), [o.key]: on }), o.label)}
-                                    </div>
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      role="radio"
+                                      disabled={disabled}
+                                      aria-checked={active}
+                                      onClick={() => {
+                                        const key = activeProgram === 'base' ? 'baseStrengthTrack' : 'strengthPostureTrack';
+                                        updateSetting(key, opt.id);
+                                      }}
+                                      className={`py-2.5 px-2 rounded-[14px] border text-center transition-all active:scale-[0.98] ${
+                                        active
+                                          ? 'bg-amber-400/20 border-amber-300/50 text-amber-100'
+                                          : disabled
+                                            ? 'bg-white/[0.02] border-white/[0.06] text-white/30 cursor-not-allowed'
+                                            : 'bg-white/[0.04] border-white/10 pt-ink-2 hover:bg-white/[0.08]'
+                                      }`}
+                                    >
+                                      <div className="text-[11px] font-bold leading-tight">{opt.label}</div>
+                                      <div className="text-[9.5px] opacity-70 mt-0.5 leading-tight">{opt.sub}</div>
+                                    </button>
                                   );
                                 })}
                               </div>
-                            ))}
-                          </div>
-                        </details>
-                      </div>
-                    </section>
-                  );
+                              <p className="text-[11px] pt-ink-3 leading-relaxed">
+                                {isStandingTrack
+                                  ? tr('Stående A/B kör alla stående övningar först och avslutar med bål på golvet. Byt tillbaka hit eller på startsidan när du vill.', 'Standing A/B runs all standing moves first and finishes with core on the floor. Switch back here or on the home card anytime.')
+                                  : tr('Golv & sittande är standard för CHOP/ADaPT. Stående A/B är valfritt när du känner dig redo (standard i Basbyggare).', 'Floor & seated is default for CHOP/ADaPT. Standing A/B is opt-in whenever you feel ready (default in Base Builder).')}
+                              </p>
+                            </div>
+
+                            <StrengthLevelSlider
+                              level={settings.level}
+                              onChange={setLevelValue}
+                              nextLabel={strengthInfo.next.label}
+                              nextMinutes={strengthInfo.next.minutes}
+                            />
+
+                            <div className="divide-y divide-white/[0.07] border-t border-white/[0.07] -mx-4 sm:-mx-5 px-4 sm:px-5 pt-1">
+                              <details className="py-3">
+                                <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold pt-ink">{tr('Vilotider (programstyrka)', 'Rest timers (program strength)')}</span>
+                                  <span className="text-[11px] pt-ink-3 tabular-nums">{settings.chopRest.setRest}s · {settings.chopRest.exRest}s · {settings.chopRest.sideRest}s ▾</span>
+                                </summary>
+                                <div className="mt-3 space-y-2.5">
+                                  <SettingNumberRow nested label={tr("Vila mellan set", "Rest between sets")} value={settings.chopRest.setRest} onChange={(val) => updateSetting('chopRest', { ...settings.chopRest, setRest: val })} />
+                                  <SettingNumberRow nested label={tr("Vila mellan övningar", "Rest between exercises")} value={settings.chopRest.exRest} onChange={(val) => updateSetting('chopRest', { ...settings.chopRest, exRest: val })} />
+                                  <SettingNumberRow nested label={tr("Sidbyte (vänster/höger)", "Side switch (left/right)")} value={settings.chopRest.sideRest} onChange={(val) => updateSetting('chopRest', { ...settings.chopRest, sideRest: val })} />
+                                </div>
+                              </details>
+
+                              <details className="pt-3 pb-1">
+                                <summary className="cursor-pointer list-none flex items-center justify-between gap-2">
+                                  <span className="text-xs font-semibold pt-ink">{tr('Övningar som ingår', 'Included exercises')}</span>
+                                  <span className="text-[11px] pt-ink-3 tabular-nums">{activeChopExercises}/{totalChopExercises} ▾</span>
+                                </summary>
+                                <div className="mt-3 space-y-2.5">
+                                  {chopSkipGroups.map(group => (
+                                    <div key={group.key} className="space-y-2">
+                                      {chopSkipGroups.length > 1 && (
+                                        <div className="text-[10px] font-bold uppercase tracking-wider text-violet-300/80 pt-1">{group.title}</div>
+                                      )}
+                                      {group.items.map(o => {
+                                        const on = !(settings.chopSkipped || {})[o.key];
+                                        return (
+                                          <div key={o.key} className="flex justify-between items-center gap-3">
+                                            <span className="text-xs sm:text-sm pt-ink">{o.label}</span>
+                                            {renderSwitch(on, () => updateSetting('chopSkipped', { ...(settings.chopSkipped || {}), [o.key]: on }), o.label)}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  ))}
+                                </div>
+                              </details>
+                            </div>
+                          </>
+                        )}
+                      </section>
+                    );
+                  })();
 
                   return (
                     <div className="h-full flex flex-col p-4 sm:p-6 text-left">

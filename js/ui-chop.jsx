@@ -265,7 +265,7 @@
     return z.bpLow === d.bpLow && z.bpHigh === d.bpHigh && z.mssLow === d.mssLow && z.mssHigh === d.mssHigh && z.rpLow === d.rpLow && z.rpHigh === d.rpHigh && z.recMax === d.recMax;
   }
 
-  function ChopHomeCard({ chop, onOpenProgram, onSetup, onStartCardio, onStartStrength, onOpenZones, onChangeLevel, strength, activeProgram = 'chop', onSwitchProgram, adaptState, allowedPostures, dismissedSeatedMilestones, onEnableSeated, onDismissSeatedMilestone, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
+  function ChopHomeCard({ chop, onOpenProgram, onSetup, onStartCardio, onStartStrength, customPasses = [], onStartCustomStrength = null, onCreateCustomPass = null, onOpenStrengthSetup = null, onOpenZones, onChangeLevel, strength, activeProgram = 'chop', onSwitchProgram, adaptState, allowedPostures, dismissedSeatedMilestones, onEnableSeated, onDismissSeatedMilestone, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
     const { state, today, actions } = chop;
     const status = E.status(state, today);
     const [showAltStrength, setShowAltStrength] = useState(false);
@@ -443,6 +443,7 @@
         altStrengthItems.push({ id: 'pass2', label: 'Pass 2' });
       }
     }
+    const extraCustomPasses = (customPasses || []).filter(cp => cp && (!strength || cp.id !== strength.next.id) && !altStrengthItems.some(item => item.id === cp.id));
 
     const blockBox = (done) => hasBoth
       ? `rounded-[18px] p-3.5 ${done ? 'bg-[#88BC9E]/10' : 'bg-white/[0.04]'}`
@@ -688,7 +689,7 @@
                         </button>
                       </div>
                     )}
-                    {altStrengthItems.length > 0 && (
+                    {(altStrengthItems.length > 0 || (onStartCustomStrength && extraCustomPasses.length > 0) || onCreateCustomPass || onOpenStrengthSetup) && (
                       <div className="mt-2.5">
                         <button
                           type="button"
@@ -710,6 +711,34 @@
                                 {item.label} ›
                               </button>
                             ))}
+                            {onStartCustomStrength && extraCustomPasses.map(cp => (
+                              <button
+                                key={cp.id}
+                                type="button"
+                                onClick={() => onStartCustomStrength(cp)}
+                                className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold text-[#E8C08E] border border-[#E2AE72]/25 transition-colors"
+                              >
+                                {cp.name} ›
+                              </button>
+                            ))}
+                            {onCreateCustomPass && (
+                              <button
+                                type="button"
+                                onClick={onCreateCustomPass}
+                                className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-dashed border-white/20 text-white/75 hover:bg-white/[0.08] transition-colors"
+                              >
+                                {tr('+ Skapa eget pass', '+ Create own workout')}
+                              </button>
+                            )}
+                            {onOpenStrengthSetup && (
+                              <button
+                                type="button"
+                                onClick={onOpenStrengthSetup}
+                                className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-white/15 text-[#C8C3B9] hover:text-[#F4F1EA] hover:bg-white/[0.08] transition-colors"
+                              >
+                                {tr('⚙ Styrkeupplägg ›', '⚙ Strength setup ›')}
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
