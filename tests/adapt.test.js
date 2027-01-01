@@ -973,5 +973,130 @@ test('forecastWeek respekterar pacingMode (varannan dag), dagens klara pass och 
   assert.strictEqual(fc4.summary.active, 4); // 1 light idag + 3 pass = 4 aktiva dagar
 });
 
+test('buildScheduleWindow alignerar alltid mån–sön över 3 veckor (mån, fre, sön) utan att mutera state', () => {
+  const s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 10 }, '2026-12-28');
+  const dow = (dStr) => {
+    const p = dStr.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).getDay(); // 1 = mån, 0 = sön
+  };
+  [
+    { today: '2027-01-04', start: '2026-12-28', end: '2027-01-17' }, // måndag
+    { today: '2027-01-01', start: '2026-12-21', end: '2027-01-10' }, // fredag
+    { today: '2027-01-03', start: '2026-12-21', end: '2027-01-10' }  // söndag
+  ].forEach(({ today, start, end }) => {
+    const sw = A.buildScheduleWindow(s, today);
+    assert.strictEqual(sw.days.length, 21);
+    assert.strictEqual(sw.weeks.length, 3);
+    assert.strictEqual(sw.startDate, start);
+    assert.strictEqual(sw.endDate, end);
+    assert.strictEqual(dow(sw.days[0].date), 1, `Första dagen ska vara måndag för today=${today}`);
+    assert.strictEqual(dow(sw.days[20].date), 0, `Sista dagen ska vara söndag för today=${today}`);
+    const pastCount = sw.days.filter(d => d.isPast).length;
+    const futureCount = sw.days.filter(d => d.isFuture).length;
+    assert.ok(pastCount >= 7 && pastCount <= 13, `pastCount=${pastCount} för ${today}`);
+    assert.ok(futureCount >= 7 && futureCount <= 13, `futureCount=${futureCount} för ${today}`);
+    const fc7 = A.forecastWeek(s, today, null, 7);
+    assert.deepStrictEqual(sw.next7Summary, fc7.summary);
+  });
+  assert.strictEqual(s.log.length, 0);
+});
+
+test('buildScheduleWindow deduplicerar loggar/extraEvents, prioriterar värsta symtom och sätter displayKind', () => {
+  let s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 12 }, '2026-12-20');
+  s = A.recordSession(s, { id: 'c1', date: '2026-12-29', type: 'cardio', workMinutes: 12, symptom: 'ok' }, '2026-12-29');
+  s = A.recordSession(s, { id: 'c2', date: '2026-12-29', type: 'cardio', workMinutes: 5, symptom: 'worse' }, '2026-12-29');
+  s = A.recordSession(s, { id: 's1', date: '2026-12-29', type: 'strength', minutes: 20, symptom: 'mild' }, '2026-12-29');
+  s = A.recordSession(s, { id: 's2', date: '2026-12-30', type: 'strength', minutes: 18, symptom: 'mild' }, '2026-12-30');
+  const extras = [
+    // Samma id som adapt-loggen -> ingen dubblett, fyller i passName
+    { id: 'c1', date: '2026-12-29', type: 'cardio', name: 'ADaPT: Recumbent', minutes: 12 },
+    // Olika id men samma datum + typ som adapt-styrka -> ingen dubblett, fyller i passName
+    { id: 'hist-s2', date: '2026-12-30', type: 'strength', name: 'CHOP Styrka A', minutes: 18 },
+    // Lätt pass på egen dag
+    { id: 'l1', date: '2026-12-31', type: 'light', name: 'Rörlighet', minutes: 10 },
+    // Ren historik-kondition utan adapt-logg
+    { id: 'h-cardio', date: '2026-12-27', type: 'cardio', name: 'CHOP: Cykel', minutes: 15 }
+  ];
+  const sw = A.buildScheduleWindow(s, '2027-01-01', extras);
+  const byDate = Object.fromEntries(sw.days.map(d => [d.date, d]));
+
+  assert.strictEqual(byDate['2026-12-29'].displayKind, 'both');
+  assert.strictEqual(byDate['2026-12-29'].worstSymptom, 'worse');
+  assert.strictEqual(byDate['2026-12-29'].sessions.length, 3);
+  assert.strictEqual(byDate['2026-12-29'].sessions.find(x => x.id === 'c1').passName, 'ADaPT: Recumbent');
+
+  assert.strictEqual(byDate['2026-12-30'].displayKind, 'strength');
+  assert.strictEqual(byDate['2026-12-30'].worstSymptom, 'mild');
+  assert.strictEqual(byDate['2026-12-30'].sessions.length, 1);
+  assert.strictEqual(byDate['2026-12-30'].sessions[0].passName, 'CHOP Styrka A');
+
+  assert.strictEqual(byDate['2026-12-31'].displayKind, 'light');
+  assert.strictEqual(byDate['2026-12-31'].isPlanned, false);
+  assert.strictEqual(byDate['2026-12-27'].displayKind, 'cardio');
+  assert.strictEqual(byDate['2026-12-28'].displayKind, 'rest');
+  assert.strictEqual(byDate['2026-12-28'].isPlanned, false);
+});
+
+test('buildScheduleWindow räknar rullande 7-dagarsfönster korrekt för idag, framtid och historik', () => {
+  let s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 10 }, '2026-12-20');
+  s = A.recordSession(s, { id: 'p1', date: '2026-12-26', type: 'cardio', workMinutes: 10, symptom: 'ok' }, '2026-12-26');
+  s = A.recordSession(s, { id: 'p2', date: '2026-12-29', type: 'strength', minutes: 20, symptom: 'ok' }, '2026-12-29');
+  s = A.recordSession(s, { id: 'p3', date: '2026-12-31', type: 'cardio', workMinutes: 10, symptom: 'ok' }, '2026-12-31');
+
+  // Idag (2027-01-01) EJ klar: window7 ska matcha recommendToday exakt (räknar ej planerat pass idag)
+  const recToday = A.recommendToday(s, '2027-01-01');
+  const swOpen = A.buildScheduleWindow(s, '2027-01-01');
+  const todayOpen = swOpen.days.find(d => d.isToday);
+  assert.strictEqual(todayOpen.isPlanned, true);
+  assert.strictEqual(todayOpen.window7.includesPlanned, false);
+  assert.strictEqual(todayOpen.window7.cardio, recToday.cardioDays7);
+  assert.strictEqual(todayOpen.window7.strength, recToday.strengthDays7);
+  assert.strictEqual(todayOpen.window7.light, recToday.lightDays7);
+  assert.strictEqual(todayOpen.window7.active, recToday.activeDays7);
+
+  // Med lättare pass idag (2027-01-01): räknas in i dagens window7 och i framtida weekly_cap (5/5)
+  const extras = [{ id: 'lt-today', date: '2027-01-01', type: 'light', name: 'Stretch' }];
+  const recWithLight = A.recommendToday(s, '2027-01-01', extras);
+  const swLight = A.buildScheduleWindow(s, '2027-01-01', extras);
+  const byDate = Object.fromEntries(swLight.days.map(d => [d.date, d]));
+
+  assert.strictEqual(byDate['2027-01-01'].isPlanned, false);
+  assert.strictEqual(byDate['2027-01-01'].window7.light, recWithLight.lightDays7);
+  assert.strictEqual(byDate['2027-01-01'].window7.active, recWithLight.activeDays7);
+
+  const capDay = swLight.days.find(d => d.isFuture && d.reason === 'weekly_cap');
+  assert.ok(capDay, 'Borde hitta en framtida vilodag pga weekly_cap');
+  assert.strictEqual(capDay.window7.includesPlanned, true);
+  assert.strictEqual(capDay.window7.active, capDay.window7.activeGoal);
+  assert.strictEqual(capDay.window7.light, 1);
+
+  // Historisk dag (2026-12-30): [2026-12-24 .. 2026-12-30] -> bara p1 (cardio) och p2 (strength)
+  assert.strictEqual(byDate['2026-12-30'].window7.start, '2026-12-24');
+  assert.strictEqual(byDate['2026-12-30'].window7.end, '2026-12-30');
+  assert.strictEqual(byDate['2026-12-30'].window7.cardio, 1);
+  assert.strictEqual(byDate['2026-12-30'].window7.strength, 1);
+  assert.strictEqual(byDate['2026-12-30'].window7.active, 2);
+});
+
+test('buildScheduleWindow stöder bakåtnavigering med weekOffset och summerar loggade pass', () => {
+  let s = A.start(A.defaultState(), { stage: 2, restingHr: 74, durationMin: 10 }, '2026-12-01');
+  s = A.recordSession(s, { id: 'o1', date: '2026-12-10', type: 'cardio', workMinutes: 10, symptom: 'ok' }, '2026-12-10');
+  s = A.recordSession(s, { id: 'o2', date: '2026-12-12', type: 'strength', minutes: 20, symptom: 'ok' }, '2026-12-12');
+  const extras = [{ id: 'ol', date: '2026-12-15', type: 'light', name: 'Gång' }];
+
+  const sw0 = A.buildScheduleWindow(s, '2027-01-01', extras, { weekOffset: 0 });
+  const sw1 = A.buildScheduleWindow(s, '2027-01-01', extras, { weekOffset: -1 });
+  const sw2 = A.buildScheduleWindow(s, '2027-01-01', extras, { weekOffset: -2 });
+
+  assert.strictEqual(sw1.startDate, A.addDays(sw0.startDate, -7));
+  assert.strictEqual(sw1.endDate, A.addDays(sw0.endDate, -7));
+  assert.strictEqual(sw2.startDate, A.addDays(sw0.startDate, -14));
+  assert.strictEqual(sw2.endDate, A.addDays(sw0.endDate, -14));
+  assert.strictEqual(sw2.visibleLoggedSummary.cardio, 1);
+  assert.strictEqual(sw2.visibleLoggedSummary.strength, 1);
+  assert.strictEqual(sw2.visibleLoggedSummary.light, 1);
+  assert.strictEqual(sw2.visibleLoggedSummary.active, 3);
+});
+
 console.log(`\n${passed} lyckades, ${failed} misslyckades`);
 process.exit(failed ? 1 : 0);

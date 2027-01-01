@@ -94,7 +94,7 @@
     <script defer src="js/breathing-helpers.js?v=1"></script>
     <script defer src="js/breathing-audio.js?v=3"></script>
     <script defer src="js/chop-engine.js?v=5"></script>
-    <script defer src="js/adapt-engine.js?v=25"></script>
+    <script defer src="js/adapt-engine.js?v=26"></script>
     <script defer src="js/base-engine.js?v=3"></script>
     <script defer src="js/custom-passes.js?v=15"></script>
     <script defer src="js/jsx-loader.js?v=1"></script>
@@ -102,7 +102,7 @@
     <script type="text/babel" src="js/ui-hr.jsx?v=20"></script>
     <script type="text/babel" src="js/ui-bike.jsx?v=3"></script>
     <script type="text/babel" src="js/ui-routines.jsx?v=45"></script>
-    <script type="text/babel" src="js/ui-adapt.jsx?v=54"></script>
+    <script type="text/babel" src="js/ui-adapt.jsx?v=55"></script>
     <script type="text/babel" src="js/ui-chop.jsx?v=71"></script>
     <script type="text/babel" src="js/ui-base.jsx?v=6"></script>
     <script type="text/babel" src="js/ui-custom-passes.jsx?v=9"></script>
@@ -1678,21 +1678,22 @@
                 showPass2: POTS.isPassAvailable(pass2Def) && !POTS.isPassRemoved(pass2Def, settings)
               };
           const adaptRecentHistory = (activeProgram === 'adapt' || view === 'adapt_program')
-            ? (history || []).slice(0, 60).map(h => {
+            ? (history || []).slice(0, 150).map(h => {
                 if (!h || !h.date || h.status === 'aborted') return null;
                 const dObj = window.DayBoundary ? window.DayBoundary.shift(h.date) : new Date(h.date);
                 if (isNaN(dObj.getTime())) return null;
                 const localDate = dObj.getFullYear() + '-' + String(dObj.getMonth() + 1).padStart(2, '0') + '-' + String(dObj.getDate()).padStart(2, '0');
                 const isCardio = (h.name && (h.name.startsWith('CHOP: ') || h.name.startsWith('ADaPT: '))) || (h.activity && h.activity !== 'strength');
-                if (isCardio) return { date: localDate, type: 'cardio' };
+                const meta = { id: h.id || null, name: h.name || null, minutes: h.minutes != null ? h.minutes : null, gentle: !!h.gentle };
+                if (isCardio) return { date: localDate, type: 'cardio', ...meta };
                 const p = h.name ? POTS.getPassByName(h.name) : null;
-                if (p && p.countsAsChopStrength) return { date: localDate, type: 'strength' };
+                if (p && p.countsAsChopStrength) return { date: localDate, type: 'strength', ...meta };
                 if (customStrengthResolved && (
                   (h.customPassId && (h.customPassId === customStrengthResolved.primary.id || (customStrengthResolved.secondary && h.customPassId === customStrengthResolved.secondary.id))) ||
                   h.name === customStrengthResolved.primary.name ||
                   (customStrengthResolved.secondary && h.name === customStrengthResolved.secondary.name)
                 )) {
-                  return { date: localDate, type: 'strength' };
+                  return { date: localDate, type: 'strength', ...meta };
                 }
                 return null;
               }).filter(Boolean)

@@ -90,6 +90,15 @@
   "web": [
     {
       "date": "2027-01-01",
+      "title": "Compact 3-week ADaPT schedule & rolling 7-day window",
+      "notes": [
+        "Replaced the tall 7-day ADaPT forecast list with a compact 3-week Mon-Sun calendar showing both logged history and upcoming planned workouts, with week-by-week backward browsing and a quick Today button.",
+        "Tapping any day highlights its exact rolling 7-day window on the calendar and shows logged session details, recommendation rationale, and the 7-day load breakdown (cardio, strength, lighter sessions, and active days).",
+        "Made the 7-day progress bar on the ADaPT home card clickable to jump straight to the schedule view."
+      ]
+    },
+    {
+      "date": "2027-01-01",
       "title": "Permanent custom strength workouts (single or A/B rotation)",
       "notes": [
         "Added an 'Own workouts' option under Settings -> Program & strength so users can permanently use 1 fixed custom workout or alternate between 2 custom workouts (A <-> B) across CHOP, ADaPT, and Base Builder.",

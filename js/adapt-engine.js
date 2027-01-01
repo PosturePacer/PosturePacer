@@ -235,6 +235,11 @@
     if (!da || !db) return 0;
     return Math.round((db - da) / 86400000);
   }
+  function mondayOfWeek(s) {
+    var d = parseDate(s) || new Date();
+    var dow = (d.getDay() + 6) % 7;
+    return addDays(toDateStr(d), -dow);
+  }
 
   function clampInt(v, lo, hi, fallback) {
     var n = Math.round(Number(v));
@@ -1626,7 +1631,9 @@
         microPreset: s.microPreset || null,
         cardioDays7: rec.cardioDays7,
         strengthDays7: rec.strengthDays7,
-        activeDays7: rec.activeDays7
+        lightDays7: rec.lightDays7,
+        activeDays7: rec.activeDays7,
+        consecutiveDays: rec.consecutiveDays
       };
       days.push(entry);
 
@@ -1676,6 +1683,275 @@
       stageInfo: info,
       durationMin: durationMin,
       pacingMode: !!s.pacingMode
+    };
+  }
+
+  // Bygger ett mån–sön-kalenderschema (standard 3 veckor: föregående + nuvarande + nästa)
+  // som kombinerar faktiska loggade pass med kommande prognos samt rullande 7-dagarsfönster per dag.
+  // Muterar aldrig inskickat state.
+  function buildScheduleWindow(state, today, extraEvents, opts) {
+    var s = state || defaultState();
+    today = today || todayStr();
+    opts = opts || {};
+    var weeksCount = clampInt(opts.weeks != null ? opts.weeks : 3, 1, 6, 3);
+    var weekOffset = clampInt(opts.weekOffset != null ? opts.weekOffset : 0, -52, 0, 0);
+    var curMonday = mondayOfWeek(today);
+    var startDate = weeksCount >= 3
+      ? addDays(curMonday, (weekOffset - 1) * 7)
+      : addDays(curMonday, weekOffset * 7);
+    var totalDays = weeksCount * 7;
+    var endDate = addDays(startDate, totalDays - 1);
+
+    var forecast14 = forecastWeek(s, today, extraEvents, 14);
+    var goals = forecast14.goals;
+    var forecastByDate = {};
+    for (var fi = 0; fi < forecast14.days.length; fi++) {
+      forecastByDate[forecast14.days[fi].date] = forecast14.days[fi];
+    }
+
+    var next7Summary = { cardio: 0, strength: 0, rest: 0, active: 0, doneToday: false };
+    var next7 = forecast14.days.slice(0, 7);
+    for (var n7 = 0; n7 < next7.length; n7++) {
+      var nd = next7[n7];
+      if (nd.type === 'done') {
+        if (n7 === 0) next7Summary.doneToday = true;
+        next7Summary.active++;
+        if (nd.todayHasCardio) next7Summary.cardio++;
+        if (nd.todayHasStrength) next7Summary.strength++;
+      } else if (nd.type === 'cardio') {
+        next7Summary.cardio++;
+        next7Summary.active++;
+      } else if (nd.type === 'strength') {
+        next7Summary.strength++;
+        next7Summary.active++;
+      } else {
+        next7Summary.rest++;
+      }
+    }
+
+    var SYMPTOM_RANK = { worse: 3, mild: 2, ok: 1 };
+    var loggedByDate = {};
+    var ensureLogged = function (d) {
+      if (!loggedByDate[d]) {
+        loggedByDate[d] = { hasCardio: false, hasStrength: false, hasLight: false, worstSymptom: null, sessions: [] };
+      }
+      return loggedByDate[d];
+    };
+
+    var logs = Array.isArray(s.log) ? s.log : [];
+    for (var li = 0; li < logs.length; li++) {
+      var entry = logs[li];
+      if (!entry || !entry.date) continue;
+      var ld = String(entry.date).slice(0, 10);
+      if (ld > today) continue;
+      var bucket = ensureLogged(ld);
+      var lType = entry.type === 'strength' ? 'strength' : 'cardio';
+      if (lType === 'cardio') bucket.hasCardio = true;
+      else bucket.hasStrength = true;
+      var sym = sanitizeSymptom(entry.symptom);
+      if (sym && (!bucket.worstSymptom || (SYMPTOM_RANK[sym] || 0) > (SYMPTOM_RANK[bucket.worstSymptom] || 0))) {
+        bucket.worstSymptom = sym;
+      }
+      bucket.sessions.push({
+        id: entry.id || null,
+        type: lType,
+        source: 'adapt',
+        minutes: entry.workMinutes != null ? entry.workMinutes : (entry.minutes != null ? entry.minutes : null),
+        stage: entry.stage != null ? clampStage(entry.stage) : null,
+        symptom: sym,
+        gentle: !!entry.gentle,
+        sessionMode: entry.sessionMode || 'steady',
+        passName: entry.passName || null
+      });
+    }
+
+    if (Array.isArray(extraEvents)) {
+      for (var ei = 0; ei < extraEvents.length; ei++) {
+        var ev = extraEvents[ei];
+        if (!ev || !ev.date) continue;
+        var ed = String(ev.date).slice(0, 10);
+        if (ed > today) continue;
+        if (ev.type !== 'cardio' && ev.type !== 'strength' && ev.type !== 'light') continue;
+        var eb = ensureLogged(ed);
+        if (ev.type === 'cardio') eb.hasCardio = true;
+        else if (ev.type === 'strength') eb.hasStrength = true;
+        else eb.hasLight = true;
+
+        var evId = ev.id || null;
+        var evName = ev.name || null;
+        var dup = null;
+        if (evId) {
+          for (var siId = 0; siId < eb.sessions.length; siId++) {
+            if (eb.sessions[siId].id === evId) {
+              dup = eb.sessions[siId];
+              break;
+            }
+          }
+        }
+        if (!dup && (ev.type === 'cardio' || ev.type === 'strength')) {
+          for (var si = 0; si < eb.sessions.length; si++) {
+            var exs = eb.sessions[si];
+            if (exs.source === 'adapt' && exs.type === ev.type) {
+              dup = exs;
+              break;
+            }
+          }
+        }
+        if (dup) {
+          if (!dup.passName && evName) dup.passName = evName;
+        } else {
+          eb.sessions.push({
+            id: evId,
+            type: ev.type,
+            source: 'history',
+            minutes: ev.minutes != null && Number.isFinite(Number(ev.minutes)) ? Math.round(Number(ev.minutes)) : null,
+            stage: null,
+            symptom: null,
+            gentle: !!ev.gentle,
+            sessionMode: null,
+            passName: evName
+          });
+        }
+      }
+    }
+
+    var computeWindow7 = function (targetDate) {
+      var winStart = addDays(targetDate, -6);
+      var winEnd = targetDate;
+      var cardio = 0;
+      var strength = 0;
+      var light = 0;
+      var active = 0;
+      var includesPlanned = targetDate > today;
+      for (var k = -6; k <= 0; k++) {
+        var cur = addDays(targetDate, k);
+        var c = false;
+        var st = false;
+        var lg = false;
+        if (cur < today) {
+          var lbPast = loggedByDate[cur];
+          if (lbPast) {
+            c = !!lbPast.hasCardio;
+            st = !!lbPast.hasStrength;
+            lg = !!lbPast.hasLight;
+          }
+        } else if (cur === today) {
+          var lbToday = loggedByDate[today];
+          if (lbToday) {
+            c = !!lbToday.hasCardio;
+            st = !!lbToday.hasStrength;
+            lg = !!lbToday.hasLight;
+          }
+          if (includesPlanned && forecastByDate[today]) {
+            var ft = forecastByDate[today];
+            if (ft.type === 'cardio') c = true;
+            else if (ft.type === 'strength') st = true;
+          }
+        } else {
+          var fCur = forecastByDate[cur];
+          if (fCur) {
+            if (fCur.type === 'cardio') c = true;
+            else if (fCur.type === 'strength') st = true;
+          }
+        }
+        if (c) cardio++;
+        if (st) strength++;
+        if (lg && !c && !st) light++;
+        if (c || st || lg) active++;
+      }
+      return {
+        start: winStart,
+        end: winEnd,
+        cardio: cardio,
+        strength: strength,
+        light: light,
+        active: active,
+        cardioGoal: goals.cardioGoal,
+        strengthGoal: goals.strengthGoal,
+        activeGoal: goals.activeGoal,
+        includesPlanned: includesPlanned
+      };
+    };
+
+    var days = [];
+    var weeks = [];
+    var visibleLoggedSummary = { cardio: 0, strength: 0, light: 0, active: 0 };
+
+    for (var i = 0; i < totalDays; i++) {
+      var date = addDays(startDate, i);
+      var offset = diffDays(today, date);
+      var isPast = date < today;
+      var isToday = date === today;
+      var isFuture = date > today;
+      var logged = loggedByDate[date] || null;
+      var fc = forecastByDate[date] || null;
+      var hasLogged = !!(logged && (logged.hasCardio || logged.hasStrength || logged.hasLight));
+      var isPlanned = isFuture || (isToday && !hasLogged);
+
+      var displayKind;
+      if (!isPlanned) {
+        if (!hasLogged) displayKind = 'rest';
+        else if (logged.hasCardio && logged.hasStrength) displayKind = 'both';
+        else if (logged.hasCardio) displayKind = 'cardio';
+        else if (logged.hasStrength) displayKind = 'strength';
+        else if (logged.hasLight) displayKind = 'light';
+        else displayKind = 'rest';
+      } else {
+        displayKind = fc && (fc.type === 'cardio' || fc.type === 'strength') ? fc.type : 'rest';
+      }
+
+      if (hasLogged) {
+        visibleLoggedSummary.active++;
+        if (logged.hasCardio) visibleLoggedSummary.cardio++;
+        if (logged.hasStrength) visibleLoggedSummary.strength++;
+        if (logged.hasLight && !logged.hasCardio && !logged.hasStrength) visibleLoggedSummary.light++;
+      }
+
+      days.push({
+        date: date,
+        offset: offset,
+        isPast: isPast,
+        isToday: isToday,
+        isFuture: isFuture,
+        isPlanned: isPlanned,
+        displayKind: displayKind,
+        type: fc ? fc.type : (hasLogged ? 'done' : 'rest'),
+        hasCardio: !!(logged && logged.hasCardio),
+        hasStrength: !!(logged && logged.hasStrength),
+        hasLight: !!(logged && logged.hasLight),
+        sessions: logged ? logged.sessions.slice() : [],
+        worstSymptom: logged ? logged.worstSymptom : null,
+        reason: fc ? fc.reason : null,
+        reasonSv: fc ? fc.reasonSv : null,
+        reasonEn: fc ? fc.reasonEn : null,
+        durationMin: fc ? fc.durationMin : forecast14.durationMin,
+        window7: computeWindow7(date)
+      });
+    }
+
+    for (var w = 0; w < weeksCount; w++) {
+      var slice = days.slice(w * 7, w * 7 + 7);
+      weeks.push({
+        startDate: slice[0].date,
+        endDate: slice[slice.length - 1].date,
+        days: slice
+      });
+    }
+
+    return {
+      days: days,
+      weeks: weeks,
+      startDate: startDate,
+      endDate: endDate,
+      weekOffset: weekOffset,
+      today: today,
+      next7Summary: next7Summary,
+      visibleLoggedSummary: visibleLoggedSummary,
+      goals: goals,
+      stage: forecast14.stage,
+      stageInfo: forecast14.stageInfo,
+      durationMin: forecast14.durationMin,
+      pacingMode: forecast14.pacingMode
     };
   }
 
@@ -2248,6 +2524,7 @@
     evaluateCalibration: evaluateCalibration,
     recommendToday: recommendToday,
     forecastWeek: forecastWeek,
+    buildScheduleWindow: buildScheduleWindow,
     start: start,
     recordEarlyCheckIn: recordEarlyCheckIn,
     completeWeekCheckIn: completeWeekCheckIn,

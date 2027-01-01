@@ -694,9 +694,11 @@
     );
   }
 
-  // ---------- KOMMANDE 7 DAGAR (PROGNOS) ----------
+  // ---------- SCHEMA & PROGNOS (3 VECKOR MÅN–SÖN) ----------
   const WEEKDAYS_FULL_SV = ['Söndag', 'Måndag', 'Tisdag', 'Onsdag', 'Torsdag', 'Fredag', 'Lördag'];
   const WEEKDAYS_FULL_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const WEEKDAYS_MON_SHORT_SV = ['Mån', 'Tis', 'Ons', 'Tor', 'Fre', 'Lör', 'Sön'];
+  const WEEKDAYS_MON_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const MONTHS_SHORT_SV = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
   const MONTHS_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -706,13 +708,25 @@
     return new Date(+p[0], +p[1] - 1, +p[2]);
   }
 
-  function AdaptWeekForecast({ state, today, recentHistory = null, strength = null }) {
-    const forecast = useMemo(
-      () => (A.forecastWeek ? A.forecastWeek(state, today, recentHistory, 7) : null),
-      [state, today, recentHistory]
-    );
+  function formatShortDayMonth(dateStr) {
+    const dt = parseLocalDateStr(dateStr);
+    const mon = isEn() ? MONTHS_SHORT_EN[dt.getMonth()] : MONTHS_SHORT_SV[dt.getMonth()];
+    const dayNum = dt.getDate();
+    return isEn() ? `${mon} ${dayNum}` : `${dayNum} ${mon}`;
+  }
 
-    if (!forecast || !forecast.days || !forecast.days.length) return null;
+  function AdaptWeekForecast({ state, today, recentHistory = null, strength = null }) {
+    const [weekOffset, setWeekOffset] = useState(0);
+    const [selectedDate, setSelectedDate] = useState(today);
+
+    useEffect(() => {
+      setSelectedDate(today);
+    }, [today]);
+
+    const schedule = useMemo(
+      () => (A.buildScheduleWindow ? A.buildScheduleWindow(state, today, recentHistory, { weekOffset, weeks: 3 }) : null),
+      [state, today, recentHistory, weekOffset]
+    );
 
     const firstStrengthName = strength && strength.next
       ? (I18N ? I18N.txPassName(strength.next.label) : strength.next.label)
@@ -722,116 +736,342 @@
       ? (I18N ? I18N.txPassName(otherStrengthObj.label) : otherStrengthObj.label)
       : firstStrengthName;
 
-    let strengthSeen = 0;
-    const enrichedDays = forecast.days.map((d) => {
-      const dt = parseLocalDateStr(d.date);
-      const dow = dt.getDay();
-      const wdFull = isEn() ? WEEKDAYS_FULL_EN[dow] : WEEKDAYS_FULL_SV[dow];
-      const monShort = isEn() ? MONTHS_SHORT_EN[dt.getMonth()] : MONTHS_SHORT_SV[dt.getMonth()];
-      const dayNum = dt.getDate();
-      const dateLabel = isEn() ? `${monShort} ${dayNum}` : `${dayNum} ${monShort}`;
-      const relLabel = d.offset === 0
-        ? tr('Idag', 'Today')
-        : d.offset === 1
-          ? tr('Imorgon', 'Tomorrow')
-          : wdFull;
+    const strengthNameByDate = useMemo(() => {
+      const map = {};
+      if (!A.forecastWeek) return map;
+      const fc14 = A.forecastWeek(state, today, recentHistory, 14);
+      let seen = 0;
+      (fc14.days || []).forEach((d) => {
+        if (d.type === 'strength') {
+          map[d.date] = (seen % 2 === 0) ? firstStrengthName : secondStrengthName;
+          seen++;
+        }
+      });
+      return map;
+    }, [state, today, recentHistory, firstStrengthName, secondStrengthName]);
 
-      let strengthName = null;
-      if (d.type === 'strength') {
-        strengthName = (strengthSeen % 2 === 0) ? firstStrengthName : secondStrengthName;
-        strengthSeen++;
+    if (!schedule || !schedule.days || !schedule.days.length) return null;
+
+    const activeDay = schedule.days.find(d => d.date === selectedDate)
+      || schedule.days.find(d => d.isToday)
+      || schedule.days[schedule.days.length - 1];
+
+    const win = activeDay.window7;
+    const winStart = win.start;
+    const winEnd = win.end;
+
+    const shiftWeek = (delta) => {
+      const nextOffset = Math.max(-26, Math.min(0, weekOffset + delta));
+      if (nextOffset === weekOffset) return;
+      setWeekOffset(nextOffset);
+      if (A.addDays) {
+        const shifted = A.addDays(activeDay.date, (nextOffset - weekOffset) * 7);
+        const newEnd = A.addDays(schedule.endDate, (nextOffset - weekOffset) * 7);
+        const newStart = A.addDays(schedule.startDate, (nextOffset - weekOffset) * 7);
+        if (shifted < newStart) setSelectedDate(newStart);
+        else if (shifted > newEnd) setSelectedDate(newEnd);
+        else setSelectedDate(shifted);
       }
+    };
 
-      const typeMeta = d.type === 'cardio'
-        ? {
-            label: tr('Kondition', 'Cardio'),
-            detail: `${d.durationMin} min · ${stageShort(forecast.stageInfo)}`,
-            pill: 'bg-[#7EB7CE]/18 border-[#7EB7CE]/35 text-[#DCEFF6]',
-            dot: 'bg-[#7EB7CE]'
-          }
-        : d.type === 'strength'
-          ? {
-              label: tr('Styrka', 'Strength'),
-              detail: strengthName || tr('Styrkepass', 'Strength session'),
-              pill: 'bg-[#E2AE72]/18 border-[#E2AE72]/35 text-[#F4D6B0]',
-              dot: 'bg-[#E2AE72]'
-            }
-          : d.type === 'done'
-            ? {
-                label: tr('Klart idag', 'Done today'),
-                detail: d.todayHasCardio && d.todayHasStrength
-                  ? tr('Kondition + styrka', 'Cardio + strength')
-                  : d.todayHasCardio
-                    ? tr('Kondition klar', 'Cardio done')
-                    : d.todayHasStrength
-                      ? tr('Styrka klar', 'Strength done')
-                      : tr('Lättare pass klart', 'Lighter session done'),
-                pill: 'bg-[#88BC9E]/20 border-[#88BC9E]/40 text-[#DCEFE3]',
-                dot: 'bg-[#88BC9E]'
-              }
-            : {
-                label: tr('Vilodag', 'Rest day'),
-                detail: d.reason === 'flare' ? tr('Återhämtning', 'Recovery') : tr('Vila & laddning', 'Rest & recharge'),
-                pill: 'bg-white/[0.04] border-white/[0.08] text-white/60',
-                dot: 'bg-white/30'
-              };
+    const goToday = () => {
+      setWeekOffset(0);
+      setSelectedDate(today);
+    };
 
+    const rangeLabel = `${formatShortDayMonth(schedule.startDate)} – ${formatShortDayMonth(schedule.endDate)}`;
+    const wdHeaders = isEn() ? WEEKDAYS_MON_SHORT_EN : WEEKDAYS_MON_SHORT_SV;
+
+    const summaryText = weekOffset === 0
+      ? tr(
+          `${schedule.next7Summary.cardio} kond · ${schedule.next7Summary.strength} styrka · ${schedule.next7Summary.rest} vila`,
+          `${schedule.next7Summary.cardio} cardio · ${schedule.next7Summary.strength} str · ${schedule.next7Summary.rest} rest`
+        )
+      : tr(
+          `${schedule.visibleLoggedSummary.cardio} kond · ${schedule.visibleLoggedSummary.strength} styrka${schedule.visibleLoggedSummary.light > 0 ? ` · ${schedule.visibleLoggedSummary.light} lätt` : ''}`,
+          `${schedule.visibleLoggedSummary.cardio} cardio · ${schedule.visibleLoggedSummary.strength} str${schedule.visibleLoggedSummary.light > 0 ? ` · ${schedule.visibleLoggedSummary.light} light` : ''}`
+        );
+
+    const dayTileClass = (d) => {
+      if (!d.isPlanned) {
+        if (d.displayKind === 'both') return 'pt-day-both border border-transparent';
+        if (d.displayKind === 'cardio') return 'pt-day-cardio border border-transparent';
+        if (d.displayKind === 'strength') return 'pt-day-strength border border-transparent';
+        if (d.displayKind === 'light') return 'pt-day-sage border border-transparent';
+        return 'pt-day-empty opacity-70 border border-transparent';
+      }
+      if (d.displayKind === 'cardio') return 'bg-[#7EB7CE]/15 border border-dashed border-[#7EB7CE]/45 text-[#DCEFF6]';
+      if (d.displayKind === 'strength') return 'bg-[#E2AE72]/15 border border-dashed border-[#E2AE72]/45 text-[#F4D6B0]';
+      return 'bg-white/[0.025] border border-dashed border-white/10 text-white/40';
+    };
+
+    const dayCode = (d) => {
+      if (d.displayKind === 'both') return tr('K+S', 'C+S');
+      if (d.displayKind === 'cardio') return tr('K', 'C');
+      if (d.displayKind === 'strength') return 'S';
+      if (d.displayKind === 'light') return 'L';
+      return d.reason === 'flare' ? '!' : '–';
+    };
+
+    const activeDt = parseLocalDateStr(activeDay.date);
+    const activeWd = isEn() ? WEEKDAYS_FULL_EN[activeDt.getDay()] : WEEKDAYS_FULL_SV[activeDt.getDay()];
+    const activeDateShort = formatShortDayMonth(activeDay.date);
+    const activeHeading = activeDay.offset === 0
+      ? tr(`Idag · ${activeWd} ${activeDateShort}`, `Today · ${activeWd} ${activeDateShort}`)
+      : activeDay.offset === 1
+        ? tr(`Imorgon · ${activeWd} ${activeDateShort}`, `Tomorrow · ${activeWd} ${activeDateShort}`)
+        : activeDay.offset === -1
+          ? tr(`Igår · ${activeWd} ${activeDateShort}`, `Yesterday · ${activeWd} ${activeDateShort}`)
+          : `${activeWd} ${activeDateShort}`;
+
+    const activePill = (() => {
+      if (!activeDay.isPlanned) {
+        if (activeDay.displayKind === 'both') {
+          return { text: `✓ ${tr('Kondition + styrka', 'Cardio + strength')}`, cls: 'bg-[#88BC9E]/20 border-[#88BC9E]/40 text-[#DCEFE3]' };
+        }
+        if (activeDay.displayKind === 'cardio') {
+          return { text: `✓ ${tr('Kondition klar', 'Cardio done')}`, cls: 'bg-[#7EB7CE]/15 border-[#7EB7CE]/35 text-[#DCEFF6]' };
+        }
+        if (activeDay.displayKind === 'strength') {
+          return { text: `✓ ${tr('Styrka klar', 'Strength done')}`, cls: 'bg-[#E2AE72]/15 border-[#E2AE72]/35 text-[#F4D6B0]' };
+        }
+        if (activeDay.displayKind === 'light') {
+          return { text: `✓ ${tr('Lättare pass klart', 'Lighter session done')}`, cls: 'bg-[#88BC9E]/20 border-[#88BC9E]/40 text-[#DCEFE3]' };
+        }
+        return { text: tr('Vilodag', 'Rest day'), cls: 'bg-white/[0.04] border-white/[0.08] text-white/60' };
+      }
+      if (activeDay.displayKind === 'cardio') {
+        return {
+          text: `${tr('Kondition', 'Cardio')} · ${activeDay.durationMin} min · ${stageShort(schedule.stageInfo)}`,
+          cls: 'bg-[#7EB7CE]/15 border-[#7EB7CE]/35 text-[#DCEFF6]'
+        };
+      }
+      if (activeDay.displayKind === 'strength') {
+        const stName = strengthNameByDate[activeDay.date] || tr('Styrkepass', 'Strength session');
+        return {
+          text: `${tr('Styrka', 'Strength')} · ${stName}`,
+          cls: 'bg-[#E2AE72]/15 border-[#E2AE72]/35 text-[#F4D6B0]'
+        };
+      }
       return {
-        ...d,
-        dateLabel,
-        relLabel,
-        typeMeta,
-        reasonText: isEn() ? d.reasonEn : d.reasonSv
+        text: `${tr('Vilodag', 'Rest day')} · ${activeDay.reason === 'flare' ? tr('Återhämtning', 'Recovery') : tr('Vila & laddning', 'Rest & recharge')}`,
+        cls: 'bg-white/[0.04] border-white/[0.08] text-white/60'
       };
-    });
+    })();
 
-    const summaryText = tr(
-      `${forecast.summary.cardio} kond · ${forecast.summary.strength} styrka · ${forecast.summary.rest} vila`,
-      `${forecast.summary.cardio} cardio · ${forecast.summary.strength} str · ${forecast.summary.rest} rest`
-    );
+    const symBadge = (sym) => {
+      if (sym === 'ok') return { text: tr('Stabilt', 'Steady'), cls: 'bg-[#88BC9E]/15 text-[#DCEFE3]' };
+      if (sym === 'mild') return { text: tr('Lätt', 'Mild'), cls: 'bg-[#E2AE72]/20 text-[#F4D6B0]' };
+      if (sym === 'worse') return { text: tr('Sämre', 'Worse'), cls: 'bg-rose-500/20 text-rose-200' };
+      return { text: tr('Oskattat', 'Unrated'), cls: 'bg-white/[0.07] text-white/55' };
+    };
+
+    const sessionLabel = (sess) => {
+      if (sess.passName) return I18N ? I18N.txPassName(sess.passName) : sess.passName;
+      if (sess.type === 'cardio') {
+        const stInfo = sess.stage != null ? A.getStage(sess.stage) : null;
+        return stInfo
+          ? `${tr('Kondition', 'Cardio')} · ${stageShort(stInfo)}`
+          : tr('Kondition', 'Cardio');
+      }
+      if (sess.type === 'strength') return tr('Styrka', 'Strength');
+      return tr('Lättare pass', 'Lighter session');
+    };
+
+    const activeReason = isEn() ? activeDay.reasonEn : activeDay.reasonSv;
+    const winLabel = activeDay.isFuture
+      ? tr('7d-prognos', '7d forecast')
+      : activeDay.isPlanned
+        ? tr('7d hittills', '7d so far')
+        : tr('7d-fönster', '7d window');
+    const winRangeText = `${formatShortDayMonth(winStart)} – ${formatShortDayMonth(winEnd)}`;
 
     return (
-      <section className="glass-card rounded-[22px] p-4 mb-3 shrink-0 space-y-2.5">
-        <div className="flex items-baseline justify-between gap-2 flex-wrap">
-          <div className="text-[10px] font-bold uppercase tracking-widest text-white/50">
-            {tr('Kommande 7 dagar (prognos)', 'Next 7 days (forecast)')}
+      <section className="glass-card rounded-[22px] p-3.5 sm:p-4 mb-3 shrink-0 space-y-2.5">
+        {/* Rubrik + veckonavigering */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="text-[10px] font-bold uppercase tracking-widest text-white/50 truncate">
+              {tr('Schema & prognos', 'Schedule & forecast')}
+            </div>
+            <div className="text-[10.5px] font-mono text-white/60 tabular-nums">{rangeLabel}</div>
           </div>
-          <span className="text-[10.5px] font-mono text-white/65 tabular-nums">{summaryText}</span>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              aria-label={tr('Föregående vecka', 'Previous week')}
+              onClick={() => shiftWeek(-1)}
+              className="glass-btn w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold text-white/80 hover:bg-white/10 active:scale-95 transition-all"
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              onClick={goToday}
+              className={`px-2.5 h-7 rounded-full text-[10px] font-bold border transition-all active:scale-95 ${
+                weekOffset === 0 && activeDay.isToday
+                  ? 'bg-[#88BC9E]/20 border-[#88BC9E]/40 text-[#DCEFE3]'
+                  : 'glass-btn text-white/80 hover:bg-white/10'
+              }`}
+            >
+              {tr('Idag', 'Today')}
+            </button>
+            <button
+              type="button"
+              aria-label={tr('Nästa vecka', 'Next week')}
+              disabled={weekOffset >= 0}
+              onClick={() => shiftWeek(1)}
+              className="glass-btn w-7 h-7 rounded-full flex items-center justify-center text-sm font-bold text-white/80 hover:bg-white/10 disabled:opacity-30 active:scale-95 transition-all"
+            >
+              ›
+            </button>
+          </div>
         </div>
-        <p className="text-[10.5px] text-white/50 leading-snug">
-          {tr(
-            'Så ser din närmaste vecka ut om du följer appens rekommendationer och mår stabilt. Uppdateras direkt om du ändrar veckomål, tid eller läge nedan.',
-            'How your upcoming week looks if you follow the app’s recommendations and feel steady. Updates live if you change weekly goals, duration, or mode below.'
-          )}
-        </p>
-        <div className="space-y-1.5">
-          {enrichedDays.map((d) => {
-            const isToday = d.offset === 0;
-            return (
-              <div
-                key={d.date}
-                className={`rounded-[14px] border px-3 py-2 space-y-1 ${
-                  isToday ? 'bg-white/[0.06] border-white/20' : 'bg-white/[0.025] border-white/[0.07]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${d.typeMeta.dot}`} />
-                    <span className={`text-[12px] font-bold truncate ${isToday ? 'text-white' : 'text-white/85'}`}>
-                      {d.relLabel}
-                    </span>
-                    <span className="text-[10.5px] text-white/45 shrink-0">{d.dateLabel}</span>
-                  </div>
-                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${d.typeMeta.pill}`}>
-                    {d.type === 'done' ? `✓ ${d.typeMeta.detail}` : `${d.typeMeta.label} · ${d.typeMeta.detail}`}
-                  </span>
-                </div>
-                {d.reasonText && (
-                  <p className="text-[10px] text-white/50 leading-snug pl-4">{d.reasonText}</p>
-                )}
+
+        {/* Kompakt sammanfattningsrad */}
+        <div className="flex items-baseline justify-between gap-2 px-0.5 text-[10px]">
+          <span className="text-white/50 font-semibold">
+            {weekOffset === 0 ? tr('Kommande 7d', 'Next 7d') : tr('Loggat i perioden', 'Logged in view')}
+          </span>
+          <span className="font-mono text-white/70 tabular-nums">{summaryText}</span>
+        </div>
+
+        {/* 3-veckors mån–sön-rutnät */}
+        <div className="space-y-1">
+          <div className="grid grid-cols-7 gap-1 px-0.5">
+            {wdHeaders.map((wd) => (
+              <div key={wd} className="text-center text-[9px] font-bold uppercase tracking-wider text-white/40">
+                {wd}
               </div>
-            );
-          })}
+            ))}
+          </div>
+          {schedule.weeks.map((wk) => (
+            <div key={wk.startDate} className="grid grid-cols-7 gap-1">
+              {wk.days.map((d) => {
+                const dt = parseLocalDateStr(d.date);
+                const dayNum = dt.getDate();
+                const monNum = dt.getMonth() + 1;
+                const dateText = dayNum === 1 ? `${dayNum}/${monNum}` : `${dayNum}`;
+                const isSelected = d.date === activeDay.date;
+                const inWindow7 = d.date >= winStart && d.date <= winEnd;
+                const showSymDot = !d.isPlanned && (d.worstSymptom === 'worse' || d.worstSymptom === 'mild');
+                return (
+                  <button
+                    key={d.date}
+                    type="button"
+                    aria-pressed={isSelected}
+                    aria-label={`${formatShortDayMonth(d.date)} · ${d.isPlanned ? tr('Prognos', 'Forecast') : tr('Loggat', 'Logged')}`}
+                    onClick={() => setSelectedDate(d.date)}
+                    className={`min-w-0 rounded-[11px] py-1.5 px-0.5 flex flex-col items-center justify-center gap-0.5 relative transition-all active:scale-95 ${dayTileClass(d)} ${
+                      isSelected ? 'pt-day-selected z-10' : d.isToday ? 'pt-day-today' : ''
+                    }`}
+                  >
+                    {showSymDot && (
+                      <span
+                        aria-hidden="true"
+                        className={`w-1.5 h-1.5 rounded-full absolute top-1 right-1 ${
+                          d.worstSymptom === 'worse' ? 'bg-rose-400' : 'bg-amber-300'
+                        }`}
+                      />
+                    )}
+                    <span className={`text-[9.5px] font-mono leading-none tabular-nums ${d.isToday ? 'font-black' : 'opacity-80'}`}>
+                      {dateText}
+                    </span>
+                    <span className="text-[10.5px] font-extrabold leading-tight">
+                      {dayCode(d)}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`w-4 h-[2.5px] rounded-full mt-0.5 ${inWindow7 ? 'bg-[#88BC9E]' : 'bg-transparent'}`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        {/* Kompakt förklaring */}
+        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 px-0.5 text-[9.5px] text-white/50">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-[3px] pt-day-cardio inline-block" />
+              {tr('Kond', 'Cardio')}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-[3px] pt-day-strength inline-block" />
+              {tr('Styrka', 'Str')}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-[3px] pt-day-sage inline-block" />
+              {tr('Lätt', 'Light')}
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="w-2.5 h-2.5 rounded-[3px] border border-dashed border-current opacity-75 inline-block" />
+              {tr('Prognos', 'Forecast')}
+            </span>
+          </div>
+          <span className="inline-flex items-center gap-1">
+            <span className="w-3.5 h-[2.5px] rounded-full bg-[#88BC9E] inline-block" />
+            {tr('7d-fönster', '7d window')}
+          </span>
+        </div>
+
+        {/* Vald dag: detaljkort + 7-dagarsfönster */}
+        <div className="rounded-[14px] bg-white/[0.04] border border-white/10 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11.5px] font-bold text-white/95">{activeHeading}</span>
+            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${activePill.cls}`}>
+              {activePill.text}
+            </span>
+          </div>
+
+          {activeDay.sessions.length > 0 && (
+            <div className="space-y-1">
+              {activeDay.sessions.map((sess, idx) => {
+                const sb = sess.source === 'adapt' ? symBadge(sess.symptom) : null;
+                return (
+                  <div key={sess.id || `${activeDay.date}-${idx}`} className="flex items-center justify-between gap-2 text-[10.5px]">
+                    <span className="text-white/80 truncate">
+                      {sessionLabel(sess)}
+                      {sess.minutes != null ? <span className="text-white/50 font-mono"> · {sess.minutes} min</span> : null}
+                      {sess.gentle ? <span className="text-white/45"> · {tr('skonsamt', 'gentle')}</span> : null}
+                    </span>
+                    {sb ? (
+                      <span className={`text-[9.5px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${sb.cls}`}>
+                        {sb.text}
+                      </span>
+                    ) : (
+                      <span className="text-[9.5px] text-white/45 shrink-0">{tr('Loggat', 'Logged')}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {activeReason && (
+            <p className="text-[10.5px] text-white/60 leading-snug">{activeReason}</p>
+          )}
+          {!activeReason && activeDay.isPast && activeDay.sessions.length === 0 && (
+            <p className="text-[10.5px] text-white/50 leading-snug">
+              {tr('Vilodag — inget pass loggat.', 'Rest day — no session logged.')}
+            </p>
+          )}
+
+          <div className="pt-2 border-t border-white/[0.08] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10px]">
+            <span className="inline-flex items-center gap-1.5 text-white/65">
+              <span className="w-3 h-[2.5px] rounded-full bg-[#88BC9E] inline-block shrink-0" />
+              <span className="font-semibold">{winLabel}</span>
+              <span className="text-white/45 font-mono tabular-nums">({winRangeText})</span>
+            </span>
+            <span className="font-mono text-white/80 tabular-nums">
+              {tr(
+                `${win.cardio}/${win.cardioGoal} kond · ${win.strength}/${win.strengthGoal} styrka${win.light > 0 ? ` · +${win.light} lätt` : ''} · ${win.active}/${win.activeGoal} d`,
+                `${win.cardio}/${win.cardioGoal} cardio · ${win.strength}/${win.strengthGoal} str${win.light > 0 ? ` · +${win.light} light` : ''} · ${win.active}/${win.activeGoal} d`
+              )}
+            </span>
+          </div>
         </div>
       </section>
     );
@@ -1549,39 +1789,56 @@
         )}
 
         {/* 7-dagars progress */}
-        <div className="grid grid-cols-2 gap-2">
-          <div className="rounded-[12px] bg-white/[0.04] px-2.5 py-1.5">
-            <div className="flex justify-between items-baseline text-[10px] mb-1">
-              <span className="text-[#A6A198] font-semibold">{tr('Kondition · 7d', 'Cardio · 7d')}</span>
-              <span className="font-mono font-bold text-[#C5E3EF] tabular-nums">{cardioCount7}/{stats.cardioGoal}</span>
-            </div>
-            <div className="h-1 rounded-full bg-white/10 overflow-hidden">
-              <div className="h-full bg-[#7EB7CE] rounded-full transition-all" style={{ width: `${cardioPct}%` }} />
-            </div>
-          </div>
-          <div className="rounded-[12px] bg-white/[0.04] px-2.5 py-1.5">
-            <div className="flex justify-between items-baseline text-[10px] mb-1">
-              <span className="text-[#A6A198] font-semibold">{tr('Styrka · 7d', 'Strength · 7d')}</span>
-              <span className="font-mono font-bold text-[#F4D6B0] tabular-nums">{strengthCount7}/{stats.strengthGoal}</span>
-            </div>
-            <div className="h-1 rounded-full bg-white/10 overflow-hidden">
-              <div className="h-full bg-[#E2AE72] rounded-full transition-all" style={{ width: `${strengthPct}%` }} />
-            </div>
-          </div>
-        </div>
-        {(rec.lightDays7 || 0) > 0 && (
-          <div className="flex items-center justify-between text-[10px] text-[#A6A198] px-1">
-            <span>
-              {tr(
-                `+ ${rec.lightDays7} lättare pass räknas in i veckans belastning`,
-                `+ ${rec.lightDays7} lighter ${rec.lightDays7 === 1 ? 'session' : 'sessions'} counted in weekly load`
+        {(() => {
+          const bars = (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <div className="rounded-[12px] bg-white/[0.04] px-2.5 py-1.5">
+                  <div className="flex justify-between items-baseline text-[10px] mb-1">
+                    <span className="text-[#A6A198] font-semibold">{tr('Kondition · 7d', 'Cardio · 7d')}</span>
+                    <span className="font-mono font-bold text-[#C5E3EF] tabular-nums">{cardioCount7}/{stats.cardioGoal}</span>
+                  </div>
+                  <div className="h-1 rounded-full bg-white/10 overflow-hidden">
+                    <div className="h-full bg-[#7EB7CE] rounded-full transition-all" style={{ width: `${cardioPct}%` }} />
+                  </div>
+                </div>
+                <div className="rounded-[12px] bg-white/[0.04] px-2.5 py-1.5">
+                  <div className="flex justify-between items-baseline text-[10px] mb-1">
+                    <span className="text-[#A6A198] font-semibold">{tr('Styrka · 7d', 'Strength · 7d')}</span>
+                    <span className="font-mono font-bold text-[#F4D6B0] tabular-nums">{strengthCount7}/{stats.strengthGoal}</span>
+                  </div>
+                  <div className="h-1 rounded-full bg-white/10 overflow-hidden">
+                    <div className="h-full bg-[#E2AE72] rounded-full transition-all" style={{ width: `${strengthPct}%` }} />
+                  </div>
+                </div>
+              </div>
+              {(rec.lightDays7 || 0) > 0 && (
+                <div className="flex items-center justify-between text-[10px] text-[#A6A198] px-1 mt-1">
+                  <span>
+                    {tr(
+                      `+ ${rec.lightDays7} lättare pass räknas in i veckans belastning`,
+                      `+ ${rec.lightDays7} lighter ${rec.lightDays7 === 1 ? 'session' : 'sessions'} counted in weekly load`
+                    )}
+                  </span>
+                  <span className="font-mono font-semibold text-[#D6D1C8] tabular-nums">
+                    {rec.activeDays7}/{rec.activeGoal || stats.activeGoal || 5} {tr('d', 'd')}
+                  </span>
+                </div>
               )}
-            </span>
-            <span className="font-mono font-semibold text-[#D6D1C8] tabular-nums">
-              {rec.activeDays7}/{rec.activeGoal || stats.activeGoal || 5} {tr('d', 'd')}
-            </span>
-          </div>
-        )}
+            </>
+          );
+          if (!onOpenProgram) return bars;
+          return (
+            <button
+              type="button"
+              onClick={() => onOpenProgram('forecast')}
+              aria-label={tr('Visa schema och 7-dagarsfönster', 'View schedule and 7-day window')}
+              className="w-full text-left rounded-[14px] transition-opacity hover:opacity-90 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#88BC9E]/60"
+            >
+              {bars}
+            </button>
+          );
+        })()}
 
         {/* Inkörningsvecka & tidiga check-ins */}
         {(calibration.active || earlyFeedback) && (() => {
