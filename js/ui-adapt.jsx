@@ -2864,7 +2864,7 @@
     const [showRhrHistory, setShowRhrHistory] = useState(false);
     const [showGuide, setShowGuide] = useState(false);
     const [showPersonalGoal, setShowPersonalGoal] = useState(!!(state.personalGoal && state.personalGoal.trim()));
-    const [activeTab, setActiveTab] = useState(focusSection === 'logs' ? 'logs' : focusSection === 'forecast' ? 'settings' : 'stages');
+    const [activeTab, setActiveTab] = useState(focusSection === 'logs' ? 'logs' : focusSection === 'stages' ? 'stages' : 'settings');
     const recentLogsRef = useRef(null);
     const info = A.getStage(state.stage);
     const target = A.targetFor(state);
@@ -2881,6 +2881,8 @@
     useEffect(() => {
       if (focusSection === 'logs') {
         setActiveTab('logs');
+      } else if (focusSection === 'stages') {
+        setActiveTab('stages');
       } else if (focusSection === 'forecast') {
         setActiveTab('settings');
       }
@@ -2905,8 +2907,8 @@
         {/* Flikrad för snabb översikt */}
         <div role="tablist" aria-label={tr('ADaPT-sektioner', 'ADaPT sections')} className="grid grid-cols-3 gap-1 p-1 rounded-[16px] bg-white/[0.04] border border-white/10 mb-4 shrink-0">
           {[
-            { id: 'stages', label: tr('Steg & puls', 'Stages & HR') },
             { id: 'settings', label: tr('Pass & mål', 'Plan & goals') },
+            { id: 'stages', label: tr('Steg & puls', 'Stages & HR') },
             { id: 'logs', label: tr('Logg', 'Log'), badge: stats.unratedCardio7 > 0 ? stats.unratedCardio7 : null }
           ].map(tab => {
             const on = activeTab === tab.id;

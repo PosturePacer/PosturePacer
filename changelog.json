@@ -90,6 +90,13 @@
   "web": [
     {
       "date": "2027-01-01",
+      "title": "Open ADaPT view on Plan & goals by default",
+      "notes": [
+        "Made Plan & goals the default first tab when opening ADaPT -> Stages & HR so the 3-week schedule and workout goals appear immediately."
+      ]
+    },
+    {
+      "date": "2027-01-01",
       "title": "Compact 3-week ADaPT schedule & rolling 7-day window",
       "notes": [
         "Replaced the tall 7-day ADaPT forecast list with a compact 3-week Mon-Sun calendar showing both logged history and upcoming planned workouts, with week-by-week backward browsing and a quick Today button.",
