@@ -89,6 +89,14 @@
   ],
   "web": [
     {
+      "date": "2027-01-01",
+      "title": "Exclude rehab passes from ADaPT and allow custom strength workouts",
+      "notes": [
+        "Stopped counting standalone rehab, mobility, and other non-program passes (such as Pass BR: Thoracic Spine) as lighter ADaPT sessions in weekly load and daily completion.",
+        "Added custom workouts and a '+ Create own workout' button directly under the ADaPT card's strength alternatives so a custom workout only counts as ADaPT strength when explicitly started there."
+      ]
+    },
+    {
       "date": "2026-12-31",
       "title": "Program-neutral HR summary and shared UI labels",
       "notes": [

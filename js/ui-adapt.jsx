@@ -838,7 +838,7 @@
   }
 
   // ---------- ADAPT HEMKORT (ZON 2) ----------
-  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartIntervalCardio = null, onStartTrialCardio = null, onRemoveSession = null, onStartStrength, onStartGentleStrength = null, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
+  function AdaptHomeCard({ adapt, chopState, recentHistory = null, activeProgram, onSwitchProgram, onSetup, onOpenProgram, onStartCardio, onStartGentleCardio, onStartIntervalCardio = null, onStartTrialCardio = null, onRemoveSession = null, onStartStrength, onStartGentleStrength = null, customPasses = [], onStartCustomStrength = null, onCreateCustomPass = null, onChangeLevel, strength, onContinueBase, onOpenCardio, onToggleStandingTrack, showStandingPrompt = false, onDismissStandingPrompt }) {
     const { state, today, actions } = adapt;
     const removeSession = onRemoveSession || actions.removeSession;
     const [showAltStrength, setShowAltStrength] = useState(false);
@@ -1324,7 +1324,7 @@
               </button>
             )}
 
-            {(altStrengthItems.length > 0 || (onToggleStandingTrack && strength && strength.isStandingTrack)) && (
+            {(altStrengthItems.length > 0 || (onStartCustomStrength && customPasses.length > 0) || onCreateCustomPass || (onToggleStandingTrack && strength && strength.isStandingTrack)) && (
               <div className="pt-1.5 mt-1 border-t border-white/[0.08] px-1.5 pb-0.5 space-y-1.5">
                 <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/45 px-1">
                   {tr('Annat styrkepass', 'Other strength workout')}
@@ -1340,6 +1340,25 @@
                       {item.label} ›
                     </button>
                   ))}
+                  {onStartCustomStrength && (customPasses || []).map(cp => (
+                    <button
+                      key={cp.id}
+                      type="button"
+                      onClick={() => { setShowMoreMenu(false); onStartCustomStrength(cp); }}
+                      className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold text-[#E8C08E] border border-[#E2AE72]/25 transition-colors"
+                    >
+                      {cp.name} ›
+                    </button>
+                  ))}
+                  {onCreateCustomPass && (
+                    <button
+                      type="button"
+                      onClick={() => { setShowMoreMenu(false); onCreateCustomPass(); }}
+                      className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-dashed border-white/20 text-white/75 hover:bg-white/[0.08] transition-colors"
+                    >
+                      {tr('+ Skapa eget pass', '+ Create own workout')}
+                    </button>
+                  )}
                   {onToggleStandingTrack && strength && strength.isStandingTrack && (
                     <button
                       type="button"
@@ -1382,7 +1401,7 @@
                 </button>
               </div>
             )}
-            {altStrengthItems.length > 0 && (
+            {(altStrengthItems.length > 0 || (onStartCustomStrength && customPasses.length > 0) || onCreateCustomPass) && (
               <div className="mt-2">
                 <button
                   type="button"
@@ -1404,6 +1423,25 @@
                         {item.label} ›
                       </button>
                     ))}
+                    {onStartCustomStrength && (customPasses || []).map(cp => (
+                      <button
+                        key={cp.id}
+                        type="button"
+                        onClick={() => onStartCustomStrength(cp)}
+                        className="pt-btn-soft px-3 py-1.5 rounded-full text-[11px] font-semibold text-[#E8C08E] border border-[#E2AE72]/25 transition-colors"
+                      >
+                        {cp.name} ›
+                      </button>
+                    ))}
+                    {onCreateCustomPass && (
+                      <button
+                        type="button"
+                        onClick={onCreateCustomPass}
+                        className="px-3 py-1.5 rounded-full text-[11px] font-semibold bg-white/[0.04] border border-dashed border-white/20 text-white/75 hover:bg-white/[0.08] transition-colors"
+                      >
+                        {tr('+ Skapa eget pass', '+ Create own workout')}
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
