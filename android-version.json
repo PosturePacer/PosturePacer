@@ -1,12 +1,18 @@
 {
-  "versionCode": 46,
-  "versionName": "2.0.45",
+  "versionCode": 47,
+  "versionName": "2.0.46",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "8ecc55b232b36d2f7d0eea7d147b047ba1b4824db82c944fcbca177f76e85c46",
+  "apkSha256": "308e32ba36a4d3b4372e0a5e5a23ccdee52d23df89192f032ef5f55901af4f0c",
   "notes": {
+    "sv": [
+      "Prioriterade andningsljud: sänker automatiskt YouTube och annat media (utan att pausa) via Android AudioFocus och USAGE_ASSISTANCE_NAVIGATION_GUIDANCE när andningsljud eller röstguide spelar.",
+      "Samma ljudprioritering fungerar även i förgrunden (t.ex. med YouTube i bild-i-bild) via ny WebView-brygga.",
+      "Jämnare och tydligare volym för andningsljud i bakgrunden (Klang, Klangskål, Klangmatta, Mänsklig andning och Havsvåg)."
+    ],
     "en": [
-      "Fixed silent or barely audible 3-2-1 countdown beeps after strength workout rest periods in background mode (switched one-shot workout audio cues to AudioTrack MODE_STATIC so short beeps are never swallowed by stream buffer start thresholds).",
-      "Made the strength rest countdown beep crisper and easier to hear (150 ms with a faster attack)."
+      "Prioritized breathing audio: automatically ducks YouTube and other media (without pausing) using Android AudioFocus and USAGE_ASSISTANCE_NAVIGATION_GUIDANCE during breathing cues, soundscapes, and voice guidance.",
+      "Foreground WebView cues now trigger the same native ducking (e.g. when YouTube runs in picture-in-picture).",
+      "Matched and boosted background breathing audio levels for Chime, Bowl, Pad, Human Breath, and Ocean Wave."
     ]
   }
 }
