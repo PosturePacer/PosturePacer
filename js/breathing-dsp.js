@@ -421,6 +421,391 @@
     return out;
   }
 
+  // PosturePacers öppna HRV-index (0–100): linjär mappning av ln(RMSSD) över [1.5, 5.5]
+  // (~4.5 ms -> 0, ~33 ms -> 50, ~245 ms -> 100) så förändringar dag till dag blir lättlästa.
+  function computeHrvScore(rmssdMs) {
+    if (typeof rmssdMs !== 'number' || !isFinite(rmssdMs) || rmssdMs <= 0) return null;
+    var lnVal = Math.log(rmssdMs);
+    return Math.round(clamp(((lnVal - 1.5) / 4.0) * 100, 0, 100));
+  }
+
+  // Skär ut de senaste `targetSec` sekunderna av RR-intervall (oberoende av puls).
+  function sliceRecentRRBySec(rrMs, targetSec, minBeats, maxBeats) {
+    var arr = Array.isArray(rrMs) ? rrMs : [];
+    if (!arr.length) return [];
+    targetSec = targetSec != null ? targetSec : 45;
+    minBeats = minBeats || 16;
+    maxBeats = maxBeats || 120;
+    var targetMs = targetSec * 1000;
+    var sumMs = 0;
+    var count = 0;
+    for (var i = arr.length - 1; i >= 0; i--) {
+      var v = arr[i];
+      if (typeof v === 'number' && isFinite(v) && v > 0) sumMs += v;
+      count++;
+      if ((sumMs >= targetMs && count >= minBeats) || count >= maxBeats) break;
+    }
+    return arr.slice(arr.length - count);
+  }
+
+  function classifySignalQuality(opts) {
+    opts = opts || {};
+    var artifactPct = typeof opts.artifactPct === 'number' && isFinite(opts.artifactPct) ? Math.round(opts.artifactPct * 10) / 10 : 0;
+    var artifactCount = opts.artifactCount || 0;
+    var beatCount = opts.beatCount || 0;
+    var contactLostPct = typeof opts.contactLostPct === 'number' && isFinite(opts.contactLostPct) ? Math.round(opts.contactLostPct * 10) / 10 : 0;
+    var dup = !!opts.duplicateRrSuspected;
+    var drop = !!opts.dropoutSuspected;
+    var rating = 'good';
+    if (beatCount < 12 || dup || drop || artifactPct > 15 || contactLostPct > 20) {
+      rating = 'poor';
+    } else if (artifactPct > 5 || contactLostPct > 5) {
+      rating = 'fair';
+    }
+    var out = {
+      rating: rating,
+      artifactCount: artifactCount,
+      artifactPct: artifactPct,
+      beatCount: beatCount,
+      contactLostPct: contactLostPct,
+      duplicateRrSuspected: dup,
+      dropoutSuspected: drop
+    };
+    if (opts.missedCount != null) out.missedCount = opts.missedCount;
+    if (opts.extraCount != null) out.extraCount = opts.extraCount;
+    if (opts.ectopicCount != null) out.ectopicCount = opts.ectopicCount;
+    return out;
+  }
+
+  function calcRmssd(rr) {
+    if (!rr || rr.length < 2) return null;
+    var sum = 0;
+    for (var i = 1; i < rr.length; i++) {
+      var d = rr[i] - rr[i - 1];
+      sum += d * d;
+    }
+    return Math.sqrt(sum / (rr.length - 1));
+  }
+
+  function calcMinMaxHrStable(instHr) {
+    if (!instHr || !instHr.length) return { minHr: null, maxHr: null };
+    var vals = instHr;
+    if (instHr.length >= 5) {
+      vals = new Array(instHr.length);
+      for (var i = 0; i < instHr.length; i++) {
+        if (i === 0) vals[i] = median([instHr[0], instHr[1], instHr[2]]);
+        else if (i === instHr.length - 1) vals[i] = median([instHr[i - 2], instHr[i - 1], instHr[i]]);
+        else vals[i] = median([instHr[i - 1], instHr[i], instHr[i + 1]]);
+      }
+    }
+    var minH = Infinity;
+    var maxH = -Infinity;
+    for (var j = 0; j < vals.length; j++) {
+      if (vals[j] < minH) minH = vals[j];
+      if (vals[j] > maxH) maxH = vals[j];
+    }
+    return {
+      minHr: isFinite(minH) ? Math.round(minH) : null,
+      maxHr: isFinite(maxH) ? Math.round(maxH) : null
+    };
+  }
+
+  // Enhetlig Task Force-inspirerad HRV-beräkning för både vilobaslinje och hela andningspasset.
+  function computeHrvMetrics(rrMs, opts) {
+    opts = opts || {};
+    var trimSec = opts.trimSec != null ? opts.trimSec : 0;
+    var curvePoints = opts.curvePoints != null ? opts.curvePoints : 72;
+    var peakWindowSec = opts.peakWindowSec != null ? opts.peakWindowSec : 20;
+    var san = sanitizeRR(rrMs, opts.wallMs);
+    var cl = cleanRR(san.rr);
+    var cleaned = cl.cleaned;
+
+    var baseQuality = classifySignalQuality({
+      artifactPct: cl.artifactPct,
+      artifactCount: cl.artifactCount,
+      beatCount: cleaned.length,
+      contactLostPct: opts.contactLostPct || 0,
+      duplicateRrSuspected: san.duplicateRrSuspected,
+      dropoutSuspected: san.dropoutSuspected,
+      missedCount: cl.missedCount,
+      extraCount: cl.extraCount,
+      ectopicCount: cl.ectopicCount
+    });
+
+    if (cleaned.length < 10) {
+      return { valid: false, quality: baseQuality };
+    }
+
+    var tSec = new Array(cleaned.length);
+    var instHr = new Array(cleaned.length);
+    var cum = 0;
+    for (var i = 0; i < cleaned.length; i++) {
+      cum += cleaned[i] / 1000;
+      tSec[i] = cum;
+      instHr[i] = 60000 / cleaned[i];
+    }
+
+    var rr = cleaned;
+    var tUse = tSec;
+    var hrUse = instHr;
+    if (trimSec > 0 && cum - trimSec >= 20) {
+      rr = [];
+      tUse = [];
+      hrUse = [];
+      for (var k = 0; k < cleaned.length; k++) {
+        if (tSec[k] >= trimSec) {
+          rr.push(cleaned[k]);
+          tUse.push(tSec[k]);
+          hrUse.push(instHr[k]);
+        }
+      }
+      if (rr.length < 10) {
+        rr = cleaned;
+        tUse = tSec;
+        hrUse = instHr;
+      }
+    }
+
+    var meanRr = mean(rr);
+    var sdnn = stdDev(rr);
+    var rmssd = calcRmssd(rr);
+    var nn50 = 0;
+    for (var nIdx = 1; nIdx < rr.length; nIdx++) {
+      if (Math.abs(rr[nIdx] - rr[nIdx - 1]) > 50) nn50++;
+    }
+    var pnn50Pct = rr.length > 1 ? Math.round((nn50 / (rr.length - 1)) * 1000) / 10 : 0;
+    var meanHr = meanRr > 0 ? Math.round((60000 / meanRr) * 10) / 10 : null;
+    var mm = calcMinMaxHrStable(hrUse);
+
+    var rmssdRounded = rmssd != null ? Math.round(rmssd * 10) / 10 : null;
+    var sdnnRounded = Math.round(sdnn * 10) / 10;
+    var lnRmssd = (rmssdRounded != null && rmssdRounded > 0) ? Math.round(Math.log(rmssdRounded) * 100) / 100 : null;
+    var hrvScore = computeHrvScore(rmssdRounded);
+
+    // Rullande Peak HRV över 20 s-fönster (steg 5 s) på hela den rena serien.
+    var peakRmssd = rmssdRounded;
+    if (cum >= peakWindowSec + 5 && cleaned.length >= 16) {
+      var maxWinRmssd = rmssd || 0;
+      for (var wStart = 0; wStart + peakWindowSec <= cum; wStart += 5) {
+        var wEnd = wStart + peakWindowSec;
+        var winRr = [];
+        for (var wi = 0; wi < cleaned.length; wi++) {
+          if (tSec[wi] >= wStart && tSec[wi] <= wEnd) winRr.push(cleaned[wi]);
+        }
+        if (winRr.length >= 12) {
+          var wR = calcRmssd(winRr);
+          if (wR != null && wR > maxWinRmssd) maxWinRmssd = wR;
+        }
+      }
+      peakRmssd = Math.round(maxWinRmssd * 10) / 10;
+    }
+    var peakHrvScore = computeHrvScore(peakRmssd);
+
+    // Frekvensdomän på RR-intervall i ms² (LF: 0.04–0.15 Hz, HF: 0.15–0.40 Hz).
+    var lfPowerMs2 = null;
+    var hfPowerMs2 = null;
+    var totalPowerMs2 = null;
+    var lfHfRatio = null;
+    var rrDur = tUse.length >= 2 ? (tUse[tUse.length - 1] - tUse[0]) : 0;
+    if (rrDur >= 40) {
+      var resRr = resamplePchip(tUse, rr, 4);
+      if (resRr.y.length >= 64) {
+        var detRr = detrendLinear(resRr.y);
+        var specRr = computePSD(detRr, 4, 2048);
+        var lf = integrateBand(specRr.freqs, specRr.psd, specRr.df, 0.04, 0.15);
+        var hf = integrateBand(specRr.freqs, specRr.psd, specRr.df, 0.15, 0.40);
+        lfPowerMs2 = Math.round(lf * 10) / 10;
+        hfPowerMs2 = Math.round(hf * 10) / 10;
+        totalPowerMs2 = Math.round((lf + hf) * 10) / 10;
+        lfHfRatio = hfPowerMs2 > 0.1 ? Math.round((lfPowerMs2 / hfPowerMs2) * 100) / 100 : null;
+      }
+    }
+
+    // Nedskalad pulskurva för visning efter passet och i historiken.
+    var hrCurve = [];
+    if (curvePoints > 0 && tUse.length >= 4) {
+      var resHr = resamplePchip(tUse, hrUse, 2);
+      if (resHr.y.length >= 4) {
+        hrCurve = downsampleSparkline(resHr.y, curvePoints);
+      } else {
+        hrCurve = downsampleSparkline(hrUse, curvePoints);
+      }
+    }
+
+    return {
+      valid: true,
+      meanRrMs: Math.round(meanRr * 10) / 10,
+      sdnnMs: sdnnRounded,
+      rmssdMs: rmssdRounded,
+      lnRmssd: lnRmssd,
+      hrvScore: hrvScore,
+      peakRmssdMs: peakRmssd,
+      peakHrvScore: peakHrvScore,
+      pnn50Pct: pnn50Pct,
+      meanHr: meanHr,
+      minHr: mm.minHr,
+      maxHr: mm.maxHr,
+      lfPowerMs2: lfPowerMs2,
+      hfPowerMs2: hfPowerMs2,
+      totalPowerMs2: totalPowerMs2,
+      lfHfRatio: lfHfRatio,
+      hrCurve: hrCurve,
+      quality: baseQuality
+    };
+  }
+
+  // Analyserar ett helt andningspass (RR eller 1 Hz BPM) för korrekta slutvärden även efter bakgrundsläge.
+  function analyzeSession(opts) {
+    opts = opts || {};
+    var tier = opts.sensorTier || 'none';
+    var rateBpm = opts.rateBpm || 6.0;
+    var baselineHr = (typeof opts.baselineHr === 'number' && isFinite(opts.baselineHr) && opts.baselineHr > 0) ? opts.baselineHr : null;
+    var trimSec = opts.trimSec != null ? opts.trimSec : 20;
+
+    var empty = {
+      valid: false,
+      sensorTier: tier,
+      meanHr: null,
+      minHr: null,
+      maxHr: null,
+      hrDelta: null,
+      hrDeltaSource: null,
+      rmssdMs: null,
+      sdnnMs: null,
+      lnRmssd: null,
+      hrvScore: null,
+      peakRmssdMs: null,
+      peakHrvScore: null,
+      pnn50Pct: null,
+      meanRrMs: null,
+      lfPowerMs2: null,
+      hfPowerMs2: null,
+      totalPowerMs2: null,
+      lfHfRatio: null,
+      avgCoherencePct: null,
+      rsaAmp: null,
+      plv: null,
+      peakFreqBpm: null,
+      adherenceOk: null,
+      signalQuality: null,
+      hrCurve: []
+    };
+
+    function computeFallbackDelta(vals) {
+      if (!vals || vals.length < 4) return null;
+      var k = Math.min(10, Math.ceil(vals.length / 3));
+      var firstAvg = mean(vals.slice(0, k));
+      var lastAvg = mean(vals.slice(-k));
+      return Math.round((lastAvg - firstAvg) * 10) / 10;
+    }
+
+    if (tier === 'rr' && Array.isArray(opts.rrMs) && opts.rrMs.length >= 12) {
+      var hrv = computeHrvMetrics(opts.rrMs, {
+        wallMs: opts.wallMs,
+        contactLostPct: opts.contactLostPct,
+        trimSec: 0,
+        curvePoints: 72
+      });
+      var ep = analyzeEpoch({
+        rateBpm: rateBpm,
+        rrMs: opts.rrMs,
+        wallMs: opts.wallMs,
+        sensorTier: 'rr',
+        trimSec: trimSec,
+        baselineHr: baselineHr,
+        contactLostPct: opts.contactLostPct
+      });
+      var bpmValsRr = Array.isArray(opts.bpmSamples)
+        ? opts.bpmSamples.map(function (s) { return s && s.bpm; }).filter(function (v) { return typeof v === 'number' && isFinite(v) && v >= 30 && v <= 230; })
+        : [];
+      var meanHrRr = hrv.valid && hrv.meanHr != null ? hrv.meanHr : (bpmValsRr.length >= 4 ? mean(bpmValsRr) : null);
+      var hrDeltaRr = null;
+      var hrDeltaSourceRr = null;
+      if (baselineHr != null && meanHrRr != null) {
+        hrDeltaRr = Math.round((meanHrRr - baselineHr) * 10) / 10;
+        hrDeltaSourceRr = 'baseline';
+      } else if (bpmValsRr.length >= 4) {
+        hrDeltaRr = computeFallbackDelta(bpmValsRr);
+        hrDeltaSourceRr = 'session';
+      } else if (hrv.valid && hrv.hrCurve && hrv.hrCurve.length >= 4) {
+        hrDeltaRr = computeFallbackDelta(hrv.hrCurve);
+        hrDeltaSourceRr = 'session';
+      }
+
+      return {
+        valid: !!(hrv.valid || ep.valid),
+        sensorTier: 'rr',
+        meanHr: meanHrRr != null ? Math.round(meanHrRr) : null,
+        minHr: hrv.valid ? hrv.minHr : null,
+        maxHr: hrv.valid ? hrv.maxHr : null,
+        hrDelta: hrDeltaRr,
+        hrDeltaSource: hrDeltaSourceRr,
+        rmssdMs: hrv.valid ? hrv.rmssdMs : null,
+        sdnnMs: hrv.valid ? hrv.sdnnMs : null,
+        lnRmssd: hrv.valid ? hrv.lnRmssd : null,
+        hrvScore: hrv.valid ? hrv.hrvScore : null,
+        peakRmssdMs: hrv.valid ? hrv.peakRmssdMs : null,
+        peakHrvScore: hrv.valid ? hrv.peakHrvScore : null,
+        pnn50Pct: hrv.valid ? hrv.pnn50Pct : null,
+        meanRrMs: hrv.valid ? hrv.meanRrMs : null,
+        lfPowerMs2: hrv.valid ? hrv.lfPowerMs2 : null,
+        hfPowerMs2: hrv.valid ? hrv.hfPowerMs2 : null,
+        totalPowerMs2: hrv.valid ? hrv.totalPowerMs2 : null,
+        lfHfRatio: hrv.valid ? hrv.lfHfRatio : null,
+        avgCoherencePct: ep.valid ? Math.round(ep.coherence * 100) : null,
+        rsaAmp: ep.valid ? ep.rsaAmp : null,
+        plv: ep.valid ? ep.plv : null,
+        peakFreqBpm: ep.valid ? ep.peakFreqBpm : null,
+        adherenceOk: ep.valid ? ep.adherenceOk : null,
+        signalQuality: hrv.quality || null,
+        hrCurve: hrv.valid ? hrv.hrCurve : []
+      };
+    }
+
+    if (tier === 'bpm' && Array.isArray(opts.bpmSamples) && opts.bpmSamples.length >= 4) {
+      var validBpmSamples = opts.bpmSamples.filter(function (s) {
+        return s && typeof s.bpm === 'number' && isFinite(s.bpm) && s.bpm >= 30 && s.bpm <= 230;
+      });
+      if (validBpmSamples.length < 4) return empty;
+      var vals = validBpmSamples.map(function (s) { return s.bpm; });
+      var meanHrB = mean(vals);
+      var hrDeltaB = null;
+      var hrDeltaSourceB = null;
+      if (baselineHr != null) {
+        hrDeltaB = Math.round((meanHrB - baselineHr) * 10) / 10;
+        hrDeltaSourceB = 'baseline';
+      } else {
+        hrDeltaB = computeFallbackDelta(vals);
+        hrDeltaSourceB = 'session';
+      }
+      var epB = analyzeEpoch({
+        rateBpm: rateBpm,
+        bpmSamples: validBpmSamples,
+        sensorTier: 'bpm',
+        trimSec: trimSec,
+        baselineHr: baselineHr,
+        contactLostPct: opts.contactLostPct
+      });
+      return Object.assign({}, empty, {
+        valid: true,
+        sensorTier: 'bpm',
+        meanHr: Math.round(meanHrB),
+        minHr: Math.round(Math.min.apply(null, vals)),
+        maxHr: Math.round(Math.max.apply(null, vals)),
+        hrDelta: hrDeltaB,
+        hrDeltaSource: hrDeltaSourceB,
+        avgCoherencePct: epB.valid ? Math.round(epB.coherence * 100) : null,
+        rsaAmp: epB.valid ? epB.rsaAmp : null,
+        plv: epB.valid ? epB.plv : null,
+        peakFreqBpm: epB.valid ? epB.peakFreqBpm : null,
+        adherenceOk: epB.valid ? epB.adherenceOk : null,
+        hrCurve: downsampleSparkline(vals, 72)
+      });
+    }
+
+    return empty;
+  }
+
   // Analyserar en enskild kandidatfrekvens under RFA-testet.
   // Stöder både Tier 1 (rrMs) och Tier 2 (bpmSamples: [{ tSec, bpm }]).
   function analyzeEpoch(opts) {
@@ -450,6 +835,8 @@
       plv: 0,
       sdnnMs: null,
       rmssdMs: null,
+      lnRmssd: null,
+      hrvScore: null,
       meanHr: null,
       hrDelta: null,
       peakFreqHz: null,
@@ -495,13 +882,15 @@
         }
       }
       if (steadyRr.length >= 6) {
-        baseResult.sdnnMs = Math.round(stdDev(detrendLinear(steadyRr)) * 10) / 10;
+        baseResult.sdnnMs = Math.round(stdDev(steadyRr) * 10) / 10;
         var diffSqSum = 0;
         for (var rIdx = 1; rIdx < steadyRr.length; rIdx++) {
           var dRr = steadyRr[rIdx] - steadyRr[rIdx - 1];
           diffSqSum += dRr * dRr;
         }
         baseResult.rmssdMs = Math.round(Math.sqrt(diffSqSum / (steadyRr.length - 1)) * 10) / 10;
+        baseResult.lnRmssd = baseResult.rmssdMs > 0 ? Math.round(Math.log(baseResult.rmssdMs) * 100) / 100 : null;
+        baseResult.hrvScore = computeHrvScore(baseResult.rmssdMs);
       }
     } else {
       // Tier 2: 1 Hz BPM-ström från smartklocka
@@ -614,20 +1003,23 @@
       sensorTier: opts.sensorTier,
       trimSec: 0
     });
-    if (!res.valid) return { ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, sparkline: [] };
+    if (!res.valid) return { ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, lnRmssd: null, hrvScore: null, artifactPct: 0, sparkline: [] };
     return {
       ready: true,
       coherencePct: Math.round(res.coherence * 100),
       rsaAmp: res.rsaAmp,
       sdnnMs: res.sdnnMs,
       rmssdMs: res.rmssdMs,
+      lnRmssd: res.lnRmssd,
+      hrvScore: res.hrvScore,
+      artifactPct: res.artifactPct,
       peakFreqBpm: res.peakFreqBpm,
       adherenceOk: res.adherenceOk,
       sparkline: res.sparkline
     };
   }
 
-  function normMetric(values) {
+  function normMetric(values, minSpan) {
     var minV = Infinity;
     var maxV = -Infinity;
     for (var i = 0; i < values.length; i++) {
@@ -635,8 +1027,12 @@
       if (values[i] > maxV) maxV = values[i];
     }
     var span = maxV - minV;
+    var mid = (minV + maxV) / 2;
     return values.map(function (v) {
       if (span < 1e-6) return 0.5;
+      if (minSpan && span < minSpan) {
+        return clamp(0.5 + (v - mid) / minSpan, 0, 1);
+      }
       return (v - minV) / span;
     });
   }
@@ -689,10 +1085,10 @@
     }
     var watchOverSmoothed = (primaryTier === 'bpm' && maxRsa < 2.5);
 
-    var nRsa = normMetric(list.map(function (e) { return e.rsaAmp; }));
-    var nPow = normMetric(list.map(function (e) { return e.targetPower; }));
-    var nCoh = normMetric(list.map(function (e) { return e.coherence; }));
-    var nPlv = normMetric(list.map(function (e) { return e.plv; }));
+    var nRsa = normMetric(list.map(function (e) { return e.rsaAmp; }), 0.8);
+    var nPow = normMetric(list.map(function (e) { return e.targetPower; }), 0.5);
+    var nCoh = normMetric(list.map(function (e) { return e.coherence; }), 0.06);
+    var nPlv = normMetric(list.map(function (e) { return e.plv; }), 0.06);
 
     var scored = list.map(function (e, i) {
       var rawScore = primaryTier === 'rr'
@@ -772,10 +1168,10 @@
     var minBpm = opts.minBpm || 4.5;
     var maxBpm = opts.maxBpm || 7.5;
     var maxOffset = opts.maxOffsetBpm != null ? opts.maxOffsetBpm : 0.75;
-    var windowSec = opts.windowSec != null ? opts.windowSec : 45;
+    var windowSec = opts.windowSec != null ? opts.windowSec : 60;
     var trimSec = opts.trimSec != null ? opts.trimSec : 15;
     var lockSec = opts.lockSec != null ? opts.lockSec : 120;
-    var improveMargin = opts.improveMargin != null ? opts.improveMargin : 0.015;
+    var improveMargin = opts.improveMargin != null ? opts.improveMargin : 0.025;
 
     var roundQ = function (v) { return Math.round(v * 4) / 4; };
     var anchorBpm = roundQ(clamp(Number(opts.startBpm) || 6.0, minBpm, maxBpm));
@@ -826,7 +1222,7 @@
       return null;
     }
 
-    function snapshot(changed) {
+    function snapshot(changed, evaluated) {
       var deltaPct = (baselineQ != null && bestQ != null && baselineQ > 0.05)
         ? Math.round(((bestQ - baselineQ) / baselineQ) * 100)
         : 0;
@@ -836,6 +1232,7 @@
         targetBpm: currentBpm,
         bestBpm: bestBpm,
         changed: !!changed,
+        evaluated: !!evaluated,
         currentScore: lastEpoch ? Math.round((qualityOf(lastEpoch) || 0) * 100) : null,
         bestScore: bestQ != null ? Math.round(bestQ * 100) : null,
         deltaPct: deltaPct,
@@ -845,18 +1242,37 @@
       };
     }
 
+    function markSegmentStarted(elapsedSec) {
+      segmentStartSec = Number(elapsedSec) || 0;
+    }
+
+    function setMinFloor(floorBpm) {
+      var nextLow = roundQ(clamp(Math.max(lowBound, Number(floorBpm) || lowBound), minBpm, highBound));
+      lowBound = nextLow;
+      if (bestBpm < lowBound) {
+        bestBpm = lowBound;
+        bestQ = null;
+      }
+      if (currentBpm < lowBound) {
+        currentBpm = lowBound;
+        if (status === 'locked') status = 'probing';
+        return snapshot(true, false);
+      }
+      return snapshot(false, false);
+    }
+
     function evaluate(input) {
       input = input || {};
       var elapsedSec = Number(input.elapsedSec) || 0;
       var requiredSec = status === 'locked' ? lockSec : windowSec;
       if (elapsedSec - segmentStartSec < requiredSec) {
-        return snapshot(false);
+        return snapshot(false, false);
       }
 
       var tier = input.sensorTier || 'none';
       if (tier === 'none') {
         segmentStartSec = elapsedSec;
-        return snapshot(false);
+        return snapshot(false, true);
       }
 
       var ep = analyzeEpoch({
@@ -873,7 +1289,7 @@
       segmentStartSec = elapsedSec;
 
       if (!ep.valid || ep.duplicateRrSuspected) {
-        return snapshot(false);
+        return snapshot(false, true);
       }
 
       // Skydd mot hårt utjämnade smartklockor (Tier 2): vandra inte slumpmässigt om vågen är platt.
@@ -883,7 +1299,7 @@
         var back = currentBpm !== anchorBpm;
         currentBpm = anchorBpm;
         bestBpm = anchorBpm;
-        return snapshot(back);
+        return snapshot(back, true);
       }
       watchOverSmoothed = false;
 
@@ -893,7 +1309,7 @@
       }
 
       var q = qualityOf(ep);
-      if (q == null) return snapshot(false);
+      if (q == null) return snapshot(false, true);
 
       var prevBpm = currentBpm;
       tested[keyOf(currentBpm)] = q;
@@ -910,18 +1326,18 @@
         } else {
           status = 'locked';
         }
-        return snapshot(currentBpm !== prevBpm);
+        return snapshot(currentBpm !== prevBpm, true);
       }
 
       if (status === 'probing') {
-        if (q >= bestQ + improveMargin) {
+        if (bestQ == null || q >= bestQ + improveMargin) {
           bestQ = q;
           bestBpm = currentBpm;
           // Fortsätt ett steg till i samma vinnande riktning om inom korridoren.
           var cont = roundQ(bestBpm + probeDir * stepBpm);
           if (cont >= lowBound && cont <= highBound && !(keyOf(cont) in tested)) {
             currentBpm = cont;
-            return snapshot(currentBpm !== prevBpm);
+            return snapshot(currentBpm !== prevBpm, true);
           }
         }
         // Testa motsatt granne runt bestBpm om den ännu inte prövats.
@@ -929,12 +1345,12 @@
         if (alt) {
           probeDir = alt.dir;
           currentBpm = alt.bpm;
-          return snapshot(currentBpm !== prevBpm);
+          return snapshot(currentBpm !== prevBpm, true);
         }
         // Lokal topp hittad -> lås mjukt på bestBpm!
         currentBpm = bestBpm;
         status = 'locked';
-        return snapshot(currentBpm !== prevBpm);
+        return snapshot(currentBpm !== prevBpm, true);
       }
 
       if (status === 'locked') {
@@ -949,18 +1365,20 @@
             probeDir = reprobe.dir;
             currentBpm = reprobe.bpm;
             status = 'probing';
-            return snapshot(currentBpm !== prevBpm);
+            return snapshot(currentBpm !== prevBpm, true);
           }
         }
-        return snapshot(false);
+        return snapshot(false, true);
       }
 
-      return snapshot(false);
+      return snapshot(false, true);
     }
 
     return {
       evaluate: evaluate,
-      getState: function () { return snapshot(false); }
+      markSegmentStarted: markSegmentStarted,
+      setMinFloor: setMinFloor,
+      getState: function () { return snapshot(false, false); }
     };
   }
 
@@ -1164,6 +1582,11 @@
     detrendLinear: detrendLinear,
     fftRadix2: fftRadix2,
     computePSD: computePSD,
+    computeHrvScore: computeHrvScore,
+    sliceRecentRRBySec: sliceRecentRRBySec,
+    classifySignalQuality: classifySignalQuality,
+    computeHrvMetrics: computeHrvMetrics,
+    analyzeSession: analyzeSession,
     analyzeEpoch: analyzeEpoch,
     computeLiveMetrics: computeLiveMetrics,
     rankCandidates: rankCandidates,

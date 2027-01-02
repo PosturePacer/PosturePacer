@@ -646,6 +646,190 @@ test('save() trimmar gamla sparklines och sessioner vid QuotaExceededError', () 
   assert.ok(saved.sessions.length >= 10 && saved.sessions.length < 40);
 });
 
+test('computeHrvScore: öppen ln(RMSSD)-skala [1.5, 5.5] -> 0..100 och null vid ogiltig indata', () => {
+  assert.strictEqual(DSP.computeHrvScore(null), null);
+  assert.strictEqual(DSP.computeHrvScore(0), null);
+  assert.strictEqual(DSP.computeHrvScore(-10), null);
+  assert.strictEqual(DSP.computeHrvScore(NaN), null);
+  const s15 = DSP.computeHrvScore(15);
+  const s38 = DSP.computeHrvScore(38.9);
+  const s120 = DSP.computeHrvScore(120);
+  assert.ok(s15 < s38 && s38 < s120, `ska vara monotont stigande: ${s15}, ${s38}, ${s120}`);
+  assert.strictEqual(s15, 30);
+  assert.strictEqual(s38, 54);
+  assert.strictEqual(s120, 82);
+  assert.strictEqual(DSP.computeHrvScore(2), 0);
+  assert.strictEqual(DSP.computeHrvScore(400), 100);
+});
+
+test('sliceRecentRRBySec anpassar antal slag efter puls (55 vs 105 bpm)', () => {
+  const rrSlow = Array.from({ length: 80 }, () => 60000 / 55); // ~1091 ms/slag
+  const rrFast = Array.from({ length: 120 }, () => 60000 / 105); // ~571 ms/slag
+  const wSlow = DSP.sliceRecentRRBySec(rrSlow, 45, 16, 120);
+  const wFast = DSP.sliceRecentRRBySec(rrFast, 45, 16, 120);
+  const durSlow = wSlow.reduce((a, b) => a + b, 0) / 1000;
+  const durFast = wFast.reduce((a, b) => a + b, 0) / 1000;
+  assert.ok(durSlow >= 45 && durSlow < 47, `oväntad slow dur: ${durSlow}`);
+  assert.ok(durFast >= 45 && durFast < 47, `oväntad fast dur: ${durFast}`);
+  assert.ok(wFast.length > wSlow.length + 25, `snabb puls ska ge fler slag: ${wFast.length} vs ${wSlow.length}`);
+});
+
+test('computeHrvMetrics & analyzeSession: tidsdomän, Peak HRV, LF/HF i ms², signalkvalitet och kurva', () => {
+  const { rrMs, wallMs } = genSyntheticRR(6.0, 6.0, 180, { baseHr: 70, peakAmp: 9.0, noiseAmp: 0.25, seed: 314 });
+  const hrv = DSP.computeHrvMetrics(rrMs, { wallMs, curvePoints: 72 });
+  assert.strictEqual(hrv.valid, true);
+  assert.ok(hrv.rmssdMs > 20 && hrv.rmssdMs < 180, 'orimlig rmssd: ' + hrv.rmssdMs);
+  assert.ok(hrv.sdnnMs > 20 && hrv.sdnnMs < 200, 'orimlig sdnn: ' + hrv.sdnnMs);
+  assert.ok(Math.abs(hrv.lnRmssd - Math.log(hrv.rmssdMs)) < 0.02);
+  assert.strictEqual(hrv.hrvScore, DSP.computeHrvScore(hrv.rmssdMs));
+  assert.ok(hrv.peakHrvScore >= hrv.hrvScore);
+  assert.ok(hrv.peakRmssdMs >= hrv.rmssdMs);
+  assert.ok(hrv.pnn50Pct >= 0 && hrv.pnn50Pct <= 100);
+  assert.ok(hrv.meanRrMs > 700 && hrv.meanRrMs < 1000);
+  assert.ok(hrv.minHr <= hrv.meanHr && hrv.meanHr <= hrv.maxHr);
+  assert.ok(hrv.lfPowerMs2 > hrv.hfPowerMs2, `6/min resonans ska ge LF > HF, fick LF=${hrv.lfPowerMs2}, HF=${hrv.hfPowerMs2}`);
+  assert.ok(hrv.lfHfRatio > 1.5, 'förväntade LF/HF > 1.5, fick ' + hrv.lfHfRatio);
+  assert.ok(Math.abs(hrv.totalPowerMs2 - (hrv.lfPowerMs2 + hrv.hfPowerMs2)) < 0.5);
+  assert.strictEqual(hrv.quality.rating, 'good');
+  assert.ok(hrv.hrCurve.length > 10 && hrv.hrCurve.length <= 72);
+
+  // Full analyzeSession med baslinjepuls
+  const full = DSP.analyzeSession({
+    rateBpm: 6.0,
+    rrMs,
+    bpmSamples: [],
+    wallMs,
+    sensorTier: 'rr',
+    baselineHr: 74,
+    contactLostPct: 0
+  });
+  assert.strictEqual(full.valid, true);
+  assert.strictEqual(full.hrDeltaSource, 'baseline');
+  assert.ok(full.hrDelta < 0, '70 - 74 ska ge negativ hrDelta');
+  assert.ok(full.avgCoherencePct >= 60, 'ren resonans ska ge hög koherens, fick ' + full.avgCoherencePct);
+  assert.ok(full.signalQuality && full.signalQuality.rating === 'good');
+
+  // Hög artefakthalt / dubblett-RR -> poor kvalitet
+  const dup = rrMs.concat(rrMs.slice(0, Math.floor(rrMs.length * 0.4)));
+  const hrvDup = DSP.computeHrvMetrics(dup, { wallMs });
+  assert.strictEqual(hrvDup.quality.duplicateRrSuspected, true);
+  assert.strictEqual(hrvDup.quality.rating, 'poor');
+
+  // Smartklocka (Tier 2): inga RR-mått eller falsk signalkvalitet
+  const watchBpm = genWatchBpm(6.0, 6.0, 120, 2, { baseHr: 72, peakAmp: 8.5, seed: 88 });
+  const fullBpm = DSP.analyzeSession({ rateBpm: 6.0, bpmSamples: watchBpm, sensorTier: 'bpm', baselineHr: 75 });
+  assert.strictEqual(fullBpm.valid, true);
+  assert.strictEqual(fullBpm.hrvScore, null);
+  assert.strictEqual(fullBpm.signalQuality, null);
+  assert.ok(fullBpm.hrCurve.length >= 10);
+});
+
+test('Auto-Resonans: evaluated-flagga, markSegmentStarted, låst-läge utan falsk dubblett-RR och setMinFloor', () => {
+  const ctrl = DSP.createAutoResonanceController({ startBpm: 6.0, windowSec: 60, trimSec: 15, lockSec: 120 });
+  const early = ctrl.evaluate({ elapsedSec: 30, rrMs: [], sensorTier: 'rr' });
+  assert.strictEqual(early.evaluated, false);
+  assert.strictEqual(early.changed, false);
+
+  // Warmup vid 6.0 -> ska byta till 5.75 och sätta evaluated: true
+  const s1 = genSyntheticRR(6.0, 6.0, 60, { baseHr: 72, peakAmp: 10, noiseAmp: 0.25, seed: 101 });
+  const r1 = ctrl.evaluate({ elapsedSec: 60, rrMs: s1.rrMs, sensorTier: 'rr' });
+  assert.strictEqual(r1.evaluated, true);
+  assert.strictEqual(r1.changed, true);
+  assert.strictEqual(r1.targetBpm, 5.75);
+
+  // Simulera 8 s fördröjning till nästa inandning
+  ctrl.markSegmentStarted(68);
+  const tooSoon = ctrl.evaluate({ elapsedSec: 120, rrMs: s1.rrMs, sensorTier: 'rr' });
+  assert.strictEqual(tooSoon.evaluated, false, 'ska vänta fullt 60 s fönster från markSegmentStarted (68+60=128)');
+
+  // Kör vidare tills locked
+  let t = 68;
+  let st = ctrl.getState();
+  for (let i = 0; i < 6 && st.status !== 'locked'; i++) {
+    t += 60;
+    const seg = genSyntheticRR(st.targetBpm, 6.0, 60, { baseHr: 72, peakAmp: 10, noiseAmp: 0.25, seed: 200 + i });
+    st = ctrl.evaluate({ elapsedSec: t, rrMs: seg.rrMs, sensorTier: 'rr' });
+  }
+  assert.strictEqual(st.status, 'locked');
+
+  // Locked-läge: 2 nya 120 s segment ska evalueras utan falsk duplicateRrSuspected
+  const goodLock = genSyntheticRR(st.targetBpm, 6.0, 120, { baseHr: 72, peakAmp: 10, noiseAmp: 0.25, seed: 301 });
+  const lockOk = ctrl.evaluate({ elapsedSec: t + 120, rrMs: goodLock.rrMs, sensorTier: 'rr' });
+  assert.strictEqual(lockOk.evaluated, true);
+  assert.strictEqual(lockOk.lastEpoch.duplicateRrSuspected, false);
+  assert.strictEqual(lockOk.status, 'locked');
+
+  // setMinFloor höjer golvet och knuffar upp currentBpm direkt om under golvet
+  const ctrlFloor = DSP.createAutoResonanceController({ startBpm: 5.5, windowSec: 60, trimSec: 15 });
+  const f1 = ctrlFloor.evaluate({ elapsedSec: 60, rrMs: genSyntheticRR(5.5, 5.5, 60, { seed: 401 }).rrMs, sensorTier: 'rr' });
+  assert.strictEqual(f1.targetBpm, 5.25);
+  const raised = ctrlFloor.setMinFloor(5.5);
+  assert.strictEqual(raised.changed, true);
+  assert.strictEqual(raised.targetBpm, 5.5);
+  assert.strictEqual(raised.corridor[0], 5.5);
+});
+
+test('logSession & summarizeProgress: nya HRV-/baslinjefält, stående läge, icke-HRV-filter, kurvbeskärning och backup-roundtrip', () => {
+  const st = mem();
+  const sampleCurve = Array.from({ length: 40 }, (_, i) => 68 + Math.sin(i * 0.4) * 5);
+  // Logga 32 pass så äldre hrCurve beskärs
+  for (let i = 0; i < 32; i++) {
+    BP.logSession(st, {
+      mode: i === 31 ? 'acute' : 'daily',
+      usesHrv: i !== 31,
+      bpm: i === 31 ? 12.0 : 5.5,
+      inhaleSec: i === 31 ? 2.0 : 4.4,
+      exhaleSec: i === 31 ? 2.0 : 6.5,
+      durationSec: 600,
+      posture: i % 4 === 0 ? 'standing' : 'supine',
+      sensorTier: 'rr',
+      meanHr: 70,
+      minHr: 60,
+      maxHr: 84,
+      avgCoherencePct: i === 31 ? 10 : 72,
+      rsaAmp: i === 31 ? 1.5 : 9.8,
+      rmssdMs: 42 + (i % 5) * 4,
+      sdnnMs: 58,
+      pnn50Pct: 18.5,
+      meanRrMs: 857.2,
+      lfPowerMs2: 1850.4,
+      hfPowerMs2: 320.2,
+      totalPowerMs2: 2170.6,
+      lfHfRatio: 5.78,
+      baselineHr: 74,
+      baselineRmssdMs: 24.0,
+      baselineSdnnMs: 36.0,
+      signalQuality: { rating: 'good', artifactCount: 2, artifactPct: 0.3, beatCount: 700 },
+      hrCurve: sampleCurve,
+      baselineHrCurve: sampleCurve.slice(0, 20)
+    }, `2026-12-${String(Math.min(28, 1 + i)).padStart(2, '0')}T08:00:00Z`);
+  }
+
+  const loaded = BP.load(st);
+  assert.strictEqual(loaded.sessions.length, 32);
+  // Senaste sessionen (index 0) är akutpasset (usesHrv: false)
+  assert.strictEqual(loaded.sessions[0].usesHrv, false);
+  assert.ok(Array.isArray(loaded.sessions[0].hrCurve));
+  assert.strictEqual(loaded.sessions[31].hrCurve, undefined, 'hrCurve ska beskäras efter 30 sessioner');
+  assert.strictEqual(loaded.sessions[31].baselineHrCurve, undefined, 'baselineHrCurve ska beskäras efter 30 sessioner');
+  assert.strictEqual(loaded.sessions[1].lfHfRatio, 5.78);
+  assert.strictEqual(loaded.sessions[1].hrvScore, DSP.computeHrvScore(loaded.sessions[1].rmssdMs));
+
+  const prog = BP.summarizeProgress(loaded, Date.parse('2026-12-28T12:00:00Z'));
+  assert.ok(prog.byPosture.standing.sessions > 0, 'standing ska finnas i byPosture');
+  assert.strictEqual(prog.avgCoherencePct, 72, 'usesHrv: false akutpass (10%) får inte dra ner koherenssnittet');
+  assert.ok(prog.hrvScoreSeries.length >= 20);
+  assert.ok(prog.baselineRmssdSeries.length >= 20);
+  assert.ok(prog.baselineHrvScoreSeries.length >= 20);
+
+  // Backup roundtrip bevarar de utökade fälten
+  const exp = Backup.exportAll(st, '2026-12-28T12:00:00Z');
+  const fresh = mem();
+  assert.strictEqual(Backup.importAll(fresh, JSON.parse(JSON.stringify(exp))).ok, true);
+  assert.strictEqual(BP.load(fresh).sessions[1].totalPowerMs2, 2170.6);
+  assert.strictEqual(BP.load(fresh).sessions[1].signalQuality.rating, 'good');
+});
+
 setTimeout(() => {
   console.log(`\n${passed} lyckades, ${failed} misslyckades`);
   process.exit(failed ? 1 : 0);

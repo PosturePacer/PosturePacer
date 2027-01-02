@@ -12,6 +12,7 @@
     audioMode: 'chime', // 'off' | 'chime' | 'human_breath' | 'ocean' | 'bowl' | 'breath_tone'
     voiceGuide: true,
     autoResonance: false,
+    baselineBeforeSession: true,
     haptics: true,
     zenMode: false,
     defaultPosture: 'supine', // 'supine' | 'reclined' | 'seated' | 'standing'
@@ -35,6 +36,16 @@
 
   function round2(v) {
     return Math.round(v * 100) / 100;
+  }
+
+  function round3(v) {
+    return Math.round(v * 1000) / 1000;
+  }
+
+  // Samma öppna HRV-index (0–100) som BreathingDSP.computeHrvScore (ln(RMSSD) över [1.5, 5.5]).
+  function hrvScoreFromRmssd(rmssdMs) {
+    if (typeof rmssdMs !== 'number' || !isFinite(rmssdMs) || rmssdMs <= 0) return null;
+    return Math.round(clamp(((Math.log(rmssdMs) - 1.5) / 4.0) * 100, 0, 100));
   }
 
   function store(s) {
@@ -511,8 +522,8 @@
   function isPlainObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
 
   function stripOlderSparklines(data) {
-    if (!isPlainObj(data) || !Array.isArray(data.rfHistory)) return data;
-    var nextHist = data.rfHistory.map(function (entry, i) {
+    if (!isPlainObj(data)) return data;
+    var nextHist = Array.isArray(data.rfHistory) ? data.rfHistory.map(function (entry, i) {
       if (i === 0 || !isPlainObj(entry) || !Array.isArray(entry.candidates)) return entry;
       var nextCands = entry.candidates.map(function (c) {
         if (!isPlainObj(c) || !Array.isArray(c.sparkline) || !c.sparkline.length) return c;
@@ -521,8 +532,16 @@
         return copy;
       });
       return Object.assign({}, entry, { candidates: nextCands });
-    });
-    return Object.assign({}, data, { rfHistory: nextHist });
+    }) : data.rfHistory;
+    var nextSessions = Array.isArray(data.sessions) ? data.sessions.map(function (sess, idx) {
+      if (idx < 3 || !isPlainObj(sess)) return sess;
+      if (!sess.hrCurve && !sess.baselineHrCurve) return sess;
+      var sCopy = Object.assign({}, sess);
+      delete sCopy.hrCurve;
+      delete sCopy.baselineHrCurve;
+      return sCopy;
+    }) : data.sessions;
+    return Object.assign({}, data, { rfHistory: nextHist, sessions: nextSessions });
   }
 
   function load(s) {
@@ -687,28 +706,91 @@
     return state;
   }
 
+  function sanitizeQuality(q) {
+    if (!isPlainObj(q)) return null;
+    var rating = (q.rating === 'good' || q.rating === 'fair' || q.rating === 'poor') ? q.rating : 'fair';
+    return {
+      rating: rating,
+      artifactCount: typeof q.artifactCount === 'number' && isFinite(q.artifactCount) ? Math.round(q.artifactCount) : 0,
+      artifactPct: typeof q.artifactPct === 'number' && isFinite(q.artifactPct) ? round1(q.artifactPct) : 0,
+      beatCount: typeof q.beatCount === 'number' && isFinite(q.beatCount) ? Math.round(q.beatCount) : 0,
+      contactLostPct: typeof q.contactLostPct === 'number' && isFinite(q.contactLostPct) ? round1(q.contactLostPct) : 0,
+      missedCount: typeof q.missedCount === 'number' && isFinite(q.missedCount) ? Math.round(q.missedCount) : 0,
+      extraCount: typeof q.extraCount === 'number' && isFinite(q.extraCount) ? Math.round(q.extraCount) : 0,
+      ectopicCount: typeof q.ectopicCount === 'number' && isFinite(q.ectopicCount) ? Math.round(q.ectopicCount) : 0,
+      duplicateRrSuspected: !!q.duplicateRrSuspected,
+      dropoutSuspected: !!q.dropoutSuspected
+    };
+  }
+
+  function sanitizeCurve(arr, maxLen) {
+    if (!Array.isArray(arr) || arr.length < 2) return null;
+    var clean = [];
+    for (var i = 0; i < arr.length && clean.length < maxLen; i++) {
+      var v = arr[i];
+      if (typeof v === 'number' && isFinite(v)) clean.push(round1(v));
+    }
+    return clean.length >= 2 ? clean : null;
+  }
+
   function logSession(s, entry, nowIso) {
     var state = load(s);
+    var rmssdMs = entry.rmssdMs != null ? round1(entry.rmssdMs) : null;
+    var baseRmssdMs = entry.baselineRmssdMs != null ? round1(entry.baselineRmssdMs) : null;
     var item = {
       id: 'bs_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
       date: nowIso || new Date().toISOString(),
       mode: entry.mode || 'daily',
       presetId: entry.presetId || null,
+      usesHrv: entry.usesHrv !== false,
       bpm: entry.bpm || null,
+      inhaleSec: entry.inhaleSec != null && isFinite(entry.inhaleSec) ? round1(entry.inhaleSec) : null,
+      exhaleSec: entry.exhaleSec != null && isFinite(entry.exhaleSec) ? round1(entry.exhaleSec) : null,
       durationSec: Math.round(entry.durationSec || 0),
       posture: entry.posture || state.prefs.defaultPosture || 'supine',
       sensorTier: entry.sensorTier || 'none',
       meanHr: entry.meanHr != null ? Math.round(entry.meanHr) : null,
+      minHr: entry.minHr != null && isFinite(entry.minHr) ? Math.round(entry.minHr) : null,
+      maxHr: entry.maxHr != null && isFinite(entry.maxHr) ? Math.round(entry.maxHr) : null,
       hrDelta: entry.hrDelta != null ? round1(entry.hrDelta) : null,
+      hrDeltaSource: (entry.hrDeltaSource === 'baseline' || entry.hrDeltaSource === 'session') ? entry.hrDeltaSource : null,
       avgCoherencePct: entry.avgCoherencePct != null ? Math.round(entry.avgCoherencePct) : null,
       rsaAmp: entry.rsaAmp != null ? round1(entry.rsaAmp) : null,
+      plv: entry.plv != null && isFinite(entry.plv) ? round3(entry.plv) : null,
+      peakFreqBpm: entry.peakFreqBpm != null && isFinite(entry.peakFreqBpm) ? round2(entry.peakFreqBpm) : null,
+      adherenceOk: typeof entry.adherenceOk === 'boolean' ? entry.adherenceOk : null,
       sdnnMs: entry.sdnnMs != null ? round1(entry.sdnnMs) : null,
-      rmssdMs: entry.rmssdMs != null ? round1(entry.rmssdMs) : null,
+      rmssdMs: rmssdMs,
+      lnRmssd: entry.lnRmssd != null && isFinite(entry.lnRmssd) ? round2(entry.lnRmssd) : (rmssdMs > 0 ? round2(Math.log(rmssdMs)) : null),
+      hrvScore: entry.hrvScore != null && isFinite(entry.hrvScore) ? Math.round(entry.hrvScore) : hrvScoreFromRmssd(rmssdMs),
+      peakRmssdMs: entry.peakRmssdMs != null && isFinite(entry.peakRmssdMs) ? round1(entry.peakRmssdMs) : null,
+      peakHrvScore: entry.peakHrvScore != null && isFinite(entry.peakHrvScore) ? Math.round(entry.peakHrvScore) : null,
+      pnn50Pct: entry.pnn50Pct != null && isFinite(entry.pnn50Pct) ? round1(entry.pnn50Pct) : null,
+      meanRrMs: entry.meanRrMs != null && isFinite(entry.meanRrMs) ? round1(entry.meanRrMs) : null,
+      lfPowerMs2: entry.lfPowerMs2 != null && isFinite(entry.lfPowerMs2) ? round1(entry.lfPowerMs2) : null,
+      hfPowerMs2: entry.hfPowerMs2 != null && isFinite(entry.hfPowerMs2) ? round1(entry.hfPowerMs2) : null,
+      totalPowerMs2: entry.totalPowerMs2 != null && isFinite(entry.totalPowerMs2) ? round1(entry.totalPowerMs2) : null,
+      lfHfRatio: entry.lfHfRatio != null && isFinite(entry.lfHfRatio) ? round2(entry.lfHfRatio) : null,
       baselineHr: entry.baselineHr != null ? Math.round(entry.baselineHr) : null,
-      baselineRmssdMs: entry.baselineRmssdMs != null ? round1(entry.baselineRmssdMs) : null,
-      baselineSdnnMs: entry.baselineSdnnMs != null ? round1(entry.baselineSdnnMs) : null
+      baselineMinHr: entry.baselineMinHr != null && isFinite(entry.baselineMinHr) ? Math.round(entry.baselineMinHr) : null,
+      baselineMaxHr: entry.baselineMaxHr != null && isFinite(entry.baselineMaxHr) ? Math.round(entry.baselineMaxHr) : null,
+      baselineRmssdMs: baseRmssdMs,
+      baselineSdnnMs: entry.baselineSdnnMs != null ? round1(entry.baselineSdnnMs) : null,
+      baselineLnRmssd: entry.baselineLnRmssd != null && isFinite(entry.baselineLnRmssd) ? round2(entry.baselineLnRmssd) : (baseRmssdMs > 0 ? round2(Math.log(baseRmssdMs)) : null),
+      baselineHrvScore: entry.baselineHrvScore != null && isFinite(entry.baselineHrvScore) ? Math.round(entry.baselineHrvScore) : hrvScoreFromRmssd(baseRmssdMs),
+      signalQuality: sanitizeQuality(entry.signalQuality),
+      hrCurve: sanitizeCurve(entry.hrCurve, 72),
+      baselineHrCurve: sanitizeCurve(entry.baselineHrCurve, 32)
     };
-    state.sessions = [item].concat(state.sessions || []).slice(0, MAX_SESSIONS);
+    var nextSessions = [item].concat(state.sessions || []).slice(0, MAX_SESSIONS).map(function (sess, idx) {
+      if (idx < 30 || !isPlainObj(sess)) return sess;
+      if (!sess.hrCurve && !sess.baselineHrCurve) return sess;
+      var copy = Object.assign({}, sess);
+      delete copy.hrCurve;
+      delete copy.baselineHrCurve;
+      return copy;
+    });
+    state.sessions = nextSessions;
     save(s, state);
     return state;
   }
@@ -808,7 +890,12 @@
     var hrDeltaVals = [];
     var rmssdVals = [];
     var sdnnVals = [];
+    var hrvScoreVals = [];
     var meanHrVals = [];
+    var baseHrvVals = [];
+    var baseRmssdVals = [];
+    var baseSdnnVals = [];
+    var baseHrVals = [];
 
     for (var i = 0; i < sessions.length; i++) {
       var s = sessions[i];
@@ -818,12 +905,21 @@
         sessions7d++;
         sec7d += (s.durationSec || 0);
       }
-      if (typeof s.avgCoherencePct === 'number' && isFinite(s.avgCoherencePct)) cohVals.push(s.avgCoherencePct);
-      if (typeof s.rsaAmp === 'number' && isFinite(s.rsaAmp)) rsaVals.push(s.rsaAmp);
+      var isHrvSession = s.usesHrv !== false;
+      if (isHrvSession && typeof s.avgCoherencePct === 'number' && isFinite(s.avgCoherencePct)) cohVals.push(s.avgCoherencePct);
+      if (isHrvSession && typeof s.rsaAmp === 'number' && isFinite(s.rsaAmp)) rsaVals.push(s.rsaAmp);
       if (typeof s.hrDelta === 'number' && isFinite(s.hrDelta)) hrDeltaVals.push(s.hrDelta);
       if (typeof s.rmssdMs === 'number' && isFinite(s.rmssdMs)) rmssdVals.push(s.rmssdMs);
       if (typeof s.sdnnMs === 'number' && isFinite(s.sdnnMs)) sdnnVals.push(s.sdnnMs);
+      var sScore = (typeof s.hrvScore === 'number' && isFinite(s.hrvScore)) ? s.hrvScore : hrvScoreFromRmssd(s.rmssdMs);
+      if (sScore != null) hrvScoreVals.push(sScore);
       if (typeof s.meanHr === 'number' && isFinite(s.meanHr)) meanHrVals.push(s.meanHr);
+
+      if (typeof s.baselineRmssdMs === 'number' && isFinite(s.baselineRmssdMs)) baseRmssdVals.push(s.baselineRmssdMs);
+      if (typeof s.baselineSdnnMs === 'number' && isFinite(s.baselineSdnnMs)) baseSdnnVals.push(s.baselineSdnnMs);
+      var bScore = (typeof s.baselineHrvScore === 'number' && isFinite(s.baselineHrvScore)) ? s.baselineHrvScore : hrvScoreFromRmssd(s.baselineRmssdMs);
+      if (bScore != null) baseHrvVals.push(bScore);
+      if (typeof s.baselineHr === 'number' && isFinite(s.baselineHr)) baseHrVals.push(s.baselineHr);
     }
 
     // Kronologiska serier (äldst -> nyast, max 24 mätpunkter) för trendgraf
@@ -832,14 +928,20 @@
     var rsaSeries = [];
     var rmssdSeries = [];
     var sdnnSeries = [];
+    var hrvScoreSeries = [];
     var meanHrSeries = [];
+    var baselineHrvScoreSeries = [];
+    var baselineRmssdSeries = [];
+    var baselineSdnnSeries = [];
+    var baselineHrSeries = [];
     for (var j = 0; j < chrono.length; j++) {
       var item = chrono[j];
       var pos = item.posture || 'supine';
-      if (typeof item.avgCoherencePct === 'number' && isFinite(item.avgCoherencePct)) {
+      var hrvOk = item.usesHrv !== false;
+      if (hrvOk && typeof item.avgCoherencePct === 'number' && isFinite(item.avgCoherencePct)) {
         coherenceSeries.push({ date: item.date, value: item.avgCoherencePct, bpm: item.bpm, posture: pos });
       }
-      if (typeof item.rsaAmp === 'number' && isFinite(item.rsaAmp)) {
+      if (hrvOk && typeof item.rsaAmp === 'number' && isFinite(item.rsaAmp)) {
         rsaSeries.push({ date: item.date, value: item.rsaAmp, bpm: item.bpm, posture: pos });
       }
       if (typeof item.rmssdMs === 'number' && isFinite(item.rmssdMs)) {
@@ -848,12 +950,29 @@
       if (typeof item.sdnnMs === 'number' && isFinite(item.sdnnMs)) {
         sdnnSeries.push({ date: item.date, value: item.sdnnMs, bpm: item.bpm, posture: pos });
       }
+      var iScore = (typeof item.hrvScore === 'number' && isFinite(item.hrvScore)) ? item.hrvScore : hrvScoreFromRmssd(item.rmssdMs);
+      if (iScore != null) {
+        hrvScoreSeries.push({ date: item.date, value: iScore, bpm: item.bpm, posture: pos });
+      }
       if (typeof item.meanHr === 'number' && isFinite(item.meanHr)) {
         meanHrSeries.push({ date: item.date, value: item.meanHr, bpm: item.bpm, posture: pos });
       }
+      if (typeof item.baselineRmssdMs === 'number' && isFinite(item.baselineRmssdMs)) {
+        baselineRmssdSeries.push({ date: item.date, value: item.baselineRmssdMs, bpm: item.bpm, posture: pos });
+      }
+      if (typeof item.baselineSdnnMs === 'number' && isFinite(item.baselineSdnnMs)) {
+        baselineSdnnSeries.push({ date: item.date, value: item.baselineSdnnMs, bpm: item.bpm, posture: pos });
+      }
+      var biScore = (typeof item.baselineHrvScore === 'number' && isFinite(item.baselineHrvScore)) ? item.baselineHrvScore : hrvScoreFromRmssd(item.baselineRmssdMs);
+      if (biScore != null) {
+        baselineHrvScoreSeries.push({ date: item.date, value: biScore, bpm: item.bpm, posture: pos });
+      }
+      if (typeof item.baselineHr === 'number' && isFinite(item.baselineHr)) {
+        baselineHrSeries.push({ date: item.date, value: item.baselineHr, bpm: item.bpm, posture: pos });
+      }
     }
 
-    // Senaste testade resonans per position (supine / reclined / seated)
+    // Senaste testade resonans per position (supine / reclined / seated / standing)
     var rfByPosture = {};
     for (var k = 0; k < history.length; k++) {
       var h = history[k];
@@ -890,21 +1009,24 @@
 
     // Per-position sammanställning (alltid från samtliga pass så man kan jämföra kroppslägen)
     var byPosture = {};
-    var postureKeys = ['supine', 'reclined', 'seated'];
+    var postureKeys = ['supine', 'reclined', 'seated', 'standing'];
     for (var pIdx = 0; pIdx < postureKeys.length; pIdx++) {
       var pk = postureKeys[pIdx];
       var pSess = allSessions.filter(function (s) { return s && (s.posture || 'supine') === pk; });
-      var pRmssd = [], pSdnn = [], pCoh = [], pRsa = [], pHr = [];
+      var pRmssd = [], pSdnn = [], pScore = [], pCoh = [], pRsa = [], pHr = [];
       for (var si = 0; si < pSess.length; si++) {
         var ps = pSess[si];
         if (typeof ps.rmssdMs === 'number' && isFinite(ps.rmssdMs)) pRmssd.push(ps.rmssdMs);
         if (typeof ps.sdnnMs === 'number' && isFinite(ps.sdnnMs)) pSdnn.push(ps.sdnnMs);
-        if (typeof ps.avgCoherencePct === 'number' && isFinite(ps.avgCoherencePct)) pCoh.push(ps.avgCoherencePct);
-        if (typeof ps.rsaAmp === 'number' && isFinite(ps.rsaAmp)) pRsa.push(ps.rsaAmp);
+        var pSc = (typeof ps.hrvScore === 'number' && isFinite(ps.hrvScore)) ? ps.hrvScore : hrvScoreFromRmssd(ps.rmssdMs);
+        if (pSc != null) pScore.push(pSc);
+        if (ps.usesHrv !== false && typeof ps.avgCoherencePct === 'number' && isFinite(ps.avgCoherencePct)) pCoh.push(ps.avgCoherencePct);
+        if (ps.usesHrv !== false && typeof ps.rsaAmp === 'number' && isFinite(ps.rsaAmp)) pRsa.push(ps.rsaAmp);
         if (typeof ps.meanHr === 'number' && isFinite(ps.meanHr)) pHr.push(ps.meanHr);
       }
       byPosture[pk] = {
         sessions: pSess.length,
+        avgHrvScore: pScore.length ? Math.round(avg(pScore)) : null,
         avgRmssdMs: pRmssd.length ? Math.round(avg(pRmssd)) : null,
         avgSdnnMs: pSdnn.length ? Math.round(avg(pSdnn)) : null,
         avgCoherencePct: pCoh.length ? Math.round(avg(pCoh)) : null,
@@ -918,7 +1040,12 @@
     var rsaOut = rsaSeries.slice(-24);
     var rmssdOut = rmssdSeries.slice(-24);
     var sdnnOut = sdnnSeries.slice(-24);
+    var hrvScoreOut = hrvScoreSeries.slice(-24);
     var meanHrOut = meanHrSeries.slice(-24);
+    var baseHrvOut = baselineHrvScoreSeries.slice(-24);
+    var baseRmssdOut = baselineRmssdSeries.slice(-24);
+    var baseSdnnOut = baselineSdnnSeries.slice(-24);
+    var baseHrOut = baselineHrSeries.slice(-24);
 
     return {
       totalSessions: sessions.length,
@@ -934,6 +1061,10 @@
       latestRsaAmp: rsaOut.length ? rsaOut[rsaOut.length - 1].value : null,
       rsaTrendDelta: trendDelta(rsaOut),
       avgHrDelta: avg(hrDeltaVals),
+      avgHrvScore: hrvScoreVals.length ? Math.round(avg(hrvScoreVals)) : null,
+      latestHrvScore: hrvScoreOut.length ? Math.round(hrvScoreOut[hrvScoreOut.length - 1].value) : null,
+      bestHrvScore: hrvScoreVals.length ? Math.round(Math.max.apply(null, hrvScoreVals)) : null,
+      hrvScoreTrendDelta: trendDelta(hrvScoreOut),
       avgRmssdMs: rmssdVals.length ? Math.round(avg(rmssdVals)) : null,
       latestRmssdMs: rmssdOut.length ? Math.round(rmssdOut[rmssdOut.length - 1].value) : null,
       bestRmssdMs: rmssdVals.length ? Math.round(Math.max.apply(null, rmssdVals)) : null,
@@ -943,11 +1074,31 @@
       bestSdnnMs: sdnnVals.length ? Math.round(Math.max.apply(null, sdnnVals)) : null,
       sdnnTrendDelta: trendDelta(sdnnOut),
       avgMeanHr: meanHrVals.length ? Math.round(avg(meanHrVals)) : null,
+      avgBaselineHrvScore: baseHrvVals.length ? Math.round(avg(baseHrvVals)) : null,
+      latestBaselineHrvScore: baseHrvOut.length ? Math.round(baseHrvOut[baseHrvOut.length - 1].value) : null,
+      bestBaselineHrvScore: baseHrvVals.length ? Math.round(Math.max.apply(null, baseHrvVals)) : null,
+      baselineHrvScoreTrendDelta: trendDelta(baseHrvOut),
+      avgBaselineRmssdMs: baseRmssdVals.length ? Math.round(avg(baseRmssdVals)) : null,
+      latestBaselineRmssdMs: baseRmssdOut.length ? Math.round(baseRmssdOut[baseRmssdOut.length - 1].value) : null,
+      bestBaselineRmssdMs: baseRmssdVals.length ? Math.round(Math.max.apply(null, baseRmssdVals)) : null,
+      baselineRmssdTrendDelta: trendDelta(baseRmssdOut),
+      avgBaselineSdnnMs: baseSdnnVals.length ? Math.round(avg(baseSdnnVals)) : null,
+      latestBaselineSdnnMs: baseSdnnOut.length ? Math.round(baseSdnnOut[baseSdnnOut.length - 1].value) : null,
+      bestBaselineSdnnMs: baseSdnnVals.length ? Math.round(Math.max.apply(null, baseSdnnVals)) : null,
+      baselineSdnnTrendDelta: trendDelta(baseSdnnOut),
+      avgBaselineHr: baseHrVals.length ? Math.round(avg(baseHrVals)) : null,
+      latestBaselineHr: baseHrOut.length ? Math.round(baseHrOut[baseHrOut.length - 1].value) : null,
+      baselineHrTrendDelta: trendDelta(baseHrOut),
       coherenceSeries: cohOut,
       rsaSeries: rsaOut,
       rmssdSeries: rmssdOut,
       sdnnSeries: sdnnOut,
+      hrvScoreSeries: hrvScoreOut,
       meanHrSeries: meanHrOut,
+      baselineHrvScoreSeries: baseHrvOut,
+      baselineRmssdSeries: baseRmssdOut,
+      baselineSdnnSeries: baseSdnnOut,
+      baselineHrSeries: baseHrOut,
       rfByPosture: rfByPosture,
       byPosture: byPosture
     };

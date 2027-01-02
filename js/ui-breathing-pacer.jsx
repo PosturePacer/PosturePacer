@@ -23,13 +23,14 @@
   } = window.BreathingAudio;
   const {
     AudioModePicker, useBreathingNotifications, SparklineSvg, MetricsGuideBox,
-    LiveWaveSvg, BreathOrb, SensorStatusPill, GentlePauseCard, BreathingGuideScene
+    LiveWaveSvg, BreathOrb, SensorStatusPill, GentlePauseCard, BreathingGuideScene,
+    BreathingSessionDetails
   } = window.ChopUI._breathing;
 
   // ---------- AKTIV ANDNINGSSPELARE (DAGLIGT, AKUT DOS, RAMP, EGET TEMPO + AUTO-RESONANS) ----------
   function BreathingPacerView({
     title, subtitle, mode, preset, initialPace, initialMinutes, initialPosture,
-    autoStart = false, prefs, onUpdatePrefs, onApplyActivePace, onEditPace = null, volume, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, onComplete, onBack,
+    autoStart = false, prefs, recentSessions = [], onUpdatePrefs, onApplyActivePace, onEditPace = null, volume, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, onComplete, onBack,
     notificationsEnabled = true, vibrateAlerts = false, mechanicsDone = true, onOpenMechanics = null
   }) {
     const hr = useHrMonitor();
@@ -50,16 +51,19 @@
     const [haptics, setHaptics] = useState(prefs.haptics !== false);
 
     const isStandardPreset = !!preset;
+    const allowsBaseline = !isStandardPreset || !!(preset && preset.usesHrv);
     const [stage, setStage] = useState('ready'); // 'ready' | 'baseline' | 'running' | 'paused' | 'done'
     const BASELINE_SEC = 60;
-    const [baselineOn, setBaselineOn] = useState(() => ((isStandardPreset || mode === 'acute') ? false : !!prefs.baselineBeforeSession));
+    const [baselineOn, setBaselineOn] = useState(() => (allowsBaseline ? (prefs.baselineBeforeSession !== false) : false));
     const [baselineElapsed, setBaselineElapsed] = useState(0);
     const [elapsedSec, setElapsedSec] = useState(0);
     const [breathNum, setBreathNum] = useState(1);
     const [evalState, setEvalState] = useState(() => BP.evaluateBreathPhase(0, basePace));
-    const [liveMetrics, setLiveMetrics] = useState({ ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, sparkline: [] });
+    const [liveMetrics, setLiveMetrics] = useState({ ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, hrvScore: null, sparkline: [] });
     const [showMetricsHelp, setShowMetricsHelp] = useState(false);
     const [summary, setSummary] = useState(null);
+    const prevSessionSnapshotRef = useRef(null);
+    const avgHrvScoreSnapshotRef = useRef(null);
 
     const totalSec = minutes * 60;
     const audioRef = useRef(null);
@@ -71,8 +75,12 @@
     const lastPacketSeqRef = useRef(hr.packetSeq || 0);
     const rrBufRef = useRef([]);
     const bpmBufRef = useRef([]);
+    const contactTotalRef = useRef(0);
+    const contactLostRef = useRef(0);
     const baselineRrRef = useRef([]);
     const baselineBpmRef = useRef([]);
+    const baselineContactTotalRef = useRef(0);
+    const baselineContactLostRef = useRef(0);
     const baselineStartRef = useRef(0);
     const baselineResultRef = useRef(null);
     const liveWaveTrackerRef = useRef(null);
@@ -125,6 +133,8 @@
 
     const ingestHrSample = useCallback((nowRelSec, pkt) => {
       if (!pkt) return;
+      contactTotalRef.current++;
+      if (pkt.contact === false) contactLostRef.current++;
       if (pkt.bpm > 0) {
         bpmBufRef.current.push({ tSec: nowRelSec, bpm: pkt.bpm });
         if (baselineHrRef.current == null && bpmBufRef.current.length >= 10) {
@@ -169,19 +179,21 @@
       if (hr.packetSeq && hr.packetSeq !== lastPacketSeqRef.current) {
         lastPacketSeqRef.current = hr.packetSeq;
         if (stage === 'baseline') {
+          baselineContactTotalRef.current++;
+          if (hr.contact === false) baselineContactLostRef.current++;
           if (hr.bpm && hr.bpm >= 30 && hr.bpm <= 230) baselineBpmRef.current.push(hr.bpm);
           if (hr.hasRR && Array.isArray(hr.rrMs) && hr.rrMs.length) {
             for (let i = 0; i < hr.rrMs.length; i++) {
               const v = hr.rrMs[i];
-              if (v >= 250 && v <= 2200) baselineRrRef.current.push(v);
+              if (v >= DSP.MIN_RR_MS && v <= DSP.MAX_RR_MS) baselineRrRef.current.push(v);
             }
           }
         } else {
           const nowRelSec = Math.max(0, (Date.now() - startTsRef.current - pausedAccumRef.current) / 1000);
-          ingestHrSample(nowRelSec, { bpm: hr.bpm, hasRR: hr.hasRR, rrMs: hr.rrMs });
+          ingestHrSample(nowRelSec, { bpm: hr.bpm, hasRR: hr.hasRR, rrMs: hr.rrMs, contact: hr.contact });
         }
       }
-    }, [stage, hr.status, hr.packetSeq, hr.bpm, hr.hasRR, hr.rrMs, ingestHrSample]);
+    }, [stage, hr.status, hr.packetSeq, hr.bpm, hr.hasRR, hr.rrMs, hr.contact, ingestHrSample]);
 
     const hrPulseRef = useRef(null);
     hrPulseRef.current = (hr && hr.status === 'connected' && hr.contact !== false && hr.bpm) ? hr.bpm : null;
@@ -304,37 +316,59 @@
       } else {
         breathNotif.stop();
       }
+
       const bpms = bpmBufRef.current;
       const tier = detectedTierRef.current;
-      let meanHr = null;
-      let hrDelta = null;
-      if (bpms.length >= 4) {
-        meanHr = Math.round(bpms.reduce((a, b) => a + b.bpm, 0) / bpms.length);
-        const firstSlice = bpms.slice(0, Math.min(10, Math.ceil(bpms.length / 3)));
-        const lastSlice = bpms.slice(-Math.min(10, Math.ceil(bpms.length / 3)));
-        const firstAvg = firstSlice.reduce((a, b) => a + b.bpm, 0) / firstSlice.length;
-        const lastAvg = lastSlice.reduce((a, b) => a + b.bpm, 0) / lastSlice.length;
-        hrDelta = Math.round((lastAvg - firstAvg) * 10) / 10;
-      }
-      const avgCoherencePct = coherenceSamplesRef.current.length
-        ? Math.round(coherenceSamplesRef.current.reduce((a, b) => a + b, 0) / coherenceSamplesRef.current.length)
-        : null;
-      const rsaAmp = rsaSamplesRef.current.length
-        ? Math.round((rsaSamplesRef.current.reduce((a, b) => a + b, 0) / rsaSamplesRef.current.length) * 10) / 10
-        : null;
-      const sdnnMs = sdnnSamplesRef.current.length
-        ? Math.round((sdnnSamplesRef.current.reduce((a, b) => a + b, 0) / sdnnSamplesRef.current.length) * 10) / 10
-        : null;
-      const rmssdMs = rmssdSamplesRef.current.length
-        ? Math.round((rmssdSamplesRef.current.reduce((a, b) => a + b, 0) / rmssdSamplesRef.current.length) * 10) / 10
-        : null;
+      const contactLostPct = contactTotalRef.current ? (contactLostRef.current / contactTotalRef.current) * 100 : 0;
+      const baseRes = baselineResultRef.current;
+      const baseHr = baseRes && baseRes.hr != null ? baseRes.hr : null;
+
+      // Korrekt hel-pass-analys på hela rena RR-/BPM-serien (inkl. paket som samlats i bakgrunden).
+      const full = DSP.analyzeSession ? DSP.analyzeSession({
+        rateBpm: activePaceRef.current.bpm,
+        rrMs: rrBufRef.current,
+        bpmSamples: bpms,
+        wallMs: actualDurationSec * 1000,
+        sensorTier: tier,
+        baselineHr: baseHr,
+        contactLostPct,
+        trimSec: actualDurationSec >= 60 ? 20 : 0
+      }) : null;
+
+      // Fallback till rullande snitt endast om passet avbröts extremt tidigt innan full analys gav data.
+      const fallAvg = (arr, decimals = 0) => {
+        if (!arr || !arr.length) return null;
+        const m = arr.reduce((a, b) => a + b, 0) / arr.length;
+        const f = Math.pow(10, decimals);
+        return Math.round(m * f) / f;
+      };
+
+      const meanHr = (full && full.meanHr != null) ? full.meanHr : (bpms.length >= 4 ? Math.round(bpms.reduce((a, b) => a + b.bpm, 0) / bpms.length) : null);
+      const hrDelta = (full && full.hrDelta != null) ? full.hrDelta : null;
+      const hrDeltaSource = (full && full.hrDeltaSource) ? full.hrDeltaSource : null;
+      const avgCoherencePct = (full && full.avgCoherencePct != null) ? full.avgCoherencePct : fallAvg(coherenceSamplesRef.current, 0);
+      const rsaAmp = (full && full.rsaAmp != null) ? full.rsaAmp : fallAvg(rsaSamplesRef.current, 1);
+      const sdnnMs = (full && full.sdnnMs != null) ? full.sdnnMs : fallAvg(sdnnSamplesRef.current, 1);
+      const rmssdMs = (full && full.rmssdMs != null) ? full.rmssdMs : fallAvg(rmssdSamplesRef.current, 1);
+      const hrvScore = (full && full.hrvScore != null) ? full.hrvScore : (rmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(rmssdMs) : null);
+
+      // Snapshot av förra passet och snitt-HRV innan nytt pass sparas
+      const histList = Array.isArray(recentSessions) && recentSessions.length ? recentSessions : (BP.load().sessions || []);
+      const prevWithHrv = histList.find(s => s && (s.hrvScore != null || s.rmssdMs != null)) || histList[0] || null;
+      const scores = histList
+        .map(s => (s && s.hrvScore != null) ? s.hrvScore : (s && s.rmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(s.rmssdMs) : null))
+        .filter(v => typeof v === 'number' && isFinite(v));
+      prevSessionSnapshotRef.current = prevWithHrv;
+      avgHrvScoreSnapshotRef.current = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
 
       const autoSnap = autoCtrlRef.current ? autoCtrlRef.current.getState() : null;
-      const baseRes = baselineResultRef.current;
       const sum = {
         mode: mode || 'daily',
         presetId: preset ? preset.id : null,
+        usesHrv: preset ? preset.usesHrv !== false : true,
         bpm: activePaceRef.current.bpm,
+        inhaleSec: activePaceRef.current.inhaleSec,
+        exhaleSec: activePaceRef.current.exhaleSec,
         startBpm: basePace.bpm,
         autoResUsed: !!(supportsAutoResonance && autoResOnRef.current && autoSnap && tier !== 'none'),
         autoBestBpm: autoSnap ? autoSnap.bestBpm : null,
@@ -344,19 +378,42 @@
         posture,
         sensorTier: tier,
         meanHr,
+        minHr: full ? full.minHr : null,
+        maxHr: full ? full.maxHr : null,
         hrDelta,
+        hrDeltaSource,
         avgCoherencePct,
         rsaAmp,
+        plv: full ? full.plv : null,
+        peakFreqBpm: full ? full.peakFreqBpm : null,
+        adherenceOk: full ? full.adherenceOk : null,
         sdnnMs,
         rmssdMs,
-        baselineHr: baseRes && baseRes.hr != null ? baseRes.hr : null,
+        lnRmssd: full ? full.lnRmssd : (rmssdMs > 0 ? Math.round(Math.log(rmssdMs) * 100) / 100 : null),
+        hrvScore,
+        peakRmssdMs: full ? full.peakRmssdMs : null,
+        peakHrvScore: full ? full.peakHrvScore : null,
+        pnn50Pct: full ? full.pnn50Pct : null,
+        meanRrMs: full ? full.meanRrMs : null,
+        lfPowerMs2: full ? full.lfPowerMs2 : null,
+        hfPowerMs2: full ? full.hfPowerMs2 : null,
+        totalPowerMs2: full ? full.totalPowerMs2 : null,
+        lfHfRatio: full ? full.lfHfRatio : null,
+        baselineHr: baseHr,
+        baselineMinHr: baseRes && baseRes.minHr != null ? baseRes.minHr : null,
+        baselineMaxHr: baseRes && baseRes.maxHr != null ? baseRes.maxHr : null,
         baselineRmssdMs: baseRes && baseRes.rmssdMs != null ? baseRes.rmssdMs : null,
-        baselineSdnnMs: baseRes && baseRes.sdnnMs != null ? baseRes.sdnnMs : null
+        baselineSdnnMs: baseRes && baseRes.sdnnMs != null ? baseRes.sdnnMs : null,
+        baselineLnRmssd: baseRes && baseRes.lnRmssd != null ? baseRes.lnRmssd : null,
+        baselineHrvScore: baseRes && baseRes.hrvScore != null ? baseRes.hrvScore : null,
+        baselineHrCurve: baseRes && Array.isArray(baseRes.hrCurve) ? baseRes.hrCurve : null,
+        signalQuality: full ? full.signalQuality : null,
+        hrCurve: full && Array.isArray(full.hrCurve) ? full.hrCurve : null
       };
       setSummary(sum);
       setStage('done');
       if (onComplete && actualDurationSec >= 20) onComplete(sum);
-    }, [mode, preset, posture, basePace.bpm, supportsAutoResonance, onComplete, drainBackgroundBle]);
+    }, [mode, preset, posture, basePace.bpm, supportsAutoResonance, recentSessions, onComplete, drainBackgroundBle, title, audioMode, volume, vibrateAlerts, breathNotif.completed, breathNotif.stop]);
 
     // 60 fps mjuk pacer-loop i förgrund + 120 ms bakgrunds-ticker med sömlösa andetagsskarvar för Auto-Resonans
     useEffect(() => {
@@ -400,6 +457,9 @@
               setPace(nextPace);
               segRrIdxRef.current = rrBufRef.current.length;
               segBpmIdxRef.current = bpmBufRef.current.length;
+              if (autoCtrlRef.current && autoCtrlRef.current.markSegmentStarted) {
+                autoCtrlRef.current.markSegmentStarted(el);
+              }
             }
           }
           setBreathNum(breathCountRef.current + 1);
@@ -440,23 +500,34 @@
           });
         }
 
-        // Räkna live-biofeedback + Auto-Resonans varje 1.0 s (själva vågen rullar i 60 fps)
+        // Räkna tidsbaserad live-biofeedback + Auto-Resonans varje 1.0 s (själva vågen rullar i 60 fps)
         if (nowMs - liveEvalTimerRef.current >= 1000) {
           liveEvalTimerRef.current = nowMs;
           const tier = detectedTierRef.current;
           if (tier === 'rr' && rrBufRef.current.length >= 16) {
-            const winRR = rrBufRef.current.slice(-42);
-            const m = DSP.computeLiveMetrics({ rateBpm: activePaceRef.current.bpm, rrMs: winRR, sensorTier: 'rr' });
-            setLiveMetrics(m);
-            if (m.ready && m.coherencePct != null) {
-              coherenceSamplesRef.current.push(m.coherencePct);
-              if (m.rsaAmp != null) rsaSamplesRef.current.push(m.rsaAmp);
-              if (m.sdnnMs != null) sdnnSamplesRef.current.push(m.sdnnMs);
-              if (m.rmssdMs != null) rmssdSamplesRef.current.push(m.rmssdMs);
+            const winCohRR = DSP.sliceRecentRRBySec ? DSP.sliceRecentRRBySec(rrBufRef.current, 45, 16, 120) : rrBufRef.current.slice(-60);
+            const winHrvRR = DSP.sliceRecentRRBySec ? DSP.sliceRecentRRBySec(rrBufRef.current, 30, 14, 90) : rrBufRef.current.slice(-42);
+            const m = DSP.computeLiveMetrics({ rateBpm: activePaceRef.current.bpm, rrMs: winCohRR, sensorTier: 'rr' });
+            const hrvLive = (DSP.computeHrvMetrics && winHrvRR.length >= 14)
+              ? DSP.computeHrvMetrics(winHrvRR, { curvePoints: 0 })
+              : null;
+            const merged = Object.assign({}, m, hrvLive && hrvLive.valid ? {
+              sdnnMs: hrvLive.sdnnMs,
+              rmssdMs: hrvLive.rmssdMs,
+              lnRmssd: hrvLive.lnRmssd,
+              hrvScore: hrvLive.hrvScore
+            } : {});
+            setLiveMetrics(merged);
+            if (merged.ready && merged.coherencePct != null) {
+              coherenceSamplesRef.current.push(merged.coherencePct);
+              if (merged.rsaAmp != null) rsaSamplesRef.current.push(merged.rsaAmp);
+              if (merged.sdnnMs != null) sdnnSamplesRef.current.push(merged.sdnnMs);
+              if (merged.rmssdMs != null) rmssdSamplesRef.current.push(merged.rmssdMs);
             }
           } else if (tier === 'bpm' && bpmBufRef.current.length >= 16) {
-            const winBpm = bpmBufRef.current.slice(-36);
-            const m = DSP.computeLiveMetrics({ rateBpm: activePaceRef.current.bpm, bpmSamples: winBpm, sensorTier: 'bpm' });
+            const cutoff = Math.max(0, el - 45);
+            const winBpm = bpmBufRef.current.filter(s => s && s.tSec >= cutoff);
+            const m = DSP.computeLiveMetrics({ rateBpm: activePaceRef.current.bpm, bpmSamples: winBpm.length >= 12 ? winBpm : bpmBufRef.current.slice(-45), sensorTier: 'bpm' });
             setLiveMetrics(m);
             if (m.ready && m.coherencePct != null) {
               coherenceSamplesRef.current.push(m.coherencePct);
@@ -464,8 +535,8 @@
             }
           }
 
-          // Adaptiv frekvenslåsning (Auto-Resonans)
-          if (supportsAutoResonance && autoResOnRef.current && autoCtrlRef.current && tier !== 'none') {
+          // Adaptiv frekvenslåsning (Auto-Resonans): vänta om ett tempobyte redan är köat till nästa inandning
+          if (supportsAutoResonance && autoResOnRef.current && autoCtrlRef.current && tier !== 'none' && pendingAutoBpmRef.current == null) {
             const segRR = rrBufRef.current.slice(segRrIdxRef.current);
             const segBpm = bpmBufRef.current.slice(segBpmIdxRef.current);
             const res = autoCtrlRef.current.evaluate({
@@ -478,6 +549,10 @@
             setAutoState(res);
             if (res.changed && res.targetBpm) {
               pendingAutoBpmRef.current = res.targetBpm;
+            } else if (res.evaluated) {
+              // Nollställ segmentbufferten även i locked-läge eller kasserat segment (annars falsk dubblett-RR!)
+              segRrIdxRef.current = rrBufRef.current.length;
+              segBpmIdxRef.current = bpmBufRef.current.length;
             }
           }
         }
@@ -514,6 +589,8 @@
       setAppliedNewPace(false);
       rrBufRef.current = [];
       bpmBufRef.current = [];
+      contactTotalRef.current = 0;
+      contactLostRef.current = 0;
       liveWaveTrackerRef.current = DSP.createLiveWaveTracker ? DSP.createLiveWaveTracker() : null;
       coherenceSamplesRef.current = [];
       rsaSamplesRef.current = [];
@@ -543,7 +620,7 @@
       liveEvalTimerRef.current = 0;
       setElapsedSec(0);
       if (audioRef.current) audioRef.current.stopPreview();
-      setLiveMetrics({ ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, sparkline: [] });
+      setLiveMetrics({ ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, hrvScore: null, sparkline: [] });
       setStage('running');
     }, [basePace, supportsAutoResonance, hr.status, hr.hasRR, hr.packetSeq]);
 
@@ -554,36 +631,44 @@
       }
       const bpms = baselineBpmRef.current;
       const rrs = baselineRrRef.current;
-      let baseHr = null;
-      if (bpms.length >= 3) {
-        baseHr = Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length);
-      }
-      let rmssdMs = null;
-      let sdnnMs = null;
-      if (rrs.length >= 12) {
-        const cl = DSP.cleanRR ? DSP.cleanRR(rrs) : null;
-        const cleaned = (cl && Array.isArray(cl.cleaned)) ? cl.cleaned : rrs;
-        if (cleaned.length >= 10) {
-          const meanRr = cleaned.reduce((a, b) => a + b, 0) / cleaned.length;
-          if (baseHr == null && meanRr > 0) baseHr = Math.round(60000 / meanRr);
-          let sumSq = 0;
-          let sumDiffSq = 0;
-          for (let i = 0; i < cleaned.length; i++) {
-            const d = cleaned[i] - meanRr;
-            sumSq += d * d;
-            if (i > 0) {
-              const dd = cleaned[i] - cleaned[i - 1];
-              sumDiffSq += dd * dd;
-            }
-          }
-          sdnnMs = Math.round(Math.sqrt(sumSq / Math.max(1, cleaned.length - 1)) * 10) / 10;
-          rmssdMs = Math.round(Math.sqrt(sumDiffSq / Math.max(1, cleaned.length - 1)) * 10) / 10;
+      const contactLostPct = baselineContactTotalRef.current
+        ? (baselineContactLostRef.current / baselineContactTotalRef.current) * 100
+        : 0;
+      let baseRes = null;
+      if (rrs.length >= 12 && DSP.computeHrvMetrics) {
+        const hrv = DSP.computeHrvMetrics(rrs, { wallMs: BASELINE_SEC * 1000, contactLostPct, curvePoints: 32 });
+        if (hrv && hrv.valid) {
+          baseRes = {
+            hr: hrv.meanHr != null ? Math.round(hrv.meanHr) : (bpms.length >= 3 ? Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length) : null),
+            minHr: hrv.minHr,
+            maxHr: hrv.maxHr,
+            rmssdMs: hrv.rmssdMs,
+            sdnnMs: hrv.sdnnMs,
+            lnRmssd: hrv.lnRmssd,
+            hrvScore: hrv.hrvScore,
+            hrCurve: hrv.hrCurve,
+            signalQuality: hrv.quality
+          };
         }
+      }
+      if (!baseRes && bpms.length >= 3) {
+        const avgB = Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length);
+        baseRes = {
+          hr: avgB,
+          minHr: Math.round(Math.min(...bpms)),
+          maxHr: Math.round(Math.max(...bpms)),
+          rmssdMs: null,
+          sdnnMs: null,
+          lnRmssd: null,
+          hrvScore: null,
+          hrCurve: bpms.length >= 4 ? bpms.slice(0, 32) : [],
+          signalQuality: null
+        };
       }
       if (audioRef.current && audioMode !== 'off' && !isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current)) {
         audioRef.current.playPhaseCue(audioMode, 'inhale', volume);
       }
-      beginPacing({ hr: baseHr, rmssdMs, sdnnMs });
+      beginPacing(baseRes);
     }, [beginPacing, audioMode, volume]);
 
     const finishBaselineRef = useRef(finishBaseline);
@@ -618,6 +703,8 @@
       if (baselineOn && hr.status === 'connected') {
         baselineRrRef.current = [];
         baselineBpmRef.current = [];
+        baselineContactTotalRef.current = 0;
+        baselineContactLostRef.current = 0;
         baselineResultRef.current = null;
         baselineStartRef.current = Date.now();
         lastPacketSeqRef.current = hr.packetSeq || 0;
@@ -632,7 +719,7 @@
     const toggleBaseline = () => {
       const next = !baselineOn;
       setBaselineOn(next);
-      if (onUpdatePrefs && mode !== 'acute') onUpdatePrefs({ baselineBeforeSession: next });
+      if (onUpdatePrefs && allowsBaseline) onUpdatePrefs({ baselineBeforeSession: next });
     };
 
     const autoStartedRef = useRef(false);
@@ -805,26 +892,28 @@
                   </button>
                 )}
 
-                <button
-                  type="button"
-                  onClick={toggleBaseline}
-                  className="w-full px-3 py-2.5 text-left flex items-center justify-between gap-2.5 hover:bg-white/[0.03] transition-colors"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-semibold text-white truncate">{tr('Basvärde före passet', 'Pre-session baseline')}</span>
-                      <span className="px-1.5 py-0.5 rounded bg-sky-400/15 text-sky-200 text-[9px] font-bold">60 s</span>
+                {allowsBaseline && (
+                  <button
+                    type="button"
+                    onClick={toggleBaseline}
+                    className="w-full px-3 py-2.5 text-left flex items-center justify-between gap-2.5 hover:bg-white/[0.03] transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-white truncate">{tr('Basvärde före passet', 'Pre-session baseline')}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-sky-400/15 text-sky-200 text-[9px] font-bold">60 s</span>
+                      </div>
+                      <div className="text-[10px] text-white/50 truncate">
+                        {hr.status === 'connected'
+                          ? tr('Mäter vilopuls & HRV före andningen', 'Measures resting HR & HRV first')
+                          : tr('Hoppas över utan pulsmätare', 'Skipped without HR monitor')}
+                      </div>
                     </div>
-                    <div className="text-[10px] text-white/50 truncate">
-                      {hr.status === 'connected'
-                        ? tr('Mäter vilopuls & RMSSD före andningen', 'Measures resting HR & RMSSD first')
-                        : tr('Hoppas över utan pulsmätare', 'Skipped without HR monitor')}
+                    <div className={`w-10 h-6 rounded-full p-0.5 transition-colors shrink-0 ${baselineOn ? 'bg-sky-400' : 'bg-white/15'}`}>
+                      <div className={`w-5 h-5 rounded-full bg-white transition-transform ${baselineOn ? 'translate-x-4' : 'translate-x-0'}`} />
                     </div>
-                  </div>
-                  <div className={`w-10 h-6 rounded-full p-0.5 transition-colors shrink-0 ${baselineOn ? 'bg-sky-400' : 'bg-white/15'}`}>
-                    <div className={`w-5 h-5 rounded-full bg-white transition-transform ${baselineOn ? 'translate-x-4' : 'translate-x-0'}`} />
-                  </div>
-                </button>
+                  </button>
+                )}
               </div>
 
               {/* Ögon-stängt andningsljud med direkt förhandsvisning */}
@@ -1012,9 +1101,24 @@
                     )}
                   </div>
                 </div>
-                {detectedTierRef.current === 'rr' && liveMetrics.ready && (liveMetrics.sdnnMs != null || liveMetrics.rmssdMs != null) && (
-                  <div className="flex items-center justify-between text-[10px] text-white/50 font-mono tabular-nums">
-                    <span className="font-sans uppercase tracking-wider text-[9px] font-semibold text-white/40">HRV</span>
+                {detectedTierRef.current === 'rr' && liveMetrics.ready && (liveMetrics.hrvScore != null || liveMetrics.sdnnMs != null || liveMetrics.rmssdMs != null) && (
+                  <div className="flex items-center justify-between text-[10px] text-white/55 font-mono tabular-nums">
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-sans uppercase tracking-wider text-[9px] font-semibold text-white/40">HRV</span>
+                      {liveMetrics.hrvScore != null && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#88BC9E]/20 text-[#B8DFC8] font-bold">
+                          {liveMetrics.hrvScore}
+                        </span>
+                      )}
+                      {liveMetrics.hrvScore != null && baselineResultRef.current && baselineResultRef.current.hrvScore != null && (() => {
+                        const diff = liveMetrics.hrvScore - baselineResultRef.current.hrvScore;
+                        return (
+                          <span className={diff >= 0 ? 'text-emerald-300 font-semibold' : 'text-amber-300 font-semibold'}>
+                            {diff >= 0 ? '+' : ''}{diff}
+                          </span>
+                        );
+                      })()}
+                    </div>
                     <div className="flex items-center gap-2.5">
                       {liveMetrics.sdnnMs != null && (
                         <span>SDNN <b className="text-white/80">{Math.round(liveMetrics.sdnnMs)} ms</b></span>
@@ -1029,9 +1133,25 @@
                   <MetricsGuideBox hasRR={detectedTierRef.current === 'rr'} />
                 )}
                 {autoStatusLabel && (
-                  <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${autoStatusLabel.cls}`}>
-                    <span className="w-1.5 h-1.5 rounded-full bg-current" />
-                    <span>{autoStatusLabel.text}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <div className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${autoStatusLabel.cls}`}>
+                      <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                      <span>{autoStatusLabel.text}</span>
+                    </div>
+                    {autoResOn && autoState && autoState.status !== 'paused_smoothed' && autoCtrlRef.current && autoCtrlRef.current.setMinFloor && activePaceRef.current.bpm < autoState.corridor[1] && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextFloor = Math.min(autoState.corridor[1], Math.round((activePaceRef.current.bpm + 0.25) * 4) / 4);
+                          const nextSt = autoCtrlRef.current.setMinFloor(nextFloor);
+                          setAutoState(nextSt);
+                          if (nextSt.changed) pendingAutoBpmRef.current = nextSt.targetBpm;
+                        }}
+                        className="px-2 py-0.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[9.5px] font-semibold text-white/75 transition-colors"
+                      >
+                        {tr('För långsamt? +0,25', 'Too slow? +0.25')}
+                      </button>
+                    )}
                   </div>
                 )}
                 {(() => {
@@ -1063,112 +1183,21 @@
         )}
 
         {stage === 'done' && summary && (
-          <div className="flex-1 overflow-y-auto scrollbar-hide space-y-4 pb-4 flex flex-col justify-center">
-            <div className="glass-card rounded-[26px] p-5 text-center space-y-3">
-              <div className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 flex items-center justify-center mx-auto text-xl font-bold">✓</div>
-              <div>
-                <h2 className="text-lg font-bold text-white">{tr('Andningspass klart', 'Breathing session complete')}</h2>
-                <p className="text-xs text-white/55 mt-0.5">{title} · {fmt(summary.durationSec)}{!isStandardPreset ? ` · ${postureLabel(summary.posture)}` : ''}</p>
-              </div>
-              <div className="grid grid-cols-3 gap-2 pt-2">
-                <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5">
-                  <div className="text-[9px] uppercase font-bold text-white/40">{tr('Tempo', 'Pace')}</div>
-                  <div className="text-sm font-bold text-white mt-0.5 tabular-nums">{formatBpmNum(summary.bpm)}/min</div>
-                </div>
-                <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5">
-                  <div className="text-[9px] uppercase font-bold text-white/40">{tr('Snittpuls', 'Avg HR')}</div>
-                  <div className="text-sm font-bold text-white mt-0.5 tabular-nums">
-                    {summary.meanHr != null ? `${summary.meanHr} bpm` : '–'}
-                  </div>
-                  {summary.hrDelta != null && (
-                    <div className={`text-[10px] font-bold ${summary.hrDelta <= 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
-                      {summary.hrDelta > 0 ? '+' : ''}{summary.hrDelta} bpm
-                    </div>
-                  )}
-                </div>
-                <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5">
-                  <div className="text-[9px] uppercase font-bold text-white/40">{tr('Koherens', 'Coherence')}</div>
-                  <div className="text-sm font-bold text-emerald-300 mt-0.5 tabular-nums">
-                    {summary.avgCoherencePct != null ? `${summary.avgCoherencePct}%` : '–'}
-                  </div>
-                  {summary.rsaAmp != null && (
-                    <div className="text-[10px] text-white/45">Δ {summary.rsaAmp} bpm</div>
-                  )}
-                </div>
+          <div className="flex-1 overflow-y-auto scrollbar-hide space-y-3 pb-4">
+            <div className="glass-card rounded-[26px] p-4 sm:p-5 text-center space-y-3.5">
+              <div className="flex flex-col items-center gap-1.5">
+                <div className="w-11 h-11 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-emerald-300 flex items-center justify-center text-lg font-bold">✓</div>
+                <h2 className="text-lg font-bold text-white leading-tight">{tr('Andningspass klart', 'Breathing session complete')}</h2>
+                <p className="text-xs text-white/55 tabular-nums">
+                  {title} · {fmt(summary.durationSec)} · {formatBpmNum(summary.bpm)}/min{!isStandardPreset ? ` · ${postureLabel(summary.posture)}` : ''}
+                </p>
               </div>
 
-              {(summary.baselineHr != null || summary.baselineRmssdMs != null) && (
-                <div className="rounded-2xl bg-sky-500/10 border border-sky-400/25 p-3 text-left space-y-1.5">
-                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-sky-200">
-                    {tr('Basvärde (60 s vila) → Under passet', 'Baseline (60 s rest) → During session')}
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs tabular-nums">
-                    {summary.baselineHr != null && (
-                      <span className="text-white/80">
-                        {tr('Puls', 'HR')}: <b>{summary.baselineHr}</b>
-                        {summary.meanHr != null && (
-                          <>
-                            {' → '}<b>{summary.meanHr} bpm</b>{' '}
-                            <span className={summary.meanHr <= summary.baselineHr ? 'text-emerald-300 font-semibold' : 'text-amber-300 font-semibold'}>
-                              ({summary.meanHr > summary.baselineHr ? '+' : ''}{summary.meanHr - summary.baselineHr})
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    )}
-                    {summary.baselineRmssdMs != null && (
-                      <span className="text-white/80">
-                        RMSSD: <b>{Math.round(summary.baselineRmssdMs)}</b>
-                        {summary.rmssdMs != null && (
-                          <>
-                            {' → '}<b>{Math.round(summary.rmssdMs)} ms</b>{' '}
-                            <span className={summary.rmssdMs >= summary.baselineRmssdMs ? 'text-emerald-300 font-semibold' : 'text-amber-300 font-semibold'}>
-                              ({summary.rmssdMs >= summary.baselineRmssdMs ? '+' : ''}{Math.round(summary.rmssdMs - summary.baselineRmssdMs)})
-                            </span>
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {(summary.sdnnMs != null || summary.rmssdMs != null) && (
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5">
-                    <div className="text-[9px] uppercase font-bold text-white/40">{tr('HRV · SDNN', 'HRV · SDNN')}</div>
-                    <div className="text-sm font-bold text-white mt-0.5 tabular-nums">
-                      {summary.sdnnMs != null ? `${Math.round(summary.sdnnMs)} ms` : '–'}
-                    </div>
-                    <div className="text-[9.5px] text-white/45">{tr('Total andnings-HRV', 'Total breathing HRV')}</div>
-                  </div>
-                  <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5">
-                    <div className="text-[9px] uppercase font-bold text-white/40">{tr('HRV · RMSSD', 'HRV · RMSSD')}</div>
-                    <div className="text-sm font-bold text-white mt-0.5 tabular-nums">
-                      {summary.rmssdMs != null ? `${Math.round(summary.rmssdMs)} ms` : '–'}
-                    </div>
-                    <div className="text-[9.5px] text-white/45">{tr('Slag-till-slag', 'Beat-to-beat')}</div>
-                  </div>
-                </div>
-              )}
-
-              {(summary.avgCoherencePct != null || summary.sdnnMs != null) && (
-                <div>
-                  <button
-                    type="button"
-                    aria-expanded={showMetricsHelp}
-                    onClick={() => setShowMetricsHelp(v => !v)}
-                    className="text-[11px] font-semibold text-white/50 hover:text-white/85 transition-colors"
-                  >
-                    {showMetricsHelp ? tr('Dölj förklaring ▴', 'Hide explanation ▴') : tr('? Vad betyder siffrorna?', '? What do these metrics mean?')}
-                  </button>
-                  {showMetricsHelp && (
-                    <div className="mt-2">
-                      <MetricsGuideBox hasRR={summary.sensorTier === 'rr' || summary.sdnnMs != null || summary.rmssdMs != null} />
-                    </div>
-                  )}
-                </div>
-              )}
+              <BreathingSessionDetails
+                session={summary}
+                prevSession={prevSessionSnapshotRef.current}
+                avgHrvScore={avgHrvScoreSnapshotRef.current}
+              />
 
               {summary.autoResUsed && summary.autoBestBpm && Math.abs(summary.autoBestBpm - summary.startBpm) >= 0.1 && (
                 <div className="rounded-2xl bg-teal-500/10 border border-teal-400/25 p-3 text-left space-y-2 mt-1">

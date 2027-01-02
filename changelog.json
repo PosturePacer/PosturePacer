@@ -90,6 +90,16 @@
   "web": [
     {
       "date": "2027-01-02",
+      "title": "Upgraded breathing HRV measurement, Auto-Resonance, and session details",
+      "notes": [
+        "Moved post-session HRV calculation to the full cleaned RR stream (fixing rolling-window bias and background/screen-off data loss), aligned baseline vs session SDNN/RMSSD formulas, and switched live biofeedback windows from beat count to seconds.",
+        "Added an open HRV Index (0–100 from ln(RMSSD)) with average and 20s peak scores, pre-session baseline comparison bars, post-session heart-rate charts, signal quality indicators, and an expandable time- and frequency-domain (LF/HF in ms²) view available after sessions and from clickable history rows.",
+        "Fixed Auto-Resonance locked-mode buffer reset and inhale-boundary segment sync, extended the default probe window to 60 s, and added a 'Too slow? +0.25' comfort brake.",
+        "Added Standing posture support, separated While breathing vs Pre-session (Rest) trend tabs, and excluded non-HRV acute presets from resonance trends."
+      ]
+    },
+    {
+      "date": "2027-01-02",
       "title": "Cleaner cardio activity picker and ADaPT header",
       "notes": [
         "Fixed ChoiceGroup overlapping text when showing 5+ cardio activities on mobile by switching to a clean wrapping pill layout.",

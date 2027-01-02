@@ -375,13 +375,36 @@
           )}
         </div>
         {hasRR && (
-          <div>
-            <span className="font-bold text-amber-300">{tr('HRV (SDNN & RMSSD ms)', 'HRV (SDNN & RMSSD ms)')}:</span>{' '}
-            {tr(
-              'SDNN visar total pulsvariation och RMSSD visar snabba slag-till-slag-svängningar (samma mått som sportklockor/Oura visar i vila). Endast informativa friskvårdsmått.',
-              'SDNN shows total heart-rate variation and RMSSD shows beat-to-beat variation (the same general wellness metrics shown on sports watches/Oura).'
-            )}
-          </div>
+          <>
+            <div>
+              <span className="font-bold text-amber-300">{tr('HRV-index (0–100)', 'HRV Index (0–100)')}:</span>{' '}
+              {tr(
+                'PosturePacers öppna logaritmiska skala av RMSSD (ln(RMSSD) 1,5–5,5 → 0–100) så förändringar dag till dag blir linjära och lättlästa.',
+                'PosturePacer’s open log scale of RMSSD (ln(RMSSD) 1.5–5.5 → 0–100) so day-to-day changes read linearly.'
+              )}
+            </div>
+            <div>
+              <span className="font-bold text-amber-300">{tr('SDNN & RMSSD (ms)', 'SDNN & RMSSD (ms)')}:</span>{' '}
+              {tr(
+                'SDNN visar total pulsvariation och RMSSD visar snabba slag-till-slag-svängningar. Endast informativa friskvårdsmått.',
+                'SDNN shows total heart-rate variation and RMSSD shows beat-to-beat variation. Informational wellness metrics only.'
+              )}
+            </div>
+            <div>
+              <span className="font-bold text-violet-300">{tr('LF/HF vid andning', 'LF/HF while breathing')}:</span>{' '}
+              {tr(
+                'Under långsam andning (~5–6/min) hamnar andningsvågen i LF-bandet (0,04–0,15 Hz), så hög LF-effekt och LF/HF-kvot visar stark resonans — inte stress.',
+                'During slow breathing (~5–6/min), the breathing wave sits inside the LF band (0.04–0.15 Hz), so high LF power and LF/HF reflect strong resonance — not stress.'
+              )}
+            </div>
+            <div>
+              <span className="font-bold text-teal-300">{tr('Signalkvalitet', 'Signal quality')}:</span>{' '}
+              {tr(
+                'Andel automatiskt rensade artefakter (missade, extra eller ektopiska slag). Under 5 % räknas som bra kvalitet.',
+                'Share of automatically cleaned artifacts (missed, extra, or ectopic beats). Under 5% is rated good quality.'
+              )}
+            </div>
+          </>
         )}
       </div>
     );
@@ -1370,8 +1393,541 @@
     );
   }
 
+  // ---------- PULSGRAF FÖR HELA ANDNINGSPASSET / BASLINJEN ----------
+  let sessionChartUidCounter = 0;
+
+  function SessionHrChartSvg({ values = [], durationSec = null, minHr = null, maxHr = null, meanHr = null, color = '#88BC9E', title = null, height = 84 }) {
+    const uidRef = useRef(null);
+    if (!uidRef.current) uidRef.current = `schart-${++sessionChartUidCounter}`;
+    const uid = uidRef.current;
+
+    const hasCurve = Array.isArray(values) && values.length >= 4;
+    const effMin = minHr != null ? Math.round(minHr) : (hasCurve ? Math.round(Math.min(...values)) : null);
+    const effMax = maxHr != null ? Math.round(maxHr) : (hasCurve ? Math.round(Math.max(...values)) : null);
+    const effMean = meanHr != null ? Math.round(meanHr) : (hasCurve ? Math.round(values.reduce((a, b) => a + b, 0) / values.length) : null);
+
+    if (!hasCurve && effMin == null && effMax == null && effMean == null) return null;
+
+    let chartSvg = null;
+    if (hasCurve) {
+      const smoothed = smoothCurveValues(values, 1);
+      const rawLo = Math.min(...smoothed);
+      const rawHi = Math.max(...smoothed);
+      const span = Math.max(4, rawHi - rawLo);
+      const yMin = Math.max(30, rawLo - span * 0.14);
+      const yMax = rawHi + span * 0.14;
+      const W = 300;
+      const H = height;
+      const padL = 4;
+      const padR = 28;
+      const padT = 6;
+      const padB = durationSec ? 16 : 6;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const pts = smoothed.map((v, i) => {
+        const x = padL + (i / (smoothed.length - 1)) * plotW;
+        const y = padT + (1 - (v - yMin) / Math.max(1, yMax - yMin)) * plotH;
+        return { x, y };
+      });
+      const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${pts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+
+      chartSvg = (
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full block overflow-visible" style={{ height }} aria-hidden="true">
+          <defs>
+            <linearGradient id={`${uid}-fill`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+              <stop offset="100%" stopColor={color} stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+          {[0, 0.5, 1].map((f, idx) => {
+            const gy = padT + f * plotH;
+            const gv = Math.round(yMax - f * (yMax - yMin));
+            return (
+              <g key={idx}>
+                <line x1={padL} y1={gy} x2={padL + plotW} y2={gy} stroke="rgba(255,248,238,0.08)" strokeDasharray="2 3" strokeWidth="1" />
+                <text x={W - 2} y={gy + 3} textAnchor="end" fontSize="8.5" fill="#8E8A82" fontFamily="monospace">
+                  {gv}
+                </text>
+              </g>
+            );
+          })}
+          <path d={areaD} fill={`url(#${uid}-fill)`} />
+          <path d={lineD} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          {durationSec != null && durationSec > 0 && (
+            <>
+              <text x={padL} y={H - 2} textAnchor="start" fontSize="8.5" fill="#837F77" fontFamily="monospace">0:00</text>
+              <text x={padL + plotW / 2} y={H - 2} textAnchor="middle" fontSize="8.5" fill="#837F77" fontFamily="monospace">{fmt(Math.round(durationSec / 2))}</text>
+              <text x={padL + plotW} y={H - 2} textAnchor="end" fontSize="8.5" fill="#A6A198" fontFamily="monospace">{fmt(Math.round(durationSec))}</text>
+            </>
+          )}
+        </svg>
+      );
+    }
+
+    return (
+      <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-3 space-y-2 text-left">
+        {title && (
+          <div className="text-[10px] font-bold uppercase tracking-wider text-white/50">{title}</div>
+        )}
+        {chartSvg}
+        <div className="grid grid-cols-3 gap-2 pt-0.5 text-center border-t border-white/[0.06]">
+          <div className="pt-1.5">
+            <div className="text-[15px] font-bold text-white tabular-nums leading-none">{effMin != null ? effMin : '–'}</div>
+            <div className="text-[9px] uppercase tracking-wider text-white/40 mt-1">{tr('Min HR', 'Min HR')}</div>
+          </div>
+          <div className="pt-1.5">
+            <div className="text-[15px] font-bold text-white tabular-nums leading-none">{effMean != null ? effMean : '–'}</div>
+            <div className="text-[9px] uppercase tracking-wider text-white/40 mt-1">{tr('Snitt HR', 'Avg HR')}</div>
+          </div>
+          <div className="pt-1.5">
+            <div className="text-[15px] font-bold text-white tabular-nums leading-none">{effMax != null ? effMax : '–'}</div>
+            <div className="text-[9px] uppercase tracking-wider text-white/40 mt-1">{tr('Max HR', 'Max HR')}</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------- DETALJVYSINNEHÅLL FÖR ETT ANDNINGSPASS (EFTER PASS + HISTORIKMODAL) ----------
+  function BreathingSessionDetails({ session, prevSession = null, avgHrvScore = null, defaultExpanded = false }) {
+    const [showAll, setShowAll] = useState(!!defaultExpanded);
+    if (!session) return null;
+
+    const hrvScore = (typeof session.hrvScore === 'number' && isFinite(session.hrvScore))
+      ? Math.round(session.hrvScore)
+      : (session.rmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(session.rmssdMs) : null);
+    const peakHrvScore = (typeof session.peakHrvScore === 'number' && isFinite(session.peakHrvScore))
+      ? Math.round(session.peakHrvScore)
+      : (session.peakRmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(session.peakRmssdMs) : null);
+    const baseHrvScore = (typeof session.baselineHrvScore === 'number' && isFinite(session.baselineHrvScore))
+      ? Math.round(session.baselineHrvScore)
+      : (session.baselineRmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(session.baselineRmssdMs) : null);
+
+    const hasRR = hrvScore != null || session.rmssdMs != null || session.sdnnMs != null;
+    const hasBaseline = session.baselineHr != null || session.baselineRmssdMs != null || baseHrvScore != null;
+    const q = session.signalQuality;
+
+    // Jämförelsetext mot förra passet (eller 7d-/historiskt snitt)
+    let cmpText = null;
+    if (hrvScore != null) {
+      const prevScore = prevSession
+        ? ((typeof prevSession.hrvScore === 'number' && isFinite(prevSession.hrvScore))
+          ? Math.round(prevSession.hrvScore)
+          : (prevSession.rmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(prevSession.rmssdMs) : null))
+        : null;
+      if (prevScore != null) {
+        const diff = hrvScore - prevScore;
+        if (Math.abs(diff) <= 1) cmpText = tr('Samma HRV-nivå som ditt förra pass.', 'Same HRV level as your last session.');
+        else if (diff > 0) cmpText = tr(`↑ +${diff} högre HRV-index än ditt förra pass (${prevScore}).`, `↑ +${diff} higher HRV Index than your last session (${prevScore}).`);
+        else cmpText = tr(`↓ ${diff} lägre HRV-index än ditt förra pass (${prevScore}).`, `↓ ${diff} lower HRV Index than your last session (${prevScore}).`);
+      } else if (avgHrvScore != null) {
+        const diff = hrvScore - Math.round(avgHrvScore);
+        if (Math.abs(diff) <= 1) cmpText = tr('I linje med ditt genomsnitt.', 'In line with your average.');
+        else if (diff > 0) cmpText = tr(`↑ +${diff} över ditt genomsnitt (${Math.round(avgHrvScore)}).`, `↑ +${diff} above your average (${Math.round(avgHrvScore)}).`);
+        else cmpText = tr(`↓ ${diff} under ditt genomsnitt (${Math.round(avgHrvScore)}).`, `↓ ${diff} below your average (${Math.round(avgHrvScore)}).`);
+      }
+    }
+
+    const qualityMeta = q ? (
+      q.rating === 'good'
+        ? { label: tr('Bra', 'Good'), cls: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-200', dot: 'bg-emerald-400' }
+        : q.rating === 'fair'
+          ? { label: tr('Måttlig', 'Fair'), cls: 'bg-amber-500/15 border-amber-400/30 text-amber-200', dot: 'bg-amber-400' }
+          : { label: tr('Osäker', 'Poor'), cls: 'bg-rose-500/15 border-rose-400/30 text-rose-200', dot: 'bg-rose-400' }
+    ) : null;
+
+    const hrDeltaLabel = session.hrDelta != null
+      ? (session.hrDeltaSource === 'baseline' ? tr('vs vila', 'vs rest') : tr('start → slut', 'start → end'))
+      : null;
+
+    const hasFreq = session.totalPowerMs2 != null || session.lfPowerMs2 != null || session.hfPowerMs2 != null;
+    const hasExtraData = hasRR || hasFreq || session.plv != null || session.peakFreqBpm != null || session.avgCoherencePct != null;
+
+    const barMax = Math.max(100, hrvScore || 0, baseHrvScore || 0);
+
+    return (
+      <div className="space-y-3 text-left">
+        {/* 1. Huvudsiffror */}
+        {hasRR ? (
+          <div className="rounded-[22px] bg-white/[0.04] border border-white/10 p-4 space-y-2.5">
+            <div className="grid grid-cols-3 gap-2 items-end">
+              <div className="text-center">
+                <div className="text-3xl font-extrabold text-[#B8DFC8] tabular-nums leading-none">
+                  {hrvScore != null ? hrvScore : '–'}
+                </div>
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/45 mt-1">{tr('Snitt HRV', 'Avg HRV')}</div>
+                {session.rmssdMs != null && (
+                  <div className="text-[10px] font-mono text-white/55 tabular-nums mt-0.5">{Math.round(session.rmssdMs * 10) / 10} ms</div>
+                )}
+              </div>
+              <div className="text-center border-x border-white/[0.07] px-1">
+                <div className="text-3xl font-extrabold text-white tabular-nums leading-none">
+                  {peakHrvScore != null ? peakHrvScore : '–'}
+                </div>
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/45 mt-1">{tr('Topp HRV', 'Peak HRV')}</div>
+                {session.peakRmssdMs != null && (
+                  <div className="text-[10px] font-mono text-white/55 tabular-nums mt-0.5">{Math.round(session.peakRmssdMs)} ms</div>
+                )}
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-extrabold text-[#F4D6B0] tabular-nums leading-none">
+                  {session.avgCoherencePct != null ? `${session.avgCoherencePct}%` : '–'}
+                </div>
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-white/45 mt-1">{tr('Koherens', 'Coherence')}</div>
+                {session.rsaAmp != null && (
+                  <div className="text-[10px] font-mono text-white/55 tabular-nums mt-0.5">Δ {session.rsaAmp} bpm</div>
+                )}
+              </div>
+            </div>
+            {cmpText && (
+              <div className="text-[11px] text-white/65 text-center pt-2 border-t border-white/[0.06] leading-snug">
+                {cmpText}
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5 text-center">
+              <div className="text-[9px] uppercase font-bold text-white/40">{tr('Tempo', 'Pace')}</div>
+              <div className="text-sm font-bold text-white mt-0.5 tabular-nums">{formatBpmNum(session.bpm)}/min</div>
+            </div>
+            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5 text-center">
+              <div className="text-[9px] uppercase font-bold text-white/40">{tr('Snittpuls', 'Avg HR')}</div>
+              <div className="text-sm font-bold text-white mt-0.5 tabular-nums">
+                {session.meanHr != null ? `${session.meanHr} bpm` : '–'}
+              </div>
+              {session.hrDelta != null && (
+                <div className={`text-[10px] font-bold ${session.hrDelta <= 0 ? 'text-emerald-300' : 'text-amber-300'}`}>
+                  {session.hrDelta > 0 ? '+' : ''}{session.hrDelta} {hrDeltaLabel}
+                </div>
+              )}
+            </div>
+            <div className="rounded-2xl bg-white/[0.04] border border-white/10 p-2.5 text-center">
+              <div className="text-[9px] uppercase font-bold text-white/40">{tr('Koherens', 'Coherence')}</div>
+              <div className="text-sm font-bold text-emerald-300 mt-0.5 tabular-nums">
+                {session.avgCoherencePct != null ? `${session.avgCoherencePct}%` : '–'}
+              </div>
+              {session.rsaAmp != null && (
+                <div className="text-[10px] text-white/45">Δ {session.rsaAmp} bpm</div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* 2. Före → Under passet (Baslinje-jämförelse) */}
+        {hasBaseline && (
+          <div className="rounded-2xl bg-sky-500/[0.08] border border-sky-400/20 p-3.5 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-sky-200">
+                {tr('Före passet → Under passet', 'Pre-session → This session')}
+              </div>
+              {baseHrvScore != null && hrvScore != null && (
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                  hrvScore >= baseHrvScore ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/20 text-amber-200'
+                }`}>
+                  {hrvScore >= baseHrvScore ? '+' : ''}{hrvScore - baseHrvScore} HRV
+                </span>
+              )}
+            </div>
+
+            {baseHrvScore != null && hrvScore != null && (
+              <div className="space-y-2">
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px] text-white/70 tabular-nums">
+                    <span>{tr('Under andning', 'During breathing')}</span>
+                    <span className="font-mono font-bold text-emerald-200">
+                      {hrvScore}{session.rmssdMs != null ? ` (${Math.round(session.rmssdMs)} ms)` : ''}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/[0.08] overflow-hidden">
+                    <div className="h-full rounded-full bg-[#88BC9E]" style={{ width: `${Math.max(4, Math.min(100, (hrvScore / barMax) * 100))}%` }} />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <div className="flex justify-between text-[10px] text-white/55 tabular-nums">
+                    <span>{tr('Före passet · 60 s vila', 'Pre-session · 60 s rest')}</span>
+                    <span className="font-mono text-white/75">
+                      {baseHrvScore}{session.baselineRmssdMs != null ? ` (${Math.round(session.baselineRmssdMs)} ms)` : ''}
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-white/[0.06] overflow-hidden">
+                    <div className="h-full rounded-full bg-sky-300/65" style={{ width: `${Math.max(4, Math.min(100, (baseHrvScore / barMax) * 100))}%` }} />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {session.baselineHr != null && (
+              <div className="flex items-center justify-between text-[11px] tabular-nums pt-1 border-t border-white/[0.06]">
+                <span className="text-white/60">{tr('Puls (vila → pass)', 'HR (rest → session)')}</span>
+                <span className="text-white/90 font-mono">
+                  <b>{Math.round(session.baselineHr)}</b>
+                  {session.meanHr != null && (
+                    <>
+                      {' → '}<b>{Math.round(session.meanHr)} bpm</b>{' '}
+                      <span className={session.meanHr <= session.baselineHr ? 'text-emerald-300 font-bold' : 'text-amber-300 font-bold'}>
+                        ({session.meanHr > session.baselineHr ? '+' : ''}{Math.round(session.meanHr - session.baselineHr)})
+                      </span>
+                    </>
+                  )}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 3. Pulsgraf(er) */}
+        {(session.meanHr != null || (Array.isArray(session.hrCurve) && session.hrCurve.length >= 4)) && (
+          <SessionHrChartSvg
+            values={session.hrCurve || []}
+            durationSec={session.durationSec}
+            minHr={session.minHr}
+            maxHr={session.maxHr}
+            meanHr={session.meanHr}
+            color="#88BC9E"
+            title={tr('Pulskurva · Andningspass', 'Heart Rate Chart · Session')}
+            height={88}
+          />
+        )}
+
+        {Array.isArray(session.baselineHrCurve) && session.baselineHrCurve.length >= 4 && (
+          <SessionHrChartSvg
+            values={session.baselineHrCurve}
+            durationSec={60}
+            minHr={session.baselineMinHr}
+            maxHr={session.baselineMaxHr}
+            meanHr={session.baselineHr}
+            color="#7EB7CE"
+            title={tr('Vilobaslinje · 60 s före passet', 'Pre-session Baseline · 60 s')}
+            height={64}
+          />
+        )}
+
+        {/* 4. Signalkvalitet */}
+        {q && qualityMeta && (
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
+                <span className={`w-2 h-2 rounded-full ${qualityMeta.dot}`} />
+                <span>{tr('Signalkvalitet:', 'Signal quality:')} {qualityMeta.label}</span>
+              </div>
+              <div className="text-[10.5px] text-white/55 mt-0.5 tabular-nums">
+                {tr(
+                  `${q.artifactCount} artefakter rensade (${q.artifactPct}% av ${q.beatCount} slag)`,
+                  `${q.artifactCount} artifacts cleaned (${q.artifactPct}% of ${q.beatCount} beats)`
+                )}
+              </div>
+              {(q.duplicateRrSuspected || q.dropoutSuspected) && (
+                <div className="text-[10.5px] text-amber-300 mt-1 leading-snug">
+                  {q.duplicateRrSuspected
+                    ? tr('Varning: misstänkta dubblett-RR från sensorn.', 'Warning: suspected duplicate RR intervals from sensor.')
+                    : tr('Varning: kortare signaltapp under mätningen.', 'Warning: signal dropouts detected during recording.')}
+                </div>
+              )}
+            </div>
+            <span className={`shrink-0 px-2.5 py-1 rounded-full border text-[10px] font-bold ${qualityMeta.cls}`}>
+              {q.artifactPct}%
+            </span>
+          </div>
+        )}
+
+        {/* 5. Expanderbar "Visa all data" */}
+        {hasExtraData && (
+          <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={showAll}
+              onClick={() => setShowAll(v => !v)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-[#D6D2C9] hover:bg-white/[0.04] transition-colors"
+            >
+              <span>{showAll ? tr('Dölj detaljerad data', 'Hide detailed data') : tr('Visa all data (tids- & frekvensdomän)', 'View all data (time & frequency domain)')}</span>
+              <span className="text-[#837F77]">{showAll ? '▴' : '▾'}</span>
+            </button>
+            {showAll && (
+              <div className="px-3.5 pb-3.5 pt-1 space-y-3 border-t border-white/[0.06]">
+                {hasRR && (
+                  <div className="space-y-1.5">
+                    <div className="text-[9.5px] font-bold uppercase tracking-wider text-[#A2CEB4]">
+                      {tr('Tidsdomän (RR-intervall)', 'Time domain (RR intervals)')}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.rmssdMs != null ? `${session.rmssdMs} ms` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">RMSSD</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.sdnnMs != null ? `${session.sdnnMs} ms` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">SDNN</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.lnRmssd != null ? session.lnRmssd.toFixed(2) : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">ln(RMSSD)</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.pnn50Pct != null ? `${session.pnn50Pct}%` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">pNN50</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.meanRrMs != null ? `${session.meanRrMs} ms` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('Snitt-RR', 'Mean RR')}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.peakRmssdMs != null ? `${session.peakRmssdMs} ms` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('Topp-RMSSD (20s)', 'Peak RMSSD (20s)')}</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {hasFreq && (
+                  <div className="space-y-1.5">
+                    <div className="text-[9.5px] font-bold uppercase tracking-wider text-violet-300/90">
+                      {tr('Frekvensdomän (ms²)', 'Frequency domain (ms²)')}
+                    </div>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.totalPowerMs2 != null ? `${Math.round(session.totalPowerMs2)} ms²` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('Total effekt (LF+HF)', 'Total power (LF+HF)')}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.lfHfRatio != null ? session.lfHfRatio.toFixed(2) : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('LF/HF-kvot', 'LF/HF ratio')}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.lfPowerMs2 != null ? `${Math.round(session.lfPowerMs2)} ms²` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('LF-effekt (resonans)', 'LF power (resonance)')}</div>
+                      </div>
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[14px] font-bold text-white font-mono tabular-nums">{session.hfPowerMs2 != null ? `${Math.round(session.hfPowerMs2)} ms²` : '–'}</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('HF-effekt', 'HF power')}</div>
+                      </div>
+                    </div>
+                    <p className="text-[10px] text-white/45 leading-snug">
+                      {tr(
+                        'Vid långsam andning (~5–6/min) ligger andningsvågen i LF-bandet (0,04–0,15 Hz), så hög LF och LF/HF speglar stark resonans.',
+                        'At slow breathing (~5–6/min), the breath wave sits in the LF band (0.04–0.15 Hz), so high LF and LF/HF reflect strong resonance.'
+                      )}
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-sky-300/90">
+                    {tr('Resonans & Andningstempo', 'Resonance & Pace')}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div className="rounded-xl bg-white/[0.04] p-2.5">
+                      <div className="text-[13px] font-bold text-white font-mono tabular-nums">
+                        {session.bpm != null ? `${formatBpmNum(session.bpm)} /min` : '–'}
+                      </div>
+                      <div className="text-[9px] uppercase text-white/45 mt-0.5">
+                        {session.inhaleSec != null && session.exhaleSec != null
+                          ? `${session.inhaleSec}s ${tr('in', 'in')} · ${session.exhaleSec}s ${tr('ut', 'out')}`
+                          : tr('Tempo', 'Pace')}
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] p-2.5">
+                      <div className="text-[13px] font-bold text-white tabular-nums">{postureLabel(session.posture || 'supine')}</div>
+                      <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('Kroppsläge', 'Posture')}</div>
+                    </div>
+                    {session.peakFreqBpm != null && (
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[13px] font-bold text-white font-mono tabular-nums">{formatBpmNum(session.peakFreqBpm)} /min</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('Toppfrekvens', 'Peak freq')}</div>
+                      </div>
+                    )}
+                    {session.plv != null && (
+                      <div className="rounded-xl bg-white/[0.04] p-2.5">
+                        <div className="text-[13px] font-bold text-white font-mono tabular-nums">{Math.round(session.plv * 100)}%</div>
+                        <div className="text-[9px] uppercase text-white/45 mt-0.5">{tr('Faslåsning (PLV)', 'Phase lock (PLV)')}</div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <p className="text-[9.5px] text-white/40 leading-snug pt-1 border-t border-white/[0.06]">
+                  {tr(
+                    'HRV-index (0–100) = (ln(RMSSD) − 1,5) / 4,0 × 100. Endast informativa friskvårds- och avslappningsmått — ingen medicinsk mätning.',
+                    'HRV Index (0–100) = (ln(RMSSD) − 1.5) / 4.0 × 100. Informational wellness & relaxation metrics only — not a medical measurement.'
+                  )}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ---------- MODAL FÖR KLICKBAR ANDNINGSHISTORIK ----------
+  function BreathingSessionDetailModal({ session, prevSession = null, avgHrvScore = null, onClose }) {
+    const dialogRef = useRef(null);
+    useDialogA11y(!!session, onClose, dialogRef);
+    if (!session) return null;
+
+    const modeTitle = session.mode === 'recovery'
+      ? tr('Nedvarvning efter träning', 'Post-workout cool-down')
+      : session.mode === 'acute'
+        ? tr('Lugn andning', 'Calm breathing')
+        : session.mode === 'custom'
+          ? tr('Eget tempo', 'Custom pace')
+          : session.mode === 'training'
+            ? tr('Nybörjar-ramp', 'Beginner ramp')
+            : tr('Daglig resonansandning', 'Daily resonance breathing');
+
+    return (
+      <div
+        className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3 sm:p-4"
+        onClick={onClose}
+      >
+        <div
+          ref={dialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={modeTitle}
+          className="nordic-card w-full max-w-md rounded-[26px] border border-white/15 p-4 sm:p-5 space-y-3.5 max-h-[88vh] overflow-y-auto shadow-2xl outline-none"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h3 className="text-[15px] font-bold text-[#F4F1EA] leading-snug truncate">{modeTitle}</h3>
+              <div className="text-[11px] text-[#9A958C] mt-0.5 tabular-nums">
+                {fmtDate(session.date)} · {fmt(session.durationSec)} · {postureLabel(session.posture || 'supine')}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={tr('Stäng', 'Close')}
+              className="w-7 h-7 rounded-full bg-white/[0.07] hover:bg-white/[0.14] text-[#D6D2C9] text-xs font-bold flex items-center justify-center shrink-0"
+            >✕</button>
+          </div>
+
+          <BreathingSessionDetails
+            session={session}
+            prevSession={prevSession}
+            avgHrvScore={avgHrvScore}
+            defaultExpanded={true}
+          />
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="pt-btn-soft w-full py-2.5 rounded-[15px] text-xs font-semibold"
+          >
+            {tr('Stäng', 'Close')}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   function HrvTrendsSection({ bState }) {
     const [postureFilter, setPostureFilter] = useState('all');
+    const [context, setContext] = useState('breathing'); // 'breathing' | 'baseline'
     const [showGuide, setShowGuide] = useState(false);
 
     const summary = useMemo(
@@ -1379,16 +1935,35 @@
       [bState, postureFilter]
     );
 
-    const hasRmssd = (summary.rmssdSeries && summary.rmssdSeries.length > 0);
+    const hasBaselineData = (
+      (summary.baselineHrvScoreSeries && summary.baselineHrvScoreSeries.length > 0) ||
+      (summary.baselineHrSeries && summary.baselineHrSeries.length > 0)
+    );
+    const hasScore = (summary.hrvScoreSeries && summary.hrvScoreSeries.length > 0);
     const hasCoh = (summary.coherenceSeries && summary.coherenceSeries.length > 0);
-    const [metric, setMetric] = useState(() => (hasRmssd ? 'rmssd' : (hasCoh ? 'coherence' : 'rmssd')));
 
-    const METRICS = [
+    const [metric, setMetric] = useState(() => (hasScore ? 'hrvScore' : (hasCoh ? 'coherence' : 'hrvScore')));
+    const [baseMetric, setBaseMetric] = useState('baseHrvScore');
+
+    const BREATHING_METRICS = [
+      {
+        id: 'hrvScore',
+        label: 'HRV',
+        unit: '',
+        color: '#88BC9E',
+        series: summary.hrvScoreSeries || [],
+        latest: summary.latestHrvScore,
+        avg: summary.avgHrvScore,
+        best: summary.bestHrvScore,
+        delta: summary.hrvScoreTrendDelta,
+        hintSv: 'Koppla ett bröstband med RR-intervall (t.ex. Polar H10) under andningspass för att se ditt HRV-index (0–100) över tid.',
+        hintEn: 'Connect a chest strap with RR intervals (e.g. Polar H10) during breathing sessions to track your HRV Index (0–100) over time.'
+      },
       {
         id: 'rmssd',
         label: 'RMSSD',
         unit: 'ms',
-        color: '#88BC9E',
+        color: '#A2CEB4',
         series: summary.rmssdSeries || [],
         latest: summary.latestRmssdMs,
         avg: summary.avgRmssdMs,
@@ -1420,12 +1995,12 @@
         avg: summary.avgCoherencePct,
         best: summary.coherenceSeries && summary.coherenceSeries.length ? Math.round(Math.max(...summary.coherenceSeries.map(p => p.value))) : null,
         delta: summary.coherenceTrendDelta,
-        hintSv: 'Kör ett andningspass med pulsmätare för att se hur väl puls och andning synkar över tid.',
-        hintEn: 'Complete a breathing session with a heart rate monitor to see heart-breath synchronization over time.'
+        hintSv: 'Kör ett resonanspass med pulsmätare för att se hur väl puls och andning synkar över tid.',
+        hintEn: 'Complete a resonance session with a heart rate monitor to see heart-breath synchronization over time.'
       },
       {
         id: 'rsa',
-        label: tr('Pulssväng', 'HR Swing'),
+        label: tr('Sväng', 'Swing'),
         unit: 'bpm',
         color: '#E3927E',
         series: summary.rsaSeries || [],
@@ -1438,18 +2013,81 @@
       }
     ];
 
-    const active = METRICS.find(m => m.id === metric) || METRICS[0];
+    const BASELINE_METRICS = [
+      {
+        id: 'baseHrvScore',
+        label: 'HRV',
+        unit: '',
+        color: '#7EB7CE',
+        series: summary.baselineHrvScoreSeries || [],
+        latest: summary.latestBaselineHrvScore,
+        avg: summary.avgBaselineHrvScore,
+        best: summary.bestBaselineHrvScore,
+        delta: summary.baselineHrvScoreTrendDelta,
+        hintSv: 'Behåll "Basvärde före passet (60 s)" påslagen med bröstband för att följa din vilo-HRV.',
+        hintEn: 'Keep "Pre-session baseline (60 s)" enabled with a chest strap to track resting HRV.'
+      },
+      {
+        id: 'baseRmssd',
+        label: 'RMSSD',
+        unit: 'ms',
+        color: '#88BC9E',
+        series: summary.baselineRmssdSeries || [],
+        latest: summary.latestBaselineRmssdMs,
+        avg: summary.avgBaselineRmssdMs,
+        best: summary.bestBaselineRmssdMs,
+        delta: summary.baselineRmssdTrendDelta,
+        hintSv: 'Visar din vilo-RMSSD mätt under 60 s naturlig andning före passet.',
+        hintEn: 'Shows resting RMSSD measured during 60 s natural breathing before the session.'
+      },
+      {
+        id: 'baseSdnn',
+        label: 'SDNN',
+        unit: 'ms',
+        color: '#A89EC4',
+        series: summary.baselineSdnnSeries || [],
+        latest: summary.latestBaselineSdnnMs,
+        avg: summary.avgBaselineSdnnMs,
+        best: summary.bestBaselineSdnnMs,
+        delta: summary.baselineSdnnTrendDelta,
+        hintSv: 'Visar din vilo-SDNN mätt under 60 s naturlig andning före passet.',
+        hintEn: 'Shows resting SDNN measured during 60 s natural breathing before the session.'
+      },
+      {
+        id: 'baseHr',
+        label: tr('Vilopuls', 'Rest HR'),
+        unit: 'bpm',
+        color: '#E3927E',
+        series: summary.baselineHrSeries || [],
+        latest: summary.latestBaselineHr,
+        avg: summary.avgBaselineHr,
+        best: summary.baselineHrSeries && summary.baselineHrSeries.length ? Math.round(Math.min(...summary.baselineHrSeries.map(p => p.value))) : null,
+        delta: summary.baselineHrTrendDelta,
+        hintSv: 'Visar din vilopuls mätt under 60 s naturlig andning före passet.',
+        hintEn: 'Shows resting heart rate measured during 60 s natural breathing before the session.'
+      }
+    ];
+
+    const METRICS = (context === 'baseline' && hasBaselineData) ? BASELINE_METRICS : BREATHING_METRICS;
+    const activeId = (context === 'baseline' && hasBaselineData) ? baseMetric : metric;
+    const setActiveId = (context === 'baseline' && hasBaselineData) ? setBaseMetric : setMetric;
+    const active = METRICS.find(m => m.id === activeId) || METRICS[0];
+
     const fmtVal = (v) => {
       if (v == null) return '–';
       if (active.id === 'rsa') return `Δ ${Number(v).toFixed(1)} bpm`;
-      return `${Math.round(v)} ${active.unit}`;
+      return active.unit ? `${Math.round(v)} ${active.unit}` : `${Math.round(v)}`;
     };
     const fmtDelta = (d) => {
       if (d == null) return null;
       const rounded = active.id === 'rsa' ? Number(d).toFixed(1) : Math.round(d);
       if (Math.abs(d) < (active.id === 'rsa' ? 0.3 : 1)) return { text: tr('→ Stabil', '→ Steady'), cls: 'bg-white/[0.07] text-[#C8C3B9]' };
-      if (d > 0) return { text: `↗ +${rounded} ${active.unit}`, cls: 'bg-[#88BC9E]/15 text-[#B8DFC8]' };
-      return { text: `↘ ${rounded} ${active.unit}`, cls: 'bg-[#E3927E]/15 text-[#F2B7A8]' };
+      if (active.id === 'baseHr') {
+        if (d < 0) return { text: `↘ ${rounded} bpm`, cls: 'bg-[#88BC9E]/15 text-[#B8DFC8]' };
+        return { text: `↗ +${rounded} bpm`, cls: 'bg-[#E3927E]/15 text-[#F2B7A8]' };
+      }
+      if (d > 0) return { text: `↗ +${rounded}${active.unit ? ' ' + active.unit : ''}`, cls: 'bg-[#88BC9E]/15 text-[#B8DFC8]' };
+      return { text: `↘ ${rounded}${active.unit ? ' ' + active.unit : ''}`, cls: 'bg-[#E3927E]/15 text-[#F2B7A8]' };
     };
     const deltaBadge = fmtDelta(active.delta);
 
@@ -1457,9 +2095,10 @@
       all: summary.allSessionsCount || 0,
       supine: (summary.byPosture && summary.byPosture.supine && summary.byPosture.supine.sessions) || 0,
       reclined: (summary.byPosture && summary.byPosture.reclined && summary.byPosture.reclined.sessions) || 0,
-      seated: (summary.byPosture && summary.byPosture.seated && summary.byPosture.seated.sessions) || 0
+      seated: (summary.byPosture && summary.byPosture.seated && summary.byPosture.seated.sessions) || 0,
+      standing: (summary.byPosture && summary.byPosture.standing && summary.byPosture.standing.sessions) || 0
     };
-    const postureRows = ['supine', 'reclined', 'seated']
+    const postureRows = ['supine', 'reclined', 'seated', 'standing']
       .map(key => ({ key, ...(summary.byPosture ? summary.byPosture[key] : { sessions: 0 }) }))
       .filter(row => row.sessions > 0 || row.rf);
 
@@ -1491,13 +2130,38 @@
             <MetricsGuideBox hasRR={true} />
           )}
 
+          {/* Kontextväljare: Under andning vs Vilobaslinje */}
+          {hasBaselineData && (
+            <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/25 border border-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => setContext('breathing')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all ${
+                  context === 'breathing' ? 'bg-[#88BC9E]/20 text-[#E8F5ED] shadow-sm' : 'text-[#8E8A82] hover:text-[#C8C3B9]'
+                }`}
+              >
+                {tr('Under andning', 'While breathing')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setContext('baseline')}
+                className={`py-1.5 px-2 rounded-xl text-[11px] font-semibold transition-all ${
+                  context === 'baseline' ? 'bg-sky-500/20 text-sky-100 shadow-sm' : 'text-[#8E8A82] hover:text-[#C8C3B9]'
+                }`}
+              >
+                {tr('Före passet (Vila)', 'Pre-session (Rest)')}
+              </button>
+            </div>
+          )}
+
           {/* Positionsfilter (äpplen mot äpplen vid POTS) */}
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide pb-0.5">
             {[
               { id: 'all', label: tr('Alla lägen', 'All postures') },
               { id: 'supine', label: tr('Liggande', 'Supine') },
               { id: 'reclined', label: tr('Halvliggande', 'Reclined') },
-              { id: 'seated', label: tr('Sittande', 'Seated') }
+              { id: 'seated', label: tr('Sittande', 'Seated') },
+              { id: 'standing', label: tr('Stående', 'Standing') }
             ].map(p => {
               const isActive = postureFilter === p.id;
               const cnt = postureCounts[p.id];
@@ -1519,15 +2183,15 @@
           </div>
 
           {/* Måttväljare */}
-          <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-black/20 border border-white/[0.05]">
+          <div className={`grid gap-1 p-1 rounded-2xl bg-black/20 border border-white/[0.05] ${METRICS.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
             {METRICS.map(m => {
               const sel = active.id === m.id;
               return (
                 <button
                   key={m.id}
                   type="button"
-                  onClick={() => setMetric(m.id)}
-                  className={`py-1.5 px-1 rounded-xl text-[11px] font-semibold transition-all ${
+                  onClick={() => setActiveId(m.id)}
+                  className={`py-1.5 px-1 rounded-xl text-[10.5px] font-semibold transition-all truncate ${
                     sel ? 'bg-white/[0.11] text-[#F4F1EA] shadow-sm' : 'text-[#8E8A82] hover:text-[#C8C3B9]'
                   }`}
                 >
@@ -1550,7 +2214,7 @@
                 <div className="text-[11px] text-[#9A958C] mt-0.5 tabular-nums">
                   {tr('Snitt', 'Avg')} <span className="text-[#E8E4DC] font-semibold">{fmtVal(active.avg)}</span>
                   {active.best != null && (
-                    <> · {tr('Bästa', 'Best')} <span className="text-[#E8E4DC] font-semibold">{fmtVal(active.best)}</span></>
+                    <> · {active.id === 'baseHr' ? tr('Lägsta', 'Lowest') : tr('Bästa', 'Best')} <span className="text-[#E8E4DC] font-semibold">{fmtVal(active.best)}</span></>
                   )}
                 </div>
               )}
@@ -1601,8 +2265,11 @@
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-[10.5px] font-mono tabular-nums shrink-0">
+                      {row.avgHrvScore != null && (
+                        <span className="px-1.5 py-0.5 rounded bg-[#88BC9E]/15 text-[#B8DFC8] font-bold">HRV {row.avgHrvScore}</span>
+                      )}
                       {row.avgRmssdMs != null && (
-                        <span className="text-[#B8DFC8]">RMSSD {row.avgRmssdMs}</span>
+                        <span className="text-[#9A958C]">{row.avgRmssdMs} ms</span>
                       )}
                       {row.avgRmssdMs == null && row.avgCoherencePct != null && (
                         <span className="text-[#F4D6B0]">{row.avgCoherencePct}%</span>
@@ -1637,6 +2304,9 @@
     BreathingGuideScene,
     TrendChartSvg,
     HrvTrendChartSvg,
+    SessionHrChartSvg,
+    BreathingSessionDetails,
+    BreathingSessionDetailModal,
     HrvTrendsSection
   });
 })();

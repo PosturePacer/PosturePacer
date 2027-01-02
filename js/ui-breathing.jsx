@@ -17,7 +17,7 @@
     audioModeLabel, nextAudioMode, presetMinutesFor, defaultAcutePresetFor
   } = window.BreathingHelpers;
   const {
-    AudioModePicker, MetricsGuideBox, HrvTrendsSection,
+    AudioModePicker, MetricsGuideBox, HrvTrendsSection, BreathingSessionDetailModal,
     BreathingPacerView, BreathingMechanicsView,
     BreathingRfaView, BreathingCustomView, BreathingLabView
   } = window.ChopUI._breathing;
@@ -25,6 +25,7 @@
   function BreathingHubView({ initialAction = 'hub', volume = 0.8, breathingVolume = 1, onChangeBreathingVolume = null, masterVolume = 1.0, notificationsEnabled = true, vibrateAlerts = false, onClose }) {
     const hr = useHrStatus ? useHrStatus() : useHrMonitor();
     const [bState, setBState] = useState(() => BP.load());
+    const [selectedSession, setSelectedSession] = useState(null);
     const [screen, setScreen] = useState(() => {
       if (initialAction === 'rfa' || initialAction === 'mechanics' || initialAction === 'custom') return initialAction;
       if (initialAction === 'daily' || initialAction === 'post_workout' || initialAction === 'standing_relief') return 'pacer';
@@ -615,25 +616,45 @@
                     <span>{tr(`Senaste andningspass (${bState.sessions.length})`, `Recent breathing sessions (${bState.sessions.length})`)}</span>
                     <span className="text-[#837F77]">▾</span>
                   </summary>
-                  <div className="mt-3 space-y-1.5">
-                    {bState.sessions.slice(0, 10).map(sess => (
-                      <div key={sess.id} className="flex items-center justify-between gap-2 text-[11px] text-[#B8B3A9] py-1.5 border-b border-white/[0.05] last:border-b-0">
-                        <div className="min-w-0">
-                          <div className="truncate">
-                            {fmtDate(sess.date)} · {formatBpmNum(sess.bpm)}/min · {fmt(sess.durationSec)}
+                  <div className="mt-3 divide-y divide-white/[0.05]">
+                    {bState.sessions.slice(0, 12).map((sess, sIdx) => {
+                      const sScore = (typeof sess.hrvScore === 'number' && isFinite(sess.hrvScore))
+                        ? Math.round(sess.hrvScore)
+                        : (sess.rmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(sess.rmssdMs) : null);
+                      return (
+                        <button
+                          key={sess.id}
+                          type="button"
+                          onClick={() => setSelectedSession({ session: sess, prevSession: bState.sessions[sIdx + 1] || null })}
+                          className="w-full text-left flex items-center justify-between gap-2 text-[11px] text-[#B8B3A9] py-2 hover:bg-white/[0.04] rounded-lg px-1 -mx-1 transition-colors"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 truncate">
+                              {sScore != null && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#88BC9E]/15 text-[#B8DFC8] font-mono text-[9.5px] font-bold tabular-nums shrink-0">
+                                  HRV {sScore}
+                                </span>
+                              )}
+                              <span className="truncate text-[#E8E4DC]">
+                                {fmtDate(sess.date)} · {formatBpmNum(sess.bpm)}/min · {fmt(sess.durationSec)}
+                              </span>
+                            </div>
+                            <div className="text-[10px] text-[#837F77] truncate mt-0.5">
+                              {postureLabel(sess.posture)}
+                              {sess.rmssdMs != null ? ` · RMSSD ${Math.round(sess.rmssdMs)} ms` : ''}
+                              {sess.sdnnMs != null ? ` · SDNN ${Math.round(sess.sdnnMs)} ms` : ''}
+                            </div>
                           </div>
-                          <div className="text-[10px] text-[#837F77] truncate">
-                            {postureLabel(sess.posture)}
-                            {sess.rmssdMs != null ? ` · RMSSD ${Math.round(sess.rmssdMs)} ms` : ''}
-                            {sess.sdnnMs != null ? ` · SDNN ${Math.round(sess.sdnnMs)} ms` : ''}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="font-mono text-[#8E8A82] text-right tabular-nums">
+                              {sess.meanHr != null ? `${sess.meanHr} bpm` : ''}
+                              {sess.avgCoherencePct != null ? ` · ${sess.avgCoherencePct}%` : ''}
+                            </span>
+                            <span className="text-[#837F77] text-sm">›</span>
                           </div>
-                        </div>
-                        <span className="font-mono text-[#8E8A82] shrink-0 text-right tabular-nums">
-                          {sess.meanHr != null ? `${sess.meanHr} bpm` : ''}
-                          {sess.avgCoherencePct != null ? ` · ${sess.avgCoherencePct}%` : ''}
-                        </span>
-                      </div>
-                    ))}
+                        </button>
+                      );
+                    })}
                   </div>
                 </details>
               )}
@@ -669,6 +690,21 @@
               </details>
             </div>
           </section>
+
+          {selectedSession && (() => {
+            const scores = (bState.sessions || [])
+              .map(s => (typeof s.hrvScore === 'number' && isFinite(s.hrvScore)) ? s.hrvScore : (s.rmssdMs != null && DSP.computeHrvScore ? DSP.computeHrvScore(s.rmssdMs) : null))
+              .filter(v => typeof v === 'number' && isFinite(v));
+            const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
+            return (
+              <BreathingSessionDetailModal
+                session={selectedSession.session}
+                prevSession={selectedSession.prevSession}
+                avgHrvScore={avgScore}
+                onClose={() => setSelectedSession(null)}
+              />
+            );
+          })()}
         </div>
       </div>
     );
