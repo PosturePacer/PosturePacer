@@ -49,6 +49,116 @@
     return Math.round(clamp(((Math.log(rmssdMs) - 1.5) / 4.0) * 100, 0, 100));
   }
 
+  function hrvScoreFromLn(ln) {
+    if (typeof ln !== 'number' || !isFinite(ln)) return null;
+    return clamp(((ln - 1.5) / 4.0) * 100, 0, 100);
+  }
+
+  function isNum(v) { return typeof v === 'number' && isFinite(v); }
+
+  function dayKeyFor(t) {
+    var db = root && root.DayBoundary;
+    if (db && typeof db.shift === 'function') {
+      try {
+        var d = db.shift(new Date(t));
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      } catch (e) { /* fallback */ }
+    }
+    return new Date(t).toISOString().slice(0, 10);
+  }
+
+  function meanOf(arr) {
+    if (!arr.length) return null;
+    var s = 0;
+    for (var i = 0; i < arr.length; i++) s += arr[i];
+    return s / arr.length;
+  }
+
+  function sampleStdDev(arr) {
+    if (arr.length < 2) return 0;
+    var m = meanOf(arr);
+    var s = 0;
+    for (var i = 0; i < arr.length; i++) s += (arr[i] - m) * (arr[i] - m);
+    return Math.sqrt(s / (arr.length - 1));
+  }
+
+  // entries: [{t, date, ln}] (ln = ln(RMSSD)). Dygnsmedel -> 7d-/60d-medel + personlig normalzon (60 d, ±0.75 SD i ln-rum).
+  function buildRollingLnStats(entries, nowMs, opts) {
+    opts = opts || {};
+    var DAY = 24 * 60 * 60 * 1000;
+    var minZoneDays = opts.minZoneDays || 4;
+    var byDay = {};
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (!e || !isNum(e.t) || !isNum(e.ln)) continue;
+      if (e.t > nowMs || e.t < nowMs - 60 * DAY) continue;
+      var k = dayKeyFor(e.t);
+      var d = byDay[k] || (byDay[k] = { t: 0, lns: [] });
+      d.lns.push(e.ln);
+      if (e.t > d.t) d.t = e.t;
+    }
+    var days = Object.keys(byDay).map(function (k) { return { t: byDay[k].t, ln: meanOf(byDay[k].lns) }; });
+    var d7 = days.filter(function (x) { return x.t >= nowMs - 7 * DAY; });
+    var lns60 = days.map(function (x) { return x.ln; });
+    var ms = function (ln) { return ln == null ? null : round1(Math.exp(ln)); };
+    var sc = function (ln) { return ln == null ? null : round1(hrvScoreFromLn(ln)); };
+    var ln7 = meanOf(d7.map(function (x) { return x.ln; }));
+    var ln60 = meanOf(lns60);
+    var out = {
+      days7d: d7.length,
+      days60d: days.length,
+      avg7dLnRmssd: ln7 == null ? null : round3(ln7),
+      avg7dScore: sc(ln7),
+      avg7dRmssdMs: ms(ln7),
+      avg60dScore: sc(ln60),
+      avg60dRmssdMs: ms(ln60),
+      normalZone: null,
+      status: 'collecting',
+      deltaVsMeanScore: null,
+      deltaVsMeanRmssdMs: null,
+      minZoneDays: minZoneDays
+    };
+    if (days.length >= minZoneDays) {
+      var sd = Math.max(0.12, sampleStdDev(lns60));
+      var lo = ln60 - 0.75 * sd;
+      var hi = ln60 + 0.75 * sd;
+      out.normalZone = {
+        confidence: days.length >= 7 ? 'established' : 'building',
+        days: days.length,
+        lnRmssd: { low: round3(lo), mean: round3(ln60), high: round3(hi) },
+        score: { low: sc(lo), mean: sc(ln60), high: sc(hi) },
+        rmssdMs: { low: ms(lo), mean: ms(ln60), high: ms(hi) }
+      };
+      if (ln7 != null) {
+        out.status = ln7 > hi ? 'above' : (ln7 < lo ? 'below' : 'normal');
+        out.deltaVsMeanScore = round1(hrvScoreFromLn(ln7) - hrvScoreFromLn(ln60));
+        out.deltaVsMeanRmssdMs = round1(Math.exp(ln7) - Math.exp(ln60));
+      }
+    }
+    return out;
+  }
+
+  // Lägger rolling7d (medel av värden senaste 7 d fram till punkten) på varje serie-punkt.
+  function attachRolling7d(series, entries, key) {
+    var DAY = 24 * 60 * 60 * 1000;
+    return series.map(function (p) {
+      var t = Date.parse(p.date);
+      var vals = [];
+      if (isFinite(t)) {
+        for (var i = 0; i < entries.length; i++) {
+          var e = entries[i];
+          if (e.t <= t && e.t > t - 7 * DAY && isNum(e[key])) vals.push(e[key]);
+        }
+      }
+      var m = meanOf(vals);
+      var q = {};
+      for (var f in p) if (Object.prototype.hasOwnProperty.call(p, f)) q[f] = p[f];
+      q.rolling7d = m == null ? null : round1(m);
+      return q;
+    });
+  }
+
   function store(s) {
     return s || (root && root.localStorage) || null;
   }
@@ -1048,6 +1158,84 @@
     var baseSdnnOut = baselineSdnnSeries.slice(-24);
     var baseHrOut = baselineHrSeries.slice(-24);
 
+    // Rullande basläge / andningssvar över ALLA pass (ej bara diagrampunkterna); dålig signal exkluderas.
+    var baseEntries = [];
+    var respEntries = [];
+    var liftEntries = [];
+    var excludedPoor = 0;
+    var postureSet = {};
+    for (var q = 0; q < sessions.length; q++) {
+      var rs = sessions[q];
+      if (!rs) continue;
+      var rt = Date.parse(rs.date);
+      if (!isFinite(rt)) continue;
+      if (rs.signalQuality && rs.signalQuality.rating === 'poor') { excludedPoor++; continue; }
+      postureSet[rs.posture || 'supine'] = true;
+      var bR = isNum(rs.baselineRmssdMs) && rs.baselineRmssdMs > 0 ? rs.baselineRmssdMs : null;
+      var sR = isNum(rs.rmssdMs) && rs.rmssdMs > 0 ? rs.rmssdMs : null;
+      if (bR != null) {
+        baseEntries.push({ t: rt, ln: isNum(rs.baselineLnRmssd) ? rs.baselineLnRmssd : Math.log(bR), score: hrvScoreFromLn(Math.log(bR)), rmssd: bR });
+      }
+      if (sR != null && rs.usesHrv !== false) {
+        respEntries.push({ t: rt, ln: isNum(rs.lnRmssd) ? rs.lnRmssd : Math.log(sR), score: hrvScoreFromLn(Math.log(sR)), rmssd: sR });
+        if (bR != null) {
+          liftEntries.push({
+            t: rt, date: rs.date, posture: rs.posture || 'supine', bpm: rs.bpm,
+            score: hrvScoreFromLn(Math.log(sR)) - hrvScoreFromLn(Math.log(bR)),
+            rmssd: sR - bR,
+            pct: (sR / bR - 1) * 100
+          });
+        }
+      }
+    }
+    var postureMixed = !postureFilter && Object.keys(postureSet).length >= 2;
+    var rollingBaseline = buildRollingLnStats(baseEntries, now, { minZoneDays: 4 });
+    rollingBaseline.excludedPoorCount = excludedPoor;
+    rollingBaseline.postureMixed = postureMixed;
+    var rollingResponse = buildRollingLnStats(respEntries, now, { minZoneDays: 4 });
+    rollingResponse.excludedPoorCount = excludedPoor;
+    rollingResponse.postureMixed = postureMixed;
+    var DAYMS = 24 * 60 * 60 * 1000;
+    var liftChrono = liftEntries.slice().sort(function (a, b) { return a.t - b.t; });
+    var lift7 = liftChrono.filter(function (x) { return x.t >= now - 7 * DAYMS && x.t <= now; });
+    var lift60 = liftChrono.filter(function (x) { return x.t >= now - 60 * DAYMS && x.t <= now; });
+    var liftDays = function (arr) {
+      var seen = {};
+      arr.forEach(function (x) { seen[dayKeyFor(x.t)] = true; });
+      return Object.keys(seen).length;
+    };
+    var pick = function (arr, key) { return arr.map(function (x) { return x[key]; }); };
+    var liftLatest = liftChrono.length ? liftChrono[liftChrono.length - 1] : null;
+    var liftPrev = lift60.slice(0, lift60.length - lift7.length);
+    var liftStat = function (arr, key) {
+      var m = meanOf(pick(arr, key));
+      return m == null ? null : round1(m);
+    };
+    rollingResponse.lift = {
+      pairedSessions: liftChrono.length,
+      latestScore: liftLatest ? round1(liftLatest.score) : null,
+      latestRmssdMs: liftLatest ? round1(liftLatest.rmssd) : null,
+      latestPct: liftLatest ? round1(liftLatest.pct) : null,
+      avg7dScore: liftStat(lift7, 'score'),
+      avg7dRmssdMs: liftStat(lift7, 'rmssd'),
+      avg60dScore: liftStat(lift60, 'score'),
+      avg60dRmssdMs: liftStat(lift60, 'rmssd'),
+      trendDeltaScore: lift7.length && liftPrev.length ? round1(meanOf(pick(lift7, 'score')) - meanOf(pick(liftPrev, 'score'))) : null,
+      trendDeltaRmssdMs: lift7.length && liftPrev.length ? round1(meanOf(pick(lift7, 'rmssd')) - meanOf(pick(liftPrev, 'rmssd'))) : null,
+      days7d: liftDays(lift7),
+      days60d: liftDays(lift60)
+    };
+    var liftScoreOut = attachRolling7d(liftChrono.slice(-24).map(function (x) {
+      return { date: x.date, value: round1(x.score), bpm: x.bpm, posture: x.posture };
+    }), liftEntries, 'score');
+    var liftRmssdOut = attachRolling7d(liftChrono.slice(-24).map(function (x) {
+      return { date: x.date, value: round1(x.rmssd), bpm: x.bpm, posture: x.posture };
+    }), liftEntries, 'rmssd');
+    hrvScoreOut = attachRolling7d(hrvScoreOut, respEntries, 'score');
+    rmssdOut = attachRolling7d(rmssdOut, respEntries, 'rmssd');
+    baseHrvOut = attachRolling7d(baseHrvOut, baseEntries, 'score');
+    baseRmssdOut = attachRolling7d(baseRmssdOut, baseEntries, 'rmssd');
+
     return {
       totalSessions: sessions.length,
       allSessionsCount: allSessions.length,
@@ -1101,6 +1289,10 @@
       baselineSdnnSeries: baseSdnnOut,
       baselineHrSeries: baseHrOut,
       rfByPosture: rfByPosture,
+      rollingBaseline: rollingBaseline,
+      rollingResponse: rollingResponse,
+      liftHrvScoreSeries: liftScoreOut,
+      liftRmssdSeries: liftRmssdOut,
       byPosture: byPosture
     };
   }

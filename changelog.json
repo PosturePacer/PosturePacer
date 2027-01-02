@@ -109,6 +109,15 @@
   "web": [
     {
       "date": "2027-01-02",
+      "title": "Rolling resting HRV normal zone and breathing response trends",
+      "notes": [
+        "Added a rolling resting HRV built from your 60 s pre-session baseline: 7-day average plus a personal 60-day normal zone (mean ± 0.75 SD on the ln scale, appears after 4 measurement days) with a normal/above/below status.",
+        "Added breathing response: 7-day HRV while breathing and the 'Lift' (session HRV minus the same session's baseline), with a 7-day rolling line and normal-zone shading in the trend charts.",
+        "Poor-signal sessions are excluded, days are averaged once, and a note warns when several postures are mixed."
+      ]
+    },
+    {
+      "date": "2027-01-02",
       "title": "Upgraded breathing HRV measurement, Auto-Resonance, and session details",
       "notes": [
         "Moved post-session HRV calculation to the full cleaned RR stream (fixing rolling-window bias and background/screen-off data loss), aligned baseline vs session SDNN/RMSSD formulas, and switched live biofeedback windows from beat count to seconds.",

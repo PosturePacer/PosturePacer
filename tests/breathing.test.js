@@ -539,6 +539,59 @@ test('summarizeProgress ger RMSSD/SDNN-trender, positionsfilter och jämförelse
   assert.strictEqual(supineOnly.byPosture.seated.sessions, 1);
 });
 
+test('rullande basläge: collecting, dygnsmedel, dålig signal exkluderas, normalzon-status, lyft och rolling7d', () => {
+  const now = Date.parse('2026-12-05T18:00:00Z');
+  const dayIso = (n, h) => new Date(Date.parse('2026-12-05T00:00:00Z') - n * 86400000 + (h || 12) * 3600000).toISOString();
+  const entry = (base, sess, extra) => Object.assign({
+    mode: 'daily', bpm: 5.5, durationSec: 600, posture: 'supine', sensorTier: 'rr',
+    baselineRmssdMs: base, rmssdMs: sess
+  }, extra || {});
+
+  // < 4 dagar => collecting, ingen normalzon; två pass samma dag = en dag
+  let st = mem();
+  BP.logSession(st, entry(40, 55), dayIso(2, 8));
+  BP.logSession(st, entry(44, 60), dayIso(2, 18));
+  BP.logSession(st, entry(42, 58), dayIso(1));
+  let s = BP.summarizeProgress(BP.load(st), now);
+  assert.strictEqual(s.rollingBaseline.days60d, 2);
+  assert.strictEqual(s.rollingBaseline.status, 'collecting');
+  assert.strictEqual(s.rollingBaseline.normalZone, null);
+
+  // Dålig signal räknas inte med
+  BP.logSession(st, entry(5, 6, { signalQuality: { rating: 'poor' } }), dayIso(0));
+  s = BP.summarizeProgress(BP.load(st), now);
+  assert.strictEqual(s.rollingBaseline.excludedPoorCount, 1);
+  assert.strictEqual(s.rollingBaseline.days60d, 2);
+
+  // above: lågt tidigare, högt senaste 7 d
+  const build = (older, recent) => {
+    const m = mem();
+    for (let d = 15; d >= 8; d--) BP.logSession(m, entry(older, older + 10), dayIso(d));
+    for (let d = 6; d >= 0; d--) BP.logSession(m, entry(recent, recent + 10), dayIso(d));
+    return BP.summarizeProgress(BP.load(m), now);
+  };
+  const up = build(30, 60);
+  assert.strictEqual(up.rollingBaseline.status, 'above');
+  assert.ok(up.rollingBaseline.normalZone && up.rollingBaseline.normalZone.confidence === 'established');
+  assert.ok(up.rollingBaseline.normalZone.score.low < up.rollingBaseline.normalZone.score.high);
+  assert.strictEqual(build(60, 30).rollingBaseline.status, 'below');
+  assert.strictEqual(build(40, 40).rollingBaseline.status, 'normal');
+
+  // lyft + rolling7d på serier
+  assert.strictEqual(up.rollingResponse.lift.pairedSessions, 15);
+  assert.ok(up.rollingResponse.lift.avg7dScore > 0);
+  assert.ok(up.rollingResponse.lift.latestRmssdMs > 0);
+  assert.ok(up.liftHrvScoreSeries.length > 0 && typeof up.liftHrvScoreSeries[0].rolling7d === 'number');
+  assert.ok(typeof up.hrvScoreSeries[up.hrvScoreSeries.length - 1].rolling7d === 'number');
+  assert.ok(typeof up.baselineHrvScoreSeries[up.baselineHrvScoreSeries.length - 1].rolling7d === 'number');
+
+  // postureMixed
+  BP.logSession(st, entry(40, 50, { posture: 'seated' }), dayIso(3));
+  const mixed = BP.summarizeProgress(BP.load(st), now);
+  assert.strictEqual(mixed.rollingBaseline.postureMixed, true);
+  assert.strictEqual(BP.summarizeProgress(BP.load(st), now, { posture: 'supine' }).rollingBaseline.postureMixed, false);
+});
+
 test('createLiveWaveTracker rensar ektopiska Polar H10-spikar och ger jämn 4 Hz-tidslinje utan hopp', () => {
   const tracker = DSP.createLiveWaveTracker();
   // Simulera 20 s Polar H10-ström runt 70 bpm med 2-RR-paket, BLE-jitter och en 105 bpm-spik + kompensatorisk paus

@@ -442,6 +442,20 @@
                 'Share of automatically cleaned artifacts (missed, extra, or ectopic beats). Under 5% is rated good quality.'
               )}
             </div>
+            <div>
+              <span className="font-bold text-sky-300">{tr('Rullande basläge (7 d / 60 d)', 'Rolling baseline (7 d / 60 d)')}:</span>{' '}
+              {tr(
+                'Snittet av dina 60 s vilomätningar före passen, per dag. Normalzonen är ditt 60-dagarssnitt ± 0,75 standardavvikelse (i ln-skalan) och byggs efter 4 mätdagar. Jämför helst inom samma kroppsläge.',
+                'The average of your 60 s pre-session rest readings, per day. The normal zone is your 60-day mean ± 0.75 SD (on the ln scale) and appears after 4 measurement days. Compare within the same posture.'
+              )}
+            </div>
+            <div>
+              <span className="font-bold text-teal-300">{tr('Andningslyft (Δ)', 'Breathing lift (Δ)')}:</span>{' '}
+              {tr(
+                'HRV under andning minus ditt basvärde före samma pass. Positivt lyft = andningen höjde din HRV; 7-dagarssnittet visar hur väl den fungerar över tid.',
+                'HRV while breathing minus your baseline from the same session. A positive lift means the breathing raised your HRV; the 7-day average shows how well it works over time.'
+              )}
+            </div>
           </>
         )}
       </div>
@@ -1356,7 +1370,7 @@
 
 
   // ---------- HRV & ANDNING: TRENDGRAF & DATAÖVERSIKT ----------
-  function HrvTrendChartSvg({ series = [], color = '#88BC9E', unit = 'ms' }) {
+  function HrvTrendChartSvg({ series = [], color = '#88BC9E', unit = 'ms', band = null, allowNegative = false }) {
     if (!series || series.length < 2) return null;
     const W = 320;
     const H = 104;
@@ -1364,21 +1378,28 @@
     const padR = 10;
     const padT = 12;
     const padB = 22;
+    const hasRolling = series.some(p => typeof p.rolling7d === 'number');
+    const hasBand = !!(band && typeof band.low === 'number' && typeof band.high === 'number');
     const vals = series.map(p => p.value);
+    series.forEach(p => { if (typeof p.rolling7d === 'number') vals.push(p.rolling7d); });
+    if (hasBand) { vals.push(band.low, band.high); }
+    if (allowNegative) vals.push(0);
     const rawMin = Math.min(...vals);
     const rawMax = Math.max(...vals);
     const span = Math.max(rawMax - rawMin, unit === '%' ? 10 : 6);
-    const yMin = Math.max(0, rawMin - span * 0.16);
+    const yMin = allowNegative ? rawMin - span * 0.16 : Math.max(0, rawMin - span * 0.16);
     const yMax = rawMax + span * 0.16;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
+    const yOf = (v) => padT + (1 - (v - yMin) / Math.max(0.001, yMax - yMin)) * plotH;
     const pts = series.map((p, idx) => {
       const x = padL + (series.length === 1 ? plotW / 2 : (idx / (series.length - 1)) * plotW);
-      const y = padT + (1 - (p.value - yMin) / Math.max(0.001, yMax - yMin)) * plotH;
-      return { x, y, value: p.value, date: p.date };
+      return { x, y: yOf(p.value), value: p.value, date: p.date, r: typeof p.rolling7d === 'number' ? yOf(p.rolling7d) : null };
     });
     const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
     const areaD = `${lineD} L${pts[pts.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)} L${pts[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+    const rollPts = pts.filter(p => p.r != null);
+    const rollD = rollPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.r.toFixed(1)}`).join(' ');
     const gradId = `hrvGrad_${color.replace(/[^a-zA-Z0-9]/g, '')}`;
     const fmtShort = (iso) => {
       try {
@@ -1387,47 +1408,77 @@
       } catch (e) { return ''; }
     };
     const lastPt = pts[pts.length - 1];
+    const bandTop = hasBand ? Math.max(padT, yOf(band.high)) : 0;
+    const bandBot = hasBand ? Math.min(padT + plotH, yOf(band.low)) : 0;
     return (
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-28 overflow-visible" aria-hidden="true">
-        <defs>
-          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={color} stopOpacity="0.28" />
-            <stop offset="100%" stopColor={color} stopOpacity="0.01" />
-          </linearGradient>
-        </defs>
-        {[0, 0.5, 1].map((f, idx) => {
-          const gy = padT + f * plotH;
-          const gv = yMax - f * (yMax - yMin);
-          return (
-            <g key={idx}>
-              <line x1={padL} y1={gy} x2={W - padR} y2={gy} stroke="rgba(255,248,238,0.08)" strokeDasharray="2 3" strokeWidth="1" />
-              <text x={padL - 5} y={gy + 3} textAnchor="end" fontSize="9" fill="#837F77" fontFamily="monospace">
-                {Math.round(gv)}
-              </text>
+      <div>
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-28 overflow-visible" aria-hidden="true">
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+              <stop offset="100%" stopColor={color} stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+          {[0, 0.5, 1].map((f, idx) => {
+            const gy = padT + f * plotH;
+            const gv = yMax - f * (yMax - yMin);
+            return (
+              <g key={idx}>
+                <line x1={padL} y1={gy} x2={W - padR} y2={gy} stroke="rgba(255,248,238,0.08)" strokeDasharray="2 3" strokeWidth="1" />
+                <text x={padL - 5} y={gy + 3} textAnchor="end" fontSize="9" fill="#837F77" fontFamily="monospace">
+                  {Math.round(gv)}
+                </text>
+              </g>
+            );
+          })}
+          {hasBand && bandBot > bandTop && (
+            <g>
+              <rect x={padL} y={bandTop} width={plotW} height={bandBot - bandTop} fill={color} fillOpacity="0.10" />
+              {typeof band.mean === 'number' && (
+                <line x1={padL} y1={yOf(band.mean)} x2={W - padR} y2={yOf(band.mean)} stroke={color} strokeOpacity="0.45" strokeDasharray="4 3" strokeWidth="1" />
+              )}
             </g>
-          );
-        })}
-        <path d={areaD} fill={`url(#${gradId})`} />
-        <path d={lineD} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-        {pts.map((p, idx) => (
-          <circle
-            key={idx}
-            cx={p.x}
-            cy={p.y}
-            r={idx === pts.length - 1 ? 3.8 : 2.3}
-            fill={idx === pts.length - 1 ? color : '#1C1D20'}
-            stroke={color}
-            strokeWidth={idx === pts.length - 1 ? 2 : 1.5}
-          />
-        ))}
-        <circle cx={lastPt.x} cy={lastPt.y} r="7" fill={color} fillOpacity="0.18" />
-        <text x={padL} y={H - 4} textAnchor="start" fontSize="9" fill="#837F77">
-          {fmtShort(series[0].date)}
-        </text>
-        <text x={W - padR} y={H - 4} textAnchor="end" fontSize="9" fill="#A6A198">
-          {fmtShort(series[series.length - 1].date)}
-        </text>
-      </svg>
+          )}
+          {allowNegative && yMin < 0 && yMax > 0 && (
+            <line x1={padL} y1={yOf(0)} x2={W - padR} y2={yOf(0)} stroke="rgba(255,248,238,0.3)" strokeWidth="1" />
+          )}
+          {!hasRolling && <path d={areaD} fill={`url(#${gradId})`} />}
+          <path d={lineD} fill="none" stroke={color} strokeOpacity={hasRolling ? 0.4 : 1} strokeWidth={hasRolling ? 1.4 : 2.2} strokeLinecap="round" strokeLinejoin="round" />
+          {pts.map((p, idx) => (
+            <circle
+              key={idx}
+              cx={p.x}
+              cy={p.y}
+              r={hasRolling ? 2 : (idx === pts.length - 1 ? 3.8 : 2.3)}
+              fill={!hasRolling && idx === pts.length - 1 ? color : '#1C1D20'}
+              stroke={color}
+              strokeOpacity={hasRolling ? 0.55 : 1}
+              strokeWidth={hasRolling ? 1.2 : (idx === pts.length - 1 ? 2 : 1.5)}
+            />
+          ))}
+          {hasRolling && rollPts.length > 0 && (
+            <g>
+              {rollPts.length > 1 && <path d={rollD} fill="none" stroke={color} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />}
+              <circle cx={rollPts[rollPts.length - 1].x} cy={rollPts[rollPts.length - 1].r} r="7" fill={color} fillOpacity="0.18" />
+              <circle cx={rollPts[rollPts.length - 1].x} cy={rollPts[rollPts.length - 1].r} r="3.8" fill={color} stroke="#1C1D20" strokeWidth="1" />
+            </g>
+          )}
+          {!hasRolling && <circle cx={lastPt.x} cy={lastPt.y} r="7" fill={color} fillOpacity="0.18" />}
+          <text x={padL} y={H - 4} textAnchor="start" fontSize="9" fill="#837F77">
+            {fmtShort(series[0].date)}
+          </text>
+          <text x={W - padR} y={H - 4} textAnchor="end" fontSize="9" fill="#A6A198">
+            {fmtShort(series[series.length - 1].date)}
+          </text>
+        </svg>
+        {(hasRolling || hasBand) && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 mt-1 text-[10px] text-[#837F77]">
+            {hasRolling && <span className="inline-flex items-center gap-1"><span className="inline-block w-3 h-[3px] rounded" style={{ background: color }} />{tr('7 d snitt', '7-day avg')}</span>}
+            {hasRolling && <span className="inline-flex items-center gap-1"><span className="inline-block w-2 h-2 rounded-full border" style={{ borderColor: color, opacity: 0.6 }} />{tr('Enskilda pass', 'Sessions')}</span>}
+            {hasBand && <span className="inline-flex items-center gap-1"><span className="inline-block w-3 h-2 rounded-sm" style={{ background: color, opacity: 0.2 }} />{tr('Din normalzon', 'Your normal zone')}</span>}
+          </div>
+        )}
+      </div>
     );
   }
 
@@ -1972,6 +2023,9 @@
       () => BP.summarizeProgress(bState, Date.now(), { posture: postureFilter }),
       [bState, postureFilter]
     );
+    const rb = summary.rollingBaseline || { days7d: 0, days60d: 0, status: 'collecting', normalZone: null, minZoneDays: 4 };
+    const rr = summary.rollingResponse || { days7d: 0, days60d: 0, normalZone: null };
+    const rl = rr.lift || null;
 
     const hasBaselineData = (
       (summary.baselineHrvScoreSeries && summary.baselineHrvScoreSeries.length > 0) ||
@@ -2050,6 +2104,29 @@
         hintEn: 'HR Swing (RSA) shows how many bpm your heart rate smoothly rises and falls with each breath.'
       }
     ];
+    if (rl && rl.pairedSessions > 0) {
+      BREATHING_METRICS.push({
+        id: 'lift',
+        label: tr('Lyft', 'Lift'),
+        unit: 'p',
+        color: '#A9DCD0',
+        allowNegative: true,
+        series: summary.liftHrvScoreSeries || [],
+        latest: rl.latestScore,
+        avg: rl.avg60dScore,
+        best: summary.liftHrvScoreSeries && summary.liftHrvScoreSeries.length ? Math.max(...summary.liftHrvScoreSeries.map(p => p.value)) : null,
+        delta: rl.trendDeltaScore,
+        hintSv: 'Lyft = HRV under andning minus ditt basvärde före passet. Kräver bröstband och påslaget basvärde (60 s).',
+        hintEn: 'Lift = HRV while breathing minus your pre-session baseline. Requires a chest strap and the 60 s baseline enabled.'
+      });
+    }
+    const bandOf = (z) => (z ? { low: z.low, high: z.high, mean: z.mean } : null);
+    const BANDS = {
+      hrvScore: rr.normalZone ? bandOf(rr.normalZone.score) : null,
+      rmssd: rr.normalZone ? bandOf(rr.normalZone.rmssdMs) : null,
+      baseHrvScore: rb.normalZone ? bandOf(rb.normalZone.score) : null,
+      baseRmssd: rb.normalZone ? bandOf(rb.normalZone.rmssdMs) : null
+    };
 
     const BASELINE_METRICS = [
       {
@@ -2114,6 +2191,10 @@
     const fmtVal = (v) => {
       if (v == null) return '–';
       if (active.id === 'rsa') return `Δ ${Number(v).toFixed(1)} bpm`;
+      if (active.id === 'lift') {
+        const r = Math.round(v);
+        return `${r > 0 ? '+' : ''}${r} ${active.unit}`;
+      }
       return active.unit ? `${Math.round(v)} ${active.unit}` : `${Math.round(v)}`;
     };
     const fmtDelta = (d) => {
@@ -2220,8 +2301,94 @@
             })}
           </div>
 
-          {/* Måttväljare */}
-          <div className={`grid gap-1 p-1 rounded-2xl bg-black/20 border border-white/[0.05] ${METRICS.length === 5 ? 'grid-cols-5' : 'grid-cols-4'}`}>
+          {/* Rullande översikt: vilo-HRV (7 d + normalzon) och andningssvar (lyft) */}
+          {(rb.days60d > 0 || (rl && rl.pairedSessions > 0)) && (
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => { if (rb.days60d > 0) { setContext('baseline'); setBaseMetric('baseHrvScore'); } }}
+                  className={`text-left rounded-2xl p-2.5 border transition-colors ${
+                    context === 'baseline' ? 'bg-sky-500/10 border-sky-400/25' : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <div className="text-[10px] uppercase tracking-wider text-[#8E8A82]">{tr('Rullande vilo-HRV', 'Rolling rest HRV')}</div>
+                  {rb.days7d > 0 ? (
+                    <div className="text-lg font-bold tabular-nums leading-tight text-[#BCE0EE] mt-0.5">
+                      {Math.round(rb.avg7dScore)}<span className="text-[11px] font-medium text-[#9A958C]"> · {Math.round(rb.avg7dRmssdMs)} ms</span>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#9A958C] mt-1">{tr('Inga vilomätningar senaste 7 d', 'No rest readings in the last 7 d')}</div>
+                  )}
+                  <div className="mt-1">
+                    <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      rb.status === 'normal' ? 'bg-[#88BC9E]/15 text-[#B8DFC8]'
+                        : rb.status === 'above' ? 'bg-[#7EB7CE]/15 text-[#BCE0EE]'
+                        : rb.status === 'below' ? 'bg-[#E3927E]/15 text-[#F2B7A8]'
+                        : 'bg-white/[0.07] text-[#C8C3B9]'
+                    }`}>
+                      {rb.status === 'normal' ? tr('Inom din normalzon', 'Within your normal')
+                        : rb.status === 'above' ? tr('Över din normalzon', 'Above your normal')
+                        : rb.status === 'below' ? tr('Under din normalzon', 'Below your normal')
+                        : tr(`Bygger bas ${rb.days60d}/${rb.minZoneDays} d`, `Building baseline ${rb.days60d}/${rb.minZoneDays} d`)}
+                    </span>
+                  </div>
+                  {rb.normalZone && (
+                    <div className="text-[10px] text-[#837F77] mt-1 tabular-nums">
+                      {tr('Normal', 'Normal')} {Math.round(rb.normalZone.score.low)}–{Math.round(rb.normalZone.score.high)} · {Math.round(rb.normalZone.rmssdMs.low)}–{Math.round(rb.normalZone.rmssdMs.high)} ms
+                      {rb.normalZone.confidence === 'building' ? ` · ${tr('preliminär', 'preliminary')}` : ''}
+                    </div>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContext('breathing');
+                    setMetric(rl && rl.pairedSessions > 0 ? 'lift' : 'hrvScore');
+                  }}
+                  className={`text-left rounded-2xl p-2.5 border transition-colors ${
+                    context === 'breathing' ? 'bg-[#88BC9E]/10 border-[#88BC9E]/25' : 'bg-white/[0.03] border-white/[0.06] hover:bg-white/[0.06]'
+                  }`}
+                >
+                  <div className="text-[10px] uppercase tracking-wider text-[#8E8A82]">{tr('Andningssvar (7 d)', 'Breathing response (7 d)')}</div>
+                  {rl && rl.avg7dScore != null ? (
+                    <div className="text-lg font-bold tabular-nums leading-tight text-[#A9DCD0] mt-0.5">
+                      {rl.avg7dScore > 0 ? '+' : ''}{Math.round(rl.avg7dScore)} {tr('p', 'pts')}
+                      <span className="text-[11px] font-medium text-[#9A958C]"> · {rl.avg7dRmssdMs > 0 ? '+' : ''}{Math.round(rl.avg7dRmssdMs)} ms</span>
+                    </div>
+                  ) : (
+                    <div className="text-[11px] text-[#9A958C] mt-1">{tr('Inga par (bas + pass) senaste 7 d', 'No baseline+session pairs in the last 7 d')}</div>
+                  )}
+                  {rr.days7d > 0 && (
+                    <div className="text-[10px] text-[#837F77] mt-1 tabular-nums">
+                      {tr('HRV under andning', 'HRV while breathing')} {Math.round(rr.avg7dScore)} · {Math.round(rr.avg7dRmssdMs)} ms
+                    </div>
+                  )}
+                  {rl && rl.trendDeltaScore != null && Math.abs(rl.trendDeltaScore) >= 1 && (
+                    <div className="mt-1">
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                        rl.trendDeltaScore > 0 ? 'bg-[#88BC9E]/15 text-[#B8DFC8]' : 'bg-[#E3927E]/15 text-[#F2B7A8]'
+                      }`}>
+                        {rl.trendDeltaScore > 0 ? '↗ +' : '↘ '}{Math.round(rl.trendDeltaScore)} {tr('p mot tidigare', 'pts vs earlier')}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              </div>
+              {rb.postureMixed && (
+                <div className="text-[10.5px] text-[#B8A277] leading-snug px-1">
+                  {tr('Flera kroppslägen blandas — välj ett läge ovan för en rättvis normalzon.', 'Several postures are mixed — pick one posture above for a fair normal zone.')}
+                </div>
+              )}
+              {rb.excludedPoorCount > 0 && (
+                <div className="text-[10.5px] text-[#837F77] leading-snug px-1">
+                  {tr(`${rb.excludedPoorCount} pass med dålig signal räknas inte med.`, `${rb.excludedPoorCount} poor-signal session(s) are excluded.`)}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className={`grid gap-1 p-1 rounded-2xl bg-black/20 border border-white/[0.05] ${METRICS.length === 6 ? 'grid-cols-3 sm:grid-cols-6' : (METRICS.length === 5 ? 'grid-cols-5' : 'grid-cols-4')}`}>
             {METRICS.map(m => {
               const sel = active.id === m.id;
               return (
@@ -2267,7 +2434,7 @@
           {/* Trendgraf eller tydligt tomt/1-punkts-läge */}
           {active.series.length >= 2 ? (
             <div className="pt-1">
-              <HrvTrendChartSvg series={active.series} color={active.color} unit={active.unit} />
+              <HrvTrendChartSvg series={active.series} color={active.color} unit={active.unit} band={BANDS[active.id] || null} allowNegative={!!active.allowNegative} />
             </div>
           ) : (
             <div className="rounded-2xl bg-white/[0.03] border border-white/[0.05] px-3.5 py-3 text-[11.5px] text-[#9A958C] leading-relaxed">
