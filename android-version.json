@@ -1,18 +1,16 @@
 {
-  "versionCode": 47,
-  "versionName": "2.0.46",
+  "versionCode": 48,
+  "versionName": "2.0.47",
   "apkUrl": "https://posturepacer.vercel.app/downloads/posturepacer.apk",
-  "apkSha256": "308e32ba36a4d3b4372e0a5e5a23ccdee52d23df89192f032ef5f55901af4f0c",
+  "apkSha256": "ab16ef637fee8f953b651e57c33a645e3aa38e793df1218cba78db65672efddf",
   "notes": {
     "sv": [
-      "Prioriterade andningsljud: sänker automatiskt YouTube och annat media (utan att pausa) via Android AudioFocus och USAGE_ASSISTANCE_NAVIGATION_GUIDANCE när andningsljud eller röstguide spelar.",
-      "Samma ljudprioritering fungerar även i förgrunden (t.ex. med YouTube i bild-i-bild) via ny WebView-brygga.",
-      "Jämnare och tydligare volym för andningsljud i bakgrunden (Klang, Klangskål, Klangmatta, Mänsklig andning och Havsvåg)."
+      "Fixade volymhoppning i YouTube/video under andningspass: ersatte kort dämpning per andetag med jämn sessionsdämpning som sänker annat ljud en gång under hela passet.",
+      "Lade till på/av-knappen \"Dämpa annat ljud (YouTube/musik)\" i andningsljud-menyn (på som standard, sparas i inställningarna)."
     ],
     "en": [
-      "Prioritized breathing audio: automatically ducks YouTube and other media (without pausing) using Android AudioFocus and USAGE_ASSISTANCE_NAVIGATION_GUIDANCE during breathing cues, soundscapes, and voice guidance.",
-      "Foreground WebView cues now trigger the same native ducking (e.g. when YouTube runs in picture-in-picture).",
-      "Matched and boosted background breathing audio levels for Chime, Bowl, Pad, Human Breath, and Ocean Wave."
+      "Fixed YouTube/video volume pumping during breathing sessions by replacing per-breath ducking with steady session-level ducking.",
+      "Added a \"Duck other audio (YouTube/music)\" toggle in the breathing audio picker (enabled by default and saved in preferences)."
     ]
   }
 }
