@@ -1,6 +1,15 @@
 {
   "apk": [
     {
+      "version": "2.0.49",
+      "versionCode": 50,
+      "date": "2027-01-02",
+      "notes": [
+        "Added a new serene closing sound at the end of all breathing exercises: breathing audio gently fades out over the final 4.5 seconds before a warm C3 singing bowl and ascending harmonic chord blooms (both in-app and in the background).",
+        "Keeps background audio ducking active until the closing chord finishes decaying."
+      ]
+    },
+    {
       "version": "2.0.48",
       "versionCode": 49,
       "date": "2027-01-02",

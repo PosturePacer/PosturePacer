@@ -334,9 +334,14 @@
       return () => document.removeEventListener('visibilitychange', onVis);
     }, [stage, breathNotif.stop]);
 
-    const finishSession = useCallback((actualDurationSec) => {
+    const finishSession = useCallback((actualDurationSec, naturalEnd = false) => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
-      if (audioRef.current) audioRef.current.stopTone();
+      if (audioRef.current) {
+        audioRef.current.stopTone(!!naturalEnd);
+        if (naturalEnd && audioMode !== 'off' && volume > 0.005 && !isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current)) {
+          audioRef.current.playCompleteChord(volume);
+        }
+      }
       drainBackgroundBle();
       if (typeof document !== 'undefined' && document.hidden) {
         breathNotif.completed(title || tr('Andning', 'Breathing'), audioMode === 'off' || volume <= 0.005, { vibrate: !!vibrateAlerts });
@@ -454,7 +459,7 @@
         const el = (nowMs - startTsRef.current - pausedAccumRef.current) / 1000;
         if (el >= totalSec) {
           setElapsedSec(totalSec);
-          finishSession(totalSec);
+          finishSession(totalSec, true);
           return false;
         }
         if (liveWaveTrackerRef.current) {
@@ -494,22 +499,23 @@
         }
         setEvalState(ev);
 
+        const remSec = Math.max(0, totalSec - el);
+        const endFade = remSec < 4.5 ? Math.max(0.06, 0.5 - 0.5 * Math.cos(Math.PI * remSec / 4.5)) : 1.0;
         const nativeBgAudio = isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current);
         if (ev.phase !== lastPhaseRef.current) {
           lastPhaseRef.current = ev.phase;
-          if (!nativeBgAudio) {
+          if (!nativeBgAudio && remSec >= 1.8) {
             if (audioRef.current) {
-              audioRef.current.playPhaseCue(audioMode, ev.phase, volume);
+              audioRef.current.playPhaseCue(audioMode, ev.phase, volume * endFade);
             }
             vibratePhase(ev.phase, haptics);
           }
         }
         if (!nativeBgAudio && isContinuousAudioMode(audioMode) && audioRef.current) {
-          audioRef.current.updateContinuous(audioMode, ev.phase, ev.orbScale, ev.phaseProgress, volume);
+          audioRef.current.updateContinuous(audioMode, ev.phase, ev.orbScale, ev.phaseProgress, volume * endFade);
         } else if (audioRef.current) {
           audioRef.current.stopTone();
         }
-        const remSec = Math.max(0, totalSec - el);
         const pulseVal = hrPulseRef.current;
         const phaseSecLeft = Math.max(1, Math.ceil(ev.phaseRemainingSec || 0));
         const notifKey = `${ev.phase}|${phaseSecLeft}|${Math.ceil(remSec)}|${pulseVal ?? 'none'}`;
@@ -1518,8 +1524,10 @@
     const finishFlow = useCallback(() => {
       if (rafRef.current) cancelAnimationFrame(rafRef.current);
       if (audioRef.current) {
-        audioRef.current.stopTone();
-        if (!isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current)) audioRef.current.playCompleteChord(volume);
+        audioRef.current.stopTone(true);
+        if (audioMode !== 'off' && volume > 0.005 && !isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current)) {
+          audioRef.current.playCompleteChord(volume);
+        }
       }
       if (voiceRef.current) voiceRef.current.stop();
       if (typeof document !== 'undefined' && document.hidden) {
@@ -1632,6 +1640,8 @@
         }
 
         // Andningsljud under de guidade nedtrappningsfaserna (10 -> 8 -> 6/min), mjukt duckade medan rösten talar
+        const remSec = Math.max(0, timeline.totalSec - el);
+        const endFade = remSec < 4.5 ? Math.max(0.06, 0.5 - 0.5 * Math.cos(Math.PI * remSec / 4.5)) : 1.0;
         let curBreathPhase = null;
         let curEv = null;
         if (curItem && curItem.pace) {
@@ -1639,10 +1649,10 @@
           const ev = BP.evaluateBreathPhase(local, curItem.pace);
           curBreathPhase = ev.phase;
           curEv = ev;
-          const duck = speakingRef.current ? 0.32 : 1.0;
+          const duck = (speakingRef.current ? 0.32 : 1.0) * endFade;
           if (ev.phase !== lastBreathPhaseRef.current) {
             lastBreathPhaseRef.current = ev.phase;
-            if (!nativeBgAudio) {
+            if (!nativeBgAudio && remSec >= 1.8) {
               if (audioRef.current) {
                 audioRef.current.playPhaseCue(audioMode, ev.phase, volume * duck);
               }
@@ -1657,7 +1667,6 @@
         } else if (audioRef.current) {
           audioRef.current.stopTone();
         }
-        const remSec = Math.max(0, timeline.totalSec - el);
         const phaseSecLeft = curEv ? Math.max(1, Math.ceil(curEv.phaseRemainingSec || 0)) : null;
         const notifKey = `${curIdx}|${curBreathPhase || 'guide'}|${phaseSecLeft || 0}|${Math.ceil(remSec)}`;
         if (notifKey !== lastNotifKey) {

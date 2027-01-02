@@ -283,7 +283,7 @@ public class CardioForegroundService extends Service {
     private long zoneOutSinceMs = -1L;
     private String zoneOutDir = null;
 
-    private static final long COMPLETION_SHUTDOWN_DELAY_MS = 5000L;
+    private static final long COMPLETION_SHUTDOWN_DELAY_MS = 6200L;
     private volatile boolean pendingCompletionShutdown = false;
 
     private final Runnable completionShutdownRunnable = new Runnable() {
@@ -961,18 +961,34 @@ public class CardioForegroundService extends Service {
             }
         }
 
+        double remTotal = totalSec > 0 ? Math.max(0.0, totalSec - elapsed) : 999.0;
         BreathState bs = evaluateBreathing(elapsed);
         String curPhase = bs != null ? bs.phase : null;
         if (curPhase != null && !curPhase.equals(lastBreathPhase)) {
             lastBreathPhase = curPhase;
             notifDirty = true;
-            if (MainActivity.isInBackground) {
+            if (MainActivity.isInBackground && remTotal >= 1.8) {
                 triggerBreathingPhaseCue(curPhase, bs.phaseDurSec);
             }
         } else if (curPhase == null && lastBreathPhase != null) {
             lastBreathPhase = null;
             notifDirty = true;
             stopContinuousTone();
+        }
+        if (MainActivity.isInBackground && remTotal < 4.5) {
+            float fade = (float) Math.max(0.04, 0.5 - 0.5 * Math.cos(Math.PI * remTotal / 4.5));
+            MediaPlayer mp = activePadPlayer;
+            if (mp != null) {
+                float baseVol = masterVolume <= 1.0
+                        ? (float) Math.max(0.02, masterVolume * 0.78)
+                        : (float) Math.min(1.0, 0.78 + ((masterVolume - 1.0) / 4.0) * 0.22);
+                float v = Math.max(0.005f, baseVol * fade);
+                try { mp.setVolume(v, v); } catch (Exception ignored) {}
+            }
+            AudioTrack tr = activeGlideTrack;
+            if (tr != null) {
+                try { tr.setVolume(fade); } catch (Exception ignored) {}
+            }
         }
 
         boolean interactive = isScreenInteractive();
@@ -1106,7 +1122,9 @@ public class CardioForegroundService extends Service {
         boolean isEn = isEnglish();
         if ("breathing".equals(mode)) {
             stopContinuousTone();
-            BreathingAudioFocus.setBackgroundSessionDuck(this, false);
+            if (!MainActivity.isInBackground) {
+                BreathingAudioFocus.setBackgroundSessionDuck(this, false);
+            }
             if (MainActivity.isInBackground) {
                 if (!soundsMuted && masterVolume > 0.005) {
                     playBreathingCompleteChord();
@@ -1381,12 +1399,17 @@ public class CardioForegroundService extends Service {
         }, v, "PotsBreathTrans", false, true);
     }
 
+    // Lugnt, varmt avslutningsljud: kort andningspaus (350 ms) följt av djup C3-klangskål och mjuk uppåtgående harmoni.
     private void playBreathingCompleteChord() {
-        double v = Math.min(1.3, Math.max(0.04, masterVolume * 0.38));
+        double v = Math.min(1.5, Math.max(0.05, masterVolume * 0.44));
         playSineNotes(new double[][]{
-                {261.63, 1800.0, 0.0, 0.85, 100.0},
-                {329.63, 1900.0, 140.0, 0.85, 100.0},
-                {392.0, 2200.0, 280.0, 0.85, 100.0}
+                {130.81, 4100.0, 350.0, 0.62, 220.0},
+                {131.45, 4100.0, 350.0, 0.42, 240.0},
+                {196.00, 3600.0, 420.0, 0.56, 180.0},
+                {261.63, 3500.0, 760.0, 0.64, 180.0},
+                {329.63, 3400.0, 1120.0, 0.52, 200.0},
+                {392.00, 3200.0, 1460.0, 0.36, 220.0},
+                {523.25, 2600.0, 1460.0, 0.16, 240.0}
         }, v, "PotsBreathDone", false, true);
     }
 

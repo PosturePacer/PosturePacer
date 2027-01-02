@@ -242,72 +242,72 @@
       return buf;
     }
 
-    function stopSineTone() {
+    function stopSineTone(gentle = false) {
       try {
         const oldGain = toneGain;
         const oldOsc = toneOsc;
         if (oldGain && ctx) {
           const t = ctx.currentTime;
           oldGain.gain.cancelScheduledValues(t);
-          oldGain.gain.setTargetAtTime(0.0001, t, 0.06);
+          oldGain.gain.setTargetAtTime(0.0001, t, gentle ? 0.22 : 0.06);
         }
         if (oldOsc || oldGain) {
           scheduleStop(() => {
             try { if (oldOsc) { oldOsc.stop(); oldOsc.disconnect(); } } catch (e) {}
             try { if (oldGain) oldGain.disconnect(); } catch (e) {}
-          }, 220);
+          }, gentle ? 750 : 220);
         }
       } catch (e) {}
       toneOsc = null;
       toneGain = null;
     }
 
-    function stopHumanBreath() {
+    function stopHumanBreath(gentle = false) {
       try {
         const oldMaster = hbMaster;
         const oldSrc = hbSrc;
         if (oldMaster && ctx) {
           const t = ctx.currentTime;
           oldMaster.gain.cancelScheduledValues(t);
-          oldMaster.gain.setTargetAtTime(0.0001, t, 0.07);
+          oldMaster.gain.setTargetAtTime(0.0001, t, gentle ? 0.22 : 0.07);
         }
         if (oldSrc || oldMaster) {
           scheduleStop(() => {
             try { if (oldSrc) { oldSrc.stop(); oldSrc.disconnect(); } } catch (e) {}
             try { if (oldMaster) oldMaster.disconnect(); } catch (e) {}
-          }, 260);
+          }, gentle ? 750 : 260);
         }
       } catch (e) {}
       hbSrc = null; hbF1 = null; hbF2 = null; hbF3 = null;
       hbG1 = null; hbG2 = null; hbG3 = null; hbLow = null; hbMaster = null;
     }
 
-    function stopOcean() {
+    function stopOcean(gentle = false) {
       try {
         const oldMaster = ocMaster;
         const oldSrc = ocSrc;
         if (oldMaster && ctx) {
           const t = ctx.currentTime;
           oldMaster.gain.cancelScheduledValues(t);
-          oldMaster.gain.setTargetAtTime(0.0001, t, 0.12);
+          oldMaster.gain.setTargetAtTime(0.0001, t, gentle ? 0.26 : 0.12);
         }
         if (oldSrc || oldMaster) {
           scheduleStop(() => {
             try { if (oldSrc) { oldSrc.stop(); oldSrc.disconnect(); } } catch (e) {}
             try { if (oldMaster) oldMaster.disconnect(); } catch (e) {}
-          }, 340);
+          }, gentle ? 850 : 340);
         }
       } catch (e) {}
       ocSrc = null; ocDeep = null; ocDeepGain = null;
       ocLp = null; ocLpGain = null; ocFoam = null; ocFoamGain = null; ocWarm = null; ocMaster = null;
     }
 
-    function stopTone() {
+    function stopTone(gentle = false) {
       if (!activeContMode && !contSampleSrc && !toneOsc && !hbSrc && !ocSrc) return;
-      stopContSample(0.20, true);
-      stopSineTone();
-      stopHumanBreath();
-      stopOcean();
+      stopContSample(gentle ? 0.65 : 0.20, true);
+      stopSineTone(gentle);
+      stopHumanBreath(gentle);
+      stopOcean(gentle);
       activeContMode = null;
     }
 
@@ -685,27 +685,39 @@
       });
     }
 
+    // Lugnt, varmt avslutningsljud: kort andningspaus (350 ms) så andningsljuden hinner tona ut,
+    // följt av en djup C3-klangskål och en mjuk, uppåtgående harmoni (G3 -> C4 -> E4 -> G4/C5).
     function playCompleteChord(vol) {
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      const v = Math.min(2.0, Math.max(0.02, boostVol(vol) * 0.38));
+      const v = Math.min(2.1, Math.max(0.03, boostVol(vol) * 0.44));
       const out = getOutputNode(c);
       const now = c.currentTime;
-      [[261.63, 0, 1.8], [329.63, 0.14, 1.9], [392.0, 0.28, 2.2]].forEach(([freq, delay, dur]) => {
+      const notes = [
+        // [freqHz, delaySec, durSec, ampMul, attackSec]
+        [130.81, 0.35, 4.1, 0.62, 0.22],
+        [131.45, 0.35, 4.1, 0.42, 0.24],
+        [196.00, 0.42, 3.6, 0.56, 0.18],
+        [261.63, 0.76, 3.5, 0.64, 0.18],
+        [329.63, 1.12, 3.4, 0.52, 0.20],
+        [392.00, 1.46, 3.2, 0.36, 0.22],
+        [523.25, 1.46, 2.6, 0.16, 0.24]
+      ];
+      notes.forEach(([freq, delay, dur, ampMul, attack]) => {
         try {
           const osc = c.createOscillator();
           const gain = c.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(freq, now + delay);
           gain.gain.setValueAtTime(0.0001, now + delay);
-          gain.gain.linearRampToValueAtTime(v, now + delay + 0.1);
+          gain.gain.linearRampToValueAtTime(v * ampMul, now + delay + attack);
           gain.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
           osc.connect(gain);
           gain.connect(out);
           osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
           osc.start(now + delay);
-          osc.stop(now + delay + dur + 0.05);
+          osc.stop(now + delay + dur + 0.06);
         } catch (e) {}
       });
     }

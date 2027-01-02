@@ -1,10 +1,10 @@
 {
   "sv": [
-    "Fixade saknat avslutsljud och röstmeddelande när pass (ljumske, stretch, styrka, kondition och andning) blir klara i bakgrunden: tjänsten och ljudet hålls nu vid liv tills avslutstonen och rösten spelat färdigt.",
-    "Bytte konditionstimerns bakgrundspip och avslutston från notisström till medieljud (USAGE_MEDIA) så de hörs även när telefonen är i ljudlöst/vibrationsläge."
+    "Nytt lugnt avslutningsljud i slutet av alla andningsövningar: andningsljuden tonar först ned mjukt under de sista 4,5 sekunderna innan en varm C3-klangskål och mjuk uppåtgående harmoni klingar ut (både i appen och i bakgrunden).",
+    "Behåller mjuk ljuddämpning av annat ljud tills avslutningsljudet klingat klart i bakgrunden."
   ],
   "en": [
-    "Fixed missing completion sound and voice cue when workouts (groin, stretch, strength, cardio, and breathing) finish in the background by keeping the service, WakeLock, and TTS alive until playback completes.",
-    "Switched cardio background countdown, segment, and completion tones from notification stream to media audio (USAGE_MEDIA) so they remain audible in silent/vibrate mode."
+    "Added a new serene closing sound at the end of all breathing exercises: breathing audio smoothly fades out over the final 4.5 seconds before a warm C3 singing bowl and gentle ascending harmonic chord blooms (both in-app and in the background).",
+    "Keeps background audio ducking active until the closing chord finishes decaying."
   ]
 }
