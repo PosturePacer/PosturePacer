@@ -368,5 +368,36 @@ test('setNativeBreathingSessionDuck forwards booleans safely and duckOtherAudio 
   }
 });
 
+test('createBlePacketDeduper prevents double-counting live + background-buffered BLE packets', () => {
+  const dedup = BH.createBlePacketDeduper({ windowMs: 5000 });
+  const pktA = 'EEFBQg==';
+  const pktB = 'EEFBQw==';
+
+  // Live first, then same packet drained from background buffer -> skipped
+  assert.strictEqual(dedup.acceptLive(10000, pktA), true);
+  assert.strictEqual(dedup.acceptDrained(9950, pktA), false);
+
+  // Two legitimate consecutive identical packets live -> both accepted; draining one skips once, second duplicate skips once, third is accepted
+  assert.strictEqual(dedup.acceptLive(11000, pktA), true);
+  assert.strictEqual(dedup.acceptLive(12000, pktA), true);
+  assert.strictEqual(dedup.acceptDrained(11020, pktA), false);
+  assert.strictEqual(dedup.acceptDrained(12020, pktA), false);
+  assert.strictEqual(dedup.acceptDrained(13020, pktA), true); // genuine background-only packet
+
+  // Reverse race: drained first on resume, then queued live packet arrives -> skipped
+  assert.strictEqual(dedup.acceptDrained(20000, pktB), true);
+  assert.strictEqual(dedup.acceptLive(20150, pktB), false);
+
+  // Reset clears history
+  dedup.reset();
+  assert.strictEqual(dedup.acceptDrained(20000, pktB), true);
+
+  // decodeNativeBlePackets preserves raw b64 for deduplication
+  const raw = JSON.stringify([[1000, pktA]]);
+  const decoded = BH.decodeNativeBlePackets(raw, () => ({ bpm: 65, hasRR: true, rrMs: [923] }));
+  assert.strictEqual(decoded.length, 1);
+  assert.strictEqual(decoded[0].b64, pktA);
+});
+
 // Allow async test promise from createBreathAudio to settle cleanly
 setTimeout(() => console.log('\n' + passed + ' passed, 0 failed'), 40);

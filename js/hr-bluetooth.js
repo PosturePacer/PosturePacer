@@ -91,6 +91,7 @@
     var s = {
       status: (bt || nb) ? 'idle' : 'unsupported',
       bpm: null, ts: null, contact: null, rr: [], rrMs: [], hasRR: false, packetSeq: 0,
+      rawPacket: null,
       deviceName: null, battery: null, error: null
     };
     var device = null, char = null, manual = false, retryRun = 0, connectGen = 0, boundDevice = null;
@@ -106,7 +107,7 @@
             var u8 = new Uint8Array(buf);
             for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
             var p = parseHeartRate(new DataView(buf));
-            if (p.bpm) emit({ bpm: p.bpm, ts: now(), contact: p.contact, rr: p.rr, rrMs: p.rrMs, hasRR: p.hasRR, packetSeq: ++packetSeq });
+            if (p.bpm) emit({ bpm: p.bpm, ts: now(), contact: p.contact, rr: p.rr, rrMs: p.rrMs, hasRR: p.hasRR, rawPacket: msg.packet, packetSeq: ++packetSeq });
           } catch (e) {}
           return;
         }
@@ -133,7 +134,7 @@
     function onValue(ev) {
       var p = parseHeartRate(ev.target.value);
       if (!p.bpm) return; // 0 = ingen giltig mätning
-      emit({ bpm: p.bpm, ts: now(), contact: p.contact, rr: p.rr, rrMs: p.rrMs, hasRR: p.hasRR, packetSeq: ++packetSeq });
+      emit({ bpm: p.bpm, ts: now(), contact: p.contact, rr: p.rr, rrMs: p.rrMs, hasRR: p.hasRR, rawPacket: null, packetSeq: ++packetSeq });
     }
 
     function onDisconnected(ev) {

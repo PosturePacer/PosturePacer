@@ -119,6 +119,13 @@
   "web": [
     {
       "date": "2027-01-02",
+      "title": "Fix false duplicate-RR warning when switching apps during breathing sessions",
+      "notes": [
+        "Deduplicated native Android BLE packets between the live WebView stream and the background packet buffer so Polar H10 RR intervals are never double-counted when switching to another app (e.g. YouTube) or locking the screen."
+      ]
+    },
+    {
+      "date": "2027-01-02",
       "title": "Seamless background breathing baseline and resonance transitions",
       "notes": [
         "Fixed breathing baseline in the background prematurely finishing at 60 s and blocking subsequent background notifications by syncing the full combined baseline + breathing timeline to the foreground service.",

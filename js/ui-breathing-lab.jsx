@@ -19,7 +19,7 @@
   } = window.BreathingHelpers;
   const {
     createBreathAudio, vibratePhase,
-    isNativeBgHandlingAudio, setNativeBreathingSessionDuck,
+    isNativeBgHandlingAudio, isNativeBleBuffering, createBlePacketDeduper, setNativeBreathingSessionDuck,
     clearNativeBlePackets, drainNativeBlePackets, startDualTicker
   } = window.BreathingAudio;
   const {
@@ -113,9 +113,13 @@
       }
     }, []);
 
+    const bleDeduperRef = useRef(null);
+    if (!bleDeduperRef.current) bleDeduperRef.current = createBlePacketDeduper();
+
     const drainRfaBackgroundBle = useCallback(() => {
       if (!startTsRef.current) return;
-      drainNativeBlePackets((tsMs, parsed) => {
+      drainNativeBlePackets((tsMs, parsed, rawB64) => {
+        if (bleDeduperRef.current && !bleDeduperRef.current.acceptDrained(tsMs, rawB64)) return;
         const relSec = Math.max(0, (tsMs - startTsRef.current) / 1000);
         ingestRfaPacket(relSec, parsed);
       });
@@ -130,6 +134,8 @@
       if (!hr || hr.status !== 'connected') return;
       if (hr.packetSeq && hr.packetSeq !== lastPacketSeqRef.current) {
         lastPacketSeqRef.current = hr.packetSeq;
+        if (isNativeBleBuffering()) return;
+        if (bleDeduperRef.current && !bleDeduperRef.current.acceptLive(hr.ts, hr.rawPacket)) return;
         const relSec = Math.max(0, (Date.now() - startTsRef.current) / 1000);
         ingestRfaPacket(relSec, {
           bpm: hr.bpm,
@@ -139,10 +145,11 @@
           contact: hr.contact
         });
       }
-    }, [phaseView, hr.status, hr.packetSeq, hr.bpm, hr.hasRR, hr.rrMs, hr.rr, hr.contact, ingestRfaPacket]);
+    }, [phaseView, hr.status, hr.packetSeq, hr.ts, hr.rawPacket, hr.bpm, hr.hasRR, hr.rrMs, hr.rr, hr.contact, ingestRfaPacket]);
 
     const resetCollectors = useCallback(() => {
       clearNativeBlePackets();
+      if (bleDeduperRef.current) bleDeduperRef.current.reset();
       stepPacketsRef.current = [];
       stepRrRef.current = [];
       stepBpmRef.current = [];
@@ -1283,9 +1290,13 @@
       }
     }, []);
 
+    const bleDeduperRef = useRef(null);
+    if (!bleDeduperRef.current) bleDeduperRef.current = createBlePacketDeduper();
+
     const drainLabBackgroundBle = useCallback(() => {
       if (!startTsRef.current) return;
-      drainNativeBlePackets((tsMs, parsed) => {
+      drainNativeBlePackets((tsMs, parsed, rawB64) => {
+        if (bleDeduperRef.current && !bleDeduperRef.current.acceptDrained(tsMs, rawB64)) return;
         const relSec = Math.max(0, (tsMs - startTsRef.current) / 1000);
         ingestLabPacket(relSec, parsed);
       });
@@ -1300,14 +1311,17 @@
       if (!hr || hr.status !== 'connected') return;
       if (hr.packetSeq && hr.packetSeq !== lastPacketSeqRef.current) {
         lastPacketSeqRef.current = hr.packetSeq;
+        if (isNativeBleBuffering()) return;
+        if (bleDeduperRef.current && !bleDeduperRef.current.acceptLive(hr.ts, hr.rawPacket)) return;
         const relSec = Math.max(0, (Date.now() - startTsRef.current) / 1000);
         ingestLabPacket(relSec, { bpm: hr.bpm, hasRR: hr.hasRR, rrMs: hr.rrMs, rr: hr.rr, contact: hr.contact });
       }
-    }, [phaseView, hr.status, hr.packetSeq, hr.bpm, hr.hasRR, hr.rrMs, hr.rr, hr.contact, ingestLabPacket]);
+    }, [phaseView, hr.status, hr.packetSeq, hr.ts, hr.rawPacket, hr.bpm, hr.hasRR, hr.rrMs, hr.rr, hr.contact, ingestLabPacket]);
 
     const beginStep = useCallback((idx, activePlan) => {
       const p = activePlan || plan;
       clearNativeBlePackets();
+      if (bleDeduperRef.current) bleDeduperRef.current.reset();
       stepPacketsRef.current = [];
       stepRrRef.current = [];
       stepBpmRef.current = [];

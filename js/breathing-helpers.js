@@ -175,11 +175,72 @@
         const buf = decodeBase64Bytes(b64);
         const parsed = parseHR(new DataView(buf));
         if (parsed && parsed.bpm > 0) {
-          out.push({ tsMs, parsed });
+          out.push({ tsMs, b64, parsed });
         }
       } catch (e) {}
     }
     return out;
+  }
+
+  // 1-till-1-deduplicering mellan live-strömmen (window.__onNativeBle) och Androids
+  // bakgrundsbuffert (drainBlePackets) så samma BLE-paket aldrig dubbelräknas i RR-serien.
+  function createBlePacketDeduper(opts) {
+    const windowMs = (opts && opts.windowMs > 0) ? opts.windowMs : 5000;
+    const maxEntries = (opts && opts.maxEntries > 0) ? opts.maxEntries : 2400;
+    let live = [];
+    let drained = [];
+
+    function prune(list, nowTs) {
+      if (list.length <= maxEntries) return list;
+      const keep = [];
+      for (let i = Math.max(0, list.length - maxEntries); i < list.length; i++) {
+        if (!list[i].used || (nowTs - list[i].ts) <= windowMs) keep.push(list[i]);
+      }
+      return keep;
+    }
+
+    function consumeMatch(list, raw, ts) {
+      if (!raw || !isFinite(ts)) return false;
+      let bestIdx = -1;
+      let bestDiff = Infinity;
+      for (let i = 0; i < list.length; i++) {
+        const e = list[i];
+        if (e.used || e.raw !== raw) continue;
+        const diff = Math.abs(e.ts - ts);
+        if (diff <= windowMs && diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = i;
+        }
+      }
+      if (bestIdx >= 0) {
+        list[bestIdx].used = true;
+        return true;
+      }
+      return false;
+    }
+
+    return {
+      reset() {
+        live = [];
+        drained = [];
+      },
+      acceptLive(tsMs, rawB64) {
+        if (!rawB64) return true;
+        const ts = isFinite(tsMs) ? tsMs : Date.now();
+        if (consumeMatch(drained, rawB64, ts)) return false;
+        live.push({ ts, raw: rawB64, used: false });
+        if (live.length > maxEntries) live = prune(live, ts);
+        return true;
+      },
+      acceptDrained(tsMs, rawB64) {
+        if (!rawB64) return true;
+        const ts = isFinite(tsMs) ? tsMs : Date.now();
+        if (consumeMatch(live, rawB64, ts)) return false;
+        drained.push({ ts, raw: rawB64, used: false });
+        if (drained.length > maxEntries) drained = prune(drained, ts);
+        return true;
+      }
+    };
   }
 
   const api = {
@@ -199,7 +260,8 @@
     smoothCurveValues,
     presetMinutesFor,
     defaultAcutePresetFor,
-    decodeNativeBlePackets
+    decodeNativeBlePackets,
+    createBlePacketDeduper
   };
 
   root.BreathingHelpers = api;

@@ -995,6 +995,18 @@
     return !!(typeof document !== 'undefined' && document.hidden && getNativeCardioBridge());
   }
 
+  function isNativeBleBuffering() {
+    const bridge = getNativeCardioBridge();
+    return !!(typeof document !== 'undefined' && document.hidden && bridge && typeof bridge.drainBlePackets === 'function');
+  }
+
+  function createBlePacketDeduper(opts) {
+    if (root.BreathingHelpers && typeof root.BreathingHelpers.createBlePacketDeduper === 'function') {
+      return root.BreathingHelpers.createBlePacketDeduper(opts);
+    }
+    return { reset() {}, acceptLive() { return true; }, acceptDrained() { return true; } };
+  }
+
   function clearNativeBlePackets() {
     const bridge = getNativeCardioBridge();
     if (!bridge || typeof bridge.drainBlePackets !== 'function') return;
@@ -1009,7 +1021,7 @@
     try {
       const items = decodeBle(bridge.drainBlePackets(), parseHR);
       for (let i = 0; i < items.length; i++) {
-        onPacket(items[i].tsMs, items[i].parsed);
+        onPacket(items[i].tsMs, items[i].parsed, items[i].b64);
       }
       return items.length;
     } catch (e) {
@@ -1149,6 +1161,8 @@
     vibratePhase,
     getNativeCardioBridge,
     isNativeBgHandlingAudio,
+    isNativeBleBuffering,
+    createBlePacketDeduper,
     setNativeBreathingSessionDuck,
     clearNativeBlePackets,
     drainNativeBlePackets,

@@ -19,7 +19,7 @@
   } = window.BreathingHelpers;
   const {
     createBreathAudio, createVoiceGuide, vibratePhase,
-    isNativeBgHandlingAudio, setNativeBreathingSessionDuck,
+    isNativeBgHandlingAudio, isNativeBleBuffering, createBlePacketDeduper, setNativeBreathingSessionDuck,
     clearNativeBlePackets, drainNativeBlePackets, startDualTicker
   } = window.BreathingAudio;
   const {
@@ -163,9 +163,13 @@
       }
     }, []);
 
+    const bleDeduperRef = useRef(null);
+    if (!bleDeduperRef.current) bleDeduperRef.current = createBlePacketDeduper();
+
     const drainBackgroundBle = useCallback(() => {
       if (!startTsRef.current) return;
-      drainNativeBlePackets((tsMs, parsed) => {
+      drainNativeBlePackets((tsMs, parsed, rawB64) => {
+        if (bleDeduperRef.current && !bleDeduperRef.current.acceptDrained(tsMs, rawB64)) return;
         const relSec = Math.max(0, (tsMs - startTsRef.current - pausedAccumRef.current) / 1000);
         ingestHrSample(relSec, parsed);
       });
@@ -181,6 +185,8 @@
       if (hr.packetSeq && hr.packetSeq !== lastPacketSeqRef.current) {
         lastPacketSeqRef.current = hr.packetSeq;
         if (stage === 'baseline') {
+          if (isNativeBleBuffering()) return;
+          if (bleDeduperRef.current && !bleDeduperRef.current.acceptLive(hr.ts, hr.rawPacket)) return;
           baselineContactTotalRef.current++;
           if (hr.contact === false) baselineContactLostRef.current++;
           if (hr.bpm && hr.bpm >= 30 && hr.bpm <= 230) baselineBpmRef.current.push(hr.bpm);
@@ -191,11 +197,13 @@
             }
           }
         } else {
+          if (isNativeBleBuffering()) return;
+          if (bleDeduperRef.current && !bleDeduperRef.current.acceptLive(hr.ts, hr.rawPacket)) return;
           const nowRelSec = Math.max(0, (Date.now() - startTsRef.current - pausedAccumRef.current) / 1000);
           ingestHrSample(nowRelSec, { bpm: hr.bpm, hasRR: hr.hasRR, rrMs: hr.rrMs, contact: hr.contact });
         }
       }
-    }, [stage, hr.status, hr.packetSeq, hr.bpm, hr.hasRR, hr.rrMs, hr.contact, ingestHrSample]);
+    }, [stage, hr.status, hr.packetSeq, hr.ts, hr.rawPacket, hr.bpm, hr.hasRR, hr.rrMs, hr.contact, ingestHrSample]);
 
     const hrPulseRef = useRef(null);
     hrPulseRef.current = (hr && hr.status === 'connected' && hr.contact !== false && hr.bpm) ? hr.bpm : null;
@@ -602,6 +610,7 @@
 
     const beginPacing = useCallback((baseResult, startedAtMs = null, initialPackets = null) => {
       if (!initialPackets) clearNativeBlePackets();
+      if (bleDeduperRef.current) bleDeduperRef.current.reset();
       baselineResultRef.current = baseResult || null;
       setPace(basePace);
       activePaceRef.current = basePace;
@@ -649,6 +658,7 @@
         for (let i = 0; i < initialPackets.length; i++) {
           const item = initialPackets[i];
           if (item && item.parsed) {
+            if (bleDeduperRef.current && !bleDeduperRef.current.acceptDrained(item.tsMs, item.rawB64)) continue;
             ingestHrSample(Math.max(0, (item.tsMs - startMs) / 1000), item.parsed);
           }
         }
@@ -666,8 +676,9 @@
       const nowMs = Date.now();
       const baselineEndMs = baselineStartRef.current ? (baselineStartRef.current + BASELINE_SEC * 1000) : nowMs;
       const postBaselinePackets = [];
-      drainNativeBlePackets((tsMs, parsed) => {
+      drainNativeBlePackets((tsMs, parsed, rawB64) => {
         if (tsMs < baselineEndMs) {
+          if (bleDeduperRef.current && !bleDeduperRef.current.acceptDrained(tsMs, rawB64)) return;
           baselineContactTotalRef.current++;
           if (parsed.contact === false) baselineContactLostRef.current++;
           if (parsed.bpm && parsed.bpm >= 30 && parsed.bpm <= 230) baselineBpmRef.current.push(parsed.bpm);
@@ -675,7 +686,7 @@
             for (let i = 0; i < parsed.rrMs.length; i++) baselineRrRef.current.push(parsed.rrMs[i]);
           }
         } else {
-          postBaselinePackets.push({ tsMs, parsed });
+          postBaselinePackets.push({ tsMs, parsed, rawB64 });
         }
       });
       const bpms = baselineBpmRef.current;
@@ -761,6 +772,8 @@
     const startSession = () => {
       breathNotif.ensureEnabled();
       if (baselineOn && hr.status === 'connected') {
+        clearNativeBlePackets();
+        if (bleDeduperRef.current) bleDeduperRef.current.reset();
         baselineRrRef.current = [];
         baselineBpmRef.current = [];
         baselineContactTotalRef.current = 0;
