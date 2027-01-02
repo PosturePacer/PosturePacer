@@ -1202,6 +1202,7 @@
     const [notificationsOn, setNotificationsOn] = useState(false);
     const [notificationBusy, setNotificationBusy] = useState(false);
     const [notificationError, setNotificationError] = useState('');
+    const [showAllActivities, setShowAllActivities] = useState(false);
     const notificationMountedRef = useRef(true);
     const notificationRef = useRef(null);
     if (!notificationRef.current) {
@@ -2097,6 +2098,17 @@
       const isUprightPrep = (isAdapt && adaptSession.stageInfo.id >= 3) || (!isAdapt && (stage === 'upright' || (cycling && timer.position === 'upright') || timer.activity === 'walking' || timer.activity === 'cross' || timer.activity === 'jogging'));
       const isUprightSelected = timer.activity === 'cross' || timer.activity === 'walking' || timer.activity === 'jogging' || (cycling && timer.position === 'upright');
       const showMode1Warning = !isCustom && stage === 'recumbent' && isUprightSelected;
+      const showAdaptPostureWarning = isAdapt && adaptSession.stageInfo.id <= 2 && isUprightSelected;
+      const allActivityOptions = Object.entries(window.ChopStretch.activities).map(([id, label]) => ({ value: id, label: I18N ? I18N.txActivity(id, label) : label }));
+      const adaptPrimaryIds = (isAdapt && adaptSession.stageInfo.id <= 1)
+        ? ['cycling', 'swimming', 'rowing']
+        : (isAdapt && adaptSession.stageInfo.id === 2)
+          ? ['cycling', 'rowing', 'stepper', 'swimming']
+          : null;
+      const canFilterAdaptActivities = !!adaptPrimaryIds && adaptPrimaryIds.includes(timer.activity);
+      const activityOptions = (canFilterAdaptActivities && !showAllActivities)
+        ? allActivityOptions.filter(o => adaptPrimaryIds.includes(o.value))
+        : allActivityOptions;
       const showMonth2TimingWarning = !isCustom && day.month >= 2 && (hasWarmup || hasCooldown) && (warmupMin < 10 || cooldownMin < 10);
       const heroSubtitle = isCustom
         ? tr(customSession.subtitleSv, customSession.subtitleEn)
@@ -2136,8 +2148,21 @@
               </span>
             </div>
           )}
-          <ChoiceGroup compact label={tr('Aktivitet', 'Activity')} value={timer.activity} onChange={v => selectActivity({ activity: v })}
-            options={Object.entries(window.ChopStretch.activities).map(([id, label]) => ({ value: id, label: I18N ? I18N.txActivity(id, label) : label }))} />
+          <div className="space-y-1.5">
+            <ChoiceGroup compact label={tr('Aktivitet', 'Activity')} value={timer.activity} onChange={v => selectActivity({ activity: v })} options={activityOptions} />
+            {canFilterAdaptActivities && (
+              <button
+                type="button"
+                aria-expanded={showAllActivities}
+                onClick={() => setShowAllActivities(v => !v)}
+                className="text-[10.5px] font-semibold text-white/50 hover:text-white/80 px-1 transition-colors"
+              >
+                {showAllActivities
+                  ? tr('Visa färre aktiviteter ▴', 'Show fewer activities ▴')
+                  : tr('Visa fler aktiviteter (gång, crosstrainer m.m.) ▾', 'Show more activities (walking, elliptical, etc.) ▾')}
+              </button>
+            )}
+          </div>
           {cycling && <ChoiceGroup compact label={tr('Cykelställning', 'Bike position')} value={timer.position} onChange={v => selectActivity({ position: v })}
             options={[
               { value: 'reclined', label: tr('Tillbakalutad', 'Recumbent'), hint: tr('Liggande / med stöd', 'Reclined / supported') },
@@ -2152,6 +2177,18 @@
                 className="shrink-0 px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-[10px] font-bold text-amber-100 transition-colors"
               >
                 {tr('Byt till Läge 1', 'Use Mode 1')}
+              </button>
+            </div>
+          )}
+          {showAdaptPostureWarning && (
+            <div className="rounded-[14px] bg-amber-500/12 border border-amber-400/30 px-3.5 py-2.5 flex items-start justify-between gap-2 text-[11px] text-amber-100 leading-snug">
+              <span>{tr(`ADaPT ${adaptSession.stageInfo.shortSv} rekommenderar liggande/tillbakalutad träning för att hålla pulsen jämn.`, `ADaPT ${adaptSession.stageInfo.shortEn} recommends supine/recumbent training to keep HR steady.`)}</span>
+              <button
+                type="button"
+                onClick={() => selectActivity({ activity: 'cycling', position: 'reclined' })}
+                className="shrink-0 px-2.5 py-1 rounded-full bg-amber-400/20 hover:bg-amber-400/30 text-[10px] font-bold text-amber-100 transition-colors"
+              >
+                {tr('Byt till tillbakalutad', 'Use recumbent')}
               </button>
             </div>
           )}

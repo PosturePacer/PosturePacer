@@ -863,15 +863,27 @@
   }
 
   function ChoiceGroup({ label, value, options, onChange, compact = false }) {
+    const isWrap = options.length > 4;
     return (
       <div>
         <div className={`text-[10px] font-bold uppercase tracking-widest text-white/55 ${compact ? 'mb-1' : 'mb-2'} px-1`}>{label}</div>
-        <div role="radiogroup" aria-label={label} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${options.length === 4 ? 2 : options.length}, minmax(0, 1fr))` }}>
+        <div
+          role="radiogroup"
+          aria-label={label}
+          className={isWrap ? 'flex flex-wrap gap-1.5' : 'grid gap-2'}
+          style={isWrap ? undefined : { gridTemplateColumns: `repeat(${options.length === 4 ? 2 : options.length}, minmax(0, 1fr))` }}
+        >
           {options.map(o => {
             const on = o.value === value;
             return (
-              <button key={o.value} type="button" role="radio" aria-checked={on} onClick={() => onChange(o.value)}
-                className={`rounded-[16px] border px-2 ${compact ? 'py-2' : 'py-3'} text-center transition-all active:scale-[0.98] ${on ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/65 hover:bg-white/10'}`}>
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChange(o.value)}
+                className={`${isWrap ? 'rounded-[14px] px-3 whitespace-nowrap' : 'rounded-[16px] px-2'} border ${compact ? 'py-2' : 'py-3'} text-center transition-all active:scale-[0.98] ${on ? 'pt-tint-fjord' : 'bg-white/[0.03] border-white/10 text-white/65 hover:bg-white/10'}`}
+              >
                 <div className={`text-[12px] sm:text-[13px] font-bold ${on ? 'pt-ink' : ''}`}>{o.label}</div>
                 {o.hint && <div className={`text-[10px] mt-0.5 leading-snug ${on ? 'pt-text-fjord opacity-85' : 'text-white/50'}`}>{o.hint}</div>}
               </button>

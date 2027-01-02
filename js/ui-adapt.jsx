@@ -2897,11 +2897,6 @@
             <button type="button" aria-label={tr('Tillbaka', 'Back')} onClick={onClose} className="p-2 -ml-2 rounded-full mr-2 hover:bg-white/10 transition-colors"><BackIcon /></button>
             <h1 className="text-sm font-bold uppercase text-white/60 tracking-widest truncate">{tr('ADaPT · Steg & puls', 'ADaPT · Stages & HR')}</h1>
           </div>
-          {onStartCardio && (
-            <button type="button" onClick={onStartCardio} className="pt-btn-fjord px-3 py-1.5 rounded-full text-[10.5px] font-bold shrink-0">
-              ▶ {tr('Starta', 'Start')}
-            </button>
-          )}
         </header>
 
         {/* Flikrad för snabb översikt */}

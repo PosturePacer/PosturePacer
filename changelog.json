@@ -89,6 +89,15 @@
   ],
   "web": [
     {
+      "date": "2027-01-02",
+      "title": "Cleaner cardio activity picker and ADaPT header",
+      "notes": [
+        "Fixed ChoiceGroup overlapping text when showing 5+ cardio activities on mobile by switching to a clean wrapping pill layout.",
+        "Made the ADaPT pre-workout screen stage-aware on stages 0-2 (showing supine/recumbent activities first with an option to expand all 7, plus a recumbent posture hint when an upright option is selected).",
+        "Removed the redundant Start button from the ADaPT Stages & HR header so sessions are started cleanly from the home card."
+      ]
+    },
+    {
       "date": "2027-01-01",
       "title": "Open ADaPT view on Plan & goals by default",
       "notes": [
