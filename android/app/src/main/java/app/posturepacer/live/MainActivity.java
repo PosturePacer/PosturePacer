@@ -535,6 +535,7 @@ public class MainActivity extends Activity {
         isInBackground = true;
         hasWindowFocus = false;
         CardioForegroundService.onAppForegroundChanged(true);
+        BreathingAudioFocus.clearForeground(this);
         CookieManager.getInstance().flush();
     }
 
@@ -569,6 +570,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        BreathingAudioFocus.clearForeground(this);
         if (!isChangingConfigurations()) {
             CardioForegroundService.stopActiveService(this);
         }
@@ -696,6 +698,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopWorkout() {
             mainHandler.post(() -> CardioForegroundService.stopActiveService(MainActivity.this));
+        }
+
+        @JavascriptInterface
+        public void requestBreathingDuck(int durationMs) {
+            BreathingAudioFocus.requestCueDuck(MainActivity.this, durationMs);
+        }
+
+        @JavascriptInterface
+        public void setBreathingContinuousFocus(boolean active) {
+            BreathingAudioFocus.setForegroundContinuous(MainActivity.this, active);
+        }
+
+        @JavascriptInterface
+        public void setBreathingVoiceFocus(boolean active) {
+            BreathingAudioFocus.setForegroundVoice(MainActivity.this, active);
         }
     }
 

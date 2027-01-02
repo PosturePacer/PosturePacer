@@ -1,6 +1,16 @@
 {
   "apk": [
     {
+      "version": "2.0.46",
+      "versionCode": 47,
+      "date": "2027-01-02",
+      "notes": [
+        "Prioritized breathing audio: automatically ducks YouTube and other media (without pausing) using Android AudioFocus and USAGE_ASSISTANCE_NAVIGATION_GUIDANCE during breathing cues, soundscapes, and voice guidance.",
+        "Added a foreground WebView bridge so breathing sounds also duck YouTube in picture-in-picture instead of getting attenuated.",
+        "Matched and boosted background breathing audio levels for Chime, Bowl, Pad, Human Breath, and Ocean Wave."
+      ]
+    },
+    {
       "version": "2.0.45",
       "versionCode": 46,
       "date": "2026-12-30",

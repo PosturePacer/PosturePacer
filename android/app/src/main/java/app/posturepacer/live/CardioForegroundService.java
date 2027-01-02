@@ -152,6 +152,10 @@ public class CardioForegroundService extends Service {
         }
     }
 
+    private static boolean isContinuousBreathingAudioMode(String m) {
+        return "breath_tone".equals(m) || "human_breath".equals(m) || "ocean".equals(m);
+    }
+
     public static void onAppForegroundChanged(boolean inBackground) {
         CardioForegroundService svc = activeInstance;
         if (svc == null) return;
@@ -162,6 +166,9 @@ public class CardioForegroundService extends Service {
                 svc.requestImmediateStatusRefresh();
             }
         } else if (svc.running && "breathing".equals(svc.mode) && svc.handler != null) {
+            if (!svc.soundsMuted && svc.masterVolume > 0.005 && isContinuousBreathingAudioMode(svc.audioMode)) {
+                BreathingAudioFocus.setBackgroundContinuous(svc, true);
+            }
             svc.handler.post(() -> {
                 if (!svc.running || !"breathing".equals(svc.mode) || !MainActivity.isInBackground) return;
                 double elapsed = svc.offsetSec + (System.currentTimeMillis() - svc.resumedAtMs) / 1000.0;
@@ -435,6 +442,7 @@ public class CardioForegroundService extends Service {
             try { cue.stop(); } catch (Exception ignored) {}
             try { cue.release(); } catch (Exception ignored) {}
         }
+        BreathingAudioFocus.clearBackground(this);
     }
 
     private boolean isEnglish() {
@@ -608,6 +616,15 @@ public class CardioForegroundService extends Service {
                 BreathState bs = evaluateBreathing(elapsed);
                 String nextPhase = bs != null ? bs.phase : null;
                 this.lastBreathPhase = nextPhase;
+                boolean wantBgCont = MainActivity.isInBackground
+                        && !this.soundsMuted
+                        && this.masterVolume > 0.005
+                        && isContinuousBreathingAudioMode(this.audioMode)
+                        && nextPhase != null;
+                BreathingAudioFocus.setBackgroundContinuous(this, wantBgCont);
+                if (!wantBgCont) {
+                    stopContinuousTone();
+                }
                 if (prevBreathPhase == null && nextPhase != null && MainActivity.isInBackground) {
                     triggerBreathingPhaseCue(nextPhase, bs.phaseDurSec);
                 }
@@ -917,6 +934,7 @@ public class CardioForegroundService extends Service {
             lastBreathPhase = null;
             notifDirty = true;
             stopContinuousTone();
+            BreathingAudioFocus.setBackgroundContinuous(this, false);
         }
 
         boolean interactive = isScreenInteractive();
@@ -1049,6 +1067,8 @@ public class CardioForegroundService extends Service {
     private void onSessionCompleted() {
         boolean isEn = isEnglish();
         if ("breathing".equals(mode)) {
+            stopContinuousTone();
+            BreathingAudioFocus.setBackgroundContinuous(this, false);
             if (MainActivity.isInBackground) {
                 if (!soundsMuted && masterVolume > 0.005) {
                     playBreathingCompleteChord();
@@ -1139,10 +1159,14 @@ public class CardioForegroundService extends Service {
     // Mjuk sinuston-syntes (spegel av Web Audio i ui-breathing.jsx & index.html).
     // notes: { freqHz, durMs, delayMs, peakGain, attackMs }
     private void playSineNotes(final double[][] notes, final double volScale, final String threadName) {
-        playSineNotes(notes, volScale, threadName, false);
+        playSineNotes(notes, volScale, threadName, false, false);
     }
 
     private void playSineNotes(final double[][] notes, final double volScale, final String threadName, final boolean isBreathCue) {
+        playSineNotes(notes, volScale, threadName, isBreathCue, isBreathCue);
+    }
+
+    private void playSineNotes(final double[][] notes, final double volScale, final String threadName, final boolean isBreathCue, final boolean useGuidanceAttr) {
         if (notes == null || notes.length == 0 || volScale <= 0.005) return;
         final int cueGen;
         if (isBreathCue) {
@@ -1199,11 +1223,14 @@ public class CardioForegroundService extends Service {
 
                 if (!isBreathCue) {
                     int byteLen = pcm.length * 2;
-                    track = new AudioTrack.Builder()
-                            .setAudioAttributes(new AudioAttributes.Builder()
+                    AudioAttributes attrs = useGuidanceAttr
+                            ? BreathingAudioFocus.buildBreathingAttributes(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            : new AudioAttributes.Builder()
                                     .setUsage(AudioAttributes.USAGE_MEDIA)
                                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                    .build())
+                                    .build();
+                    track = new AudioTrack.Builder()
+                            .setAudioAttributes(attrs)
                             .setAudioFormat(new AudioFormat.Builder()
                                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                     .setSampleRate(sampleRate)
@@ -1231,10 +1258,7 @@ public class CardioForegroundService extends Service {
                     }
 
                     track = new AudioTrack.Builder()
-                            .setAudioAttributes(new AudioAttributes.Builder()
-                                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                    .build())
+                            .setAudioAttributes(BreathingAudioFocus.buildBreathingAttributes(AudioAttributes.CONTENT_TYPE_SONIFICATION))
                             .setAudioFormat(new AudioFormat.Builder()
                                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                     .setSampleRate(sampleRate)
@@ -1283,17 +1307,20 @@ public class CardioForegroundService extends Service {
     }
 
     private void playBreathingChime(String phase) {
-        double v = Math.min(1.5, Math.max(0.04, masterVolume * 0.45));
+        double v = Math.min(1.65, Math.max(0.05, masterVolume * 0.55));
         if ("inhale".equals(phase)) {
+            BreathingAudioFocus.requestCueDuck(this, 1150L);
             playSineNotes(new double[][]{
                     {220.0, 580.0, 0.0, 0.88, 90.0},
                     {261.6, 780.0, 160.0, 0.72, 90.0}
             }, v, "PotsBreathChime", true);
         } else if ("inhale2".equals(phase)) {
+            BreathingAudioFocus.requestCueDuck(this, 1150L);
             playSineNotes(new double[][]{
                     {293.7, 450.0, 0.0, 0.65, 90.0}
             }, v, "PotsBreathChime", true);
         } else if ("exhale".equals(phase)) {
+            BreathingAudioFocus.requestCueDuck(this, 1150L);
             playSineNotes(new double[][]{
                     {261.6, 520.0, 0.0, 0.85, 90.0},
                     {196.0, 850.0, 170.0, 0.92, 90.0}
@@ -1303,19 +1330,21 @@ public class CardioForegroundService extends Service {
 
     private void playBreathingTransitionChime() {
         double v = Math.min(1.2, Math.max(0.04, masterVolume * 0.35));
+        BreathingAudioFocus.requestCueDuck(this, 1650L);
         playSineNotes(new double[][]{
                 {293.66, 1300.0, 0.0, 0.90, 80.0},
                 {440.0, 1500.0, 80.0, 0.90, 80.0}
-        }, v, "PotsBreathTrans", false);
+        }, v, "PotsBreathTrans", false, true);
     }
 
     private void playBreathingCompleteChord() {
         double v = Math.min(1.3, Math.max(0.04, masterVolume * 0.38));
+        BreathingAudioFocus.requestCueDuck(this, 2500L);
         playSineNotes(new double[][]{
                 {261.63, 1800.0, 0.0, 0.85, 100.0},
                 {329.63, 1900.0, 140.0, 0.85, 100.0},
                 {392.0, 2200.0, 280.0, 0.85, 100.0}
-        }, v, "PotsBreathDone", false);
+        }, v, "PotsBreathDone", false, true);
     }
 
     // Varm cello- & harpaklang (Klangmatta) i bakgrunden: ställer AudioAttributes FÖRE prepare() så MediaPlayer aldrig kastar IllegalStateException.
@@ -1331,19 +1360,17 @@ public class CardioForegroundService extends Service {
         } else {
             return;
         }
+        BreathingAudioFocus.setBackgroundContinuous(this, true);
         final float vol;
         if (masterVolume <= 1.0) {
-            vol = (float) Math.max(0.02, masterVolume * 0.68);
+            vol = (float) Math.max(0.02, masterVolume * 0.78);
         } else {
-            vol = (float) Math.min(1.0, 0.68 + ((masterVolume - 1.0) / 4.0) * 0.32);
+            vol = (float) Math.min(1.0, 0.78 + ((masterVolume - 1.0) / 4.0) * 0.22);
         }
         MediaPlayer mp = null;
         try {
             mp = new MediaPlayer();
-            mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build());
+            mp.setAudioAttributes(BreathingAudioFocus.buildBreathingAttributes(AudioAttributes.CONTENT_TYPE_MUSIC));
             try (AssetFileDescriptor afd = getResources().openRawResourceFd(resId)) {
                 if (afd == null) {
                     mp.release();
@@ -1353,9 +1380,9 @@ public class CardioForegroundService extends Service {
             }
             mp.prepare();
             mp.setVolume(vol, vol);
-            if (masterVolume > 1.05) {
+            if (masterVolume > 1.02) {
                 try {
-                    int gainMb = (int) Math.round(Math.min(450.0, ((masterVolume - 1.0) / 4.0) * 450.0));
+                    int gainMb = (int) Math.round(Math.min(750.0, ((masterVolume - 1.0) / 4.0) * 750.0));
                     LoudnessEnhancer le = new LoudnessEnhancer(mp.getAudioSessionId());
                     le.setTargetGain(gainMb);
                     le.setEnabled(true);
@@ -1403,6 +1430,7 @@ public class CardioForegroundService extends Service {
     private void playBreathingGlide(final String phase, final double durSec) {
         stopContinuousTone();
         if ("hold_out".equals(phase) || durSec <= 0.15) return;
+        BreathingAudioFocus.setBackgroundContinuous(this, true);
         final int gen = ++activeGlideGen;
         final double clampedDur = Math.max(0.4, Math.min(12.0, durSec));
         final double peakAmp = Math.min(0.20, Math.max(0.025, masterVolume * 0.14));
@@ -1436,10 +1464,7 @@ public class CardioForegroundService extends Service {
 
                 if (gen != activeGlideGen || !MainActivity.isInBackground || !running) return;
                 track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build())
+                        .setAudioAttributes(BreathingAudioFocus.buildBreathingAttributes(AudioAttributes.CONTENT_TYPE_SONIFICATION))
                         .setAudioFormat(new AudioFormat.Builder()
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                 .setSampleRate(sampleRate)
@@ -1467,8 +1492,9 @@ public class CardioForegroundService extends Service {
 
     // Varm klangskål stämd i ren kvint (G3 -> C3) med mjuka oktav-/kvintövertoner (helt utan tritonus).
     private void playBreathingBowl(String phase) {
-        double v = Math.min(1.4, Math.max(0.04, masterVolume * 0.44));
+        double v = Math.min(1.60, Math.max(0.05, masterVolume * 0.54));
         if ("inhale".equals(phase)) {
+            BreathingAudioFocus.requestCueDuck(this, 2100L);
             playSineNotes(new double[][]{
                     {196.0, 3400.0, 0.0, 0.60, 140.0},
                     {196.9, 3400.0, 0.0, 0.42, 160.0},
@@ -1476,11 +1502,13 @@ public class CardioForegroundService extends Service {
                     {587.3, 1500.0, 20.0, 0.06, 80.0}
             }, v, "PotsBreathBowl", true);
         } else if ("inhale2".equals(phase)) {
+            BreathingAudioFocus.requestCueDuck(this, 1200L);
             playSineNotes(new double[][]{
                     {293.7, 1500.0, 0.0, 0.42, 80.0},
                     {294.6, 1500.0, 0.0, 0.28, 90.0}
             }, v, "PotsBreathBowl", true);
         } else if ("exhale".equals(phase)) {
+            BreathingAudioFocus.requestCueDuck(this, 2100L);
             playSineNotes(new double[][]{
                     {130.8, 3900.0, 0.0, 0.66, 160.0},
                     {131.6, 3900.0, 0.0, 0.46, 180.0},
@@ -1494,9 +1522,10 @@ public class CardioForegroundService extends Service {
     private void playHumanBreath(final String phase, final double durSec) {
         stopContinuousTone();
         if ("hold_in".equals(phase) || "hold_out".equals(phase) || durSec <= 0.15) return;
+        BreathingAudioFocus.setBackgroundContinuous(this, true);
         final int gen = ++activeGlideGen;
         final double clampedDur = Math.max(0.4, Math.min(12.0, durSec));
-        final double baseGain = Math.min(0.24, Math.max(0.025, masterVolume * 0.19));
+        final double baseGain = Math.min(0.48, Math.max(0.03, masterVolume * 0.24));
         Thread t = new Thread(() -> {
             AudioTrack track = null;
             try {
@@ -1562,10 +1591,7 @@ public class CardioForegroundService extends Service {
 
                 if (gen != activeGlideGen || !MainActivity.isInBackground || !running) return;
                 track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build())
+                        .setAudioAttributes(BreathingAudioFocus.buildBreathingAttributes(AudioAttributes.CONTENT_TYPE_SONIFICATION))
                         .setAudioFormat(new AudioFormat.Builder()
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                 .setSampleRate(sampleRate)
@@ -1595,9 +1621,10 @@ public class CardioForegroundService extends Service {
     private void playOceanWave(final String phase, final double durSec) {
         stopContinuousTone();
         if (durSec <= 0.15) return;
+        BreathingAudioFocus.setBackgroundContinuous(this, true);
         final int gen = ++activeGlideGen;
         final double clampedDur = Math.max(0.4, Math.min(12.0, durSec));
-        final double baseGain = Math.min(0.38, Math.max(0.035, masterVolume * 0.30));
+        final double baseGain = Math.min(0.62, Math.max(0.04, masterVolume * 0.34));
         Thread t = new Thread(() -> {
             AudioTrack track = null;
             try {
@@ -1686,10 +1713,7 @@ public class CardioForegroundService extends Service {
 
                 if (gen != activeGlideGen || !MainActivity.isInBackground || !running) return;
                 track = new AudioTrack.Builder()
-                        .setAudioAttributes(new AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_MEDIA)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .build())
+                        .setAudioAttributes(BreathingAudioFocus.buildBreathingAttributes(AudioAttributes.CONTENT_TYPE_SONIFICATION))
                         .setAudioFormat(new AudioFormat.Builder()
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                                 .setSampleRate(sampleRate)
