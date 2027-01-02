@@ -162,6 +162,10 @@ public class CardioForegroundService extends Service {
         if (!inBackground) {
             svc.stopBreathingAudio();
             svc.cancelAlertNotification();
+            if (!svc.running && svc.pendingCompletionShutdown) {
+                svc.stopForegroundAndSelf();
+                return;
+            }
             if (svc.running && "breathing".equals(svc.mode)) {
                 svc.requestImmediateStatusRefresh();
             }
@@ -278,6 +282,19 @@ public class CardioForegroundService extends Service {
     private long zoneInSinceMs = -1L;
     private long zoneOutSinceMs = -1L;
     private String zoneOutDir = null;
+
+    private static final long COMPLETION_SHUTDOWN_DELAY_MS = 5000L;
+    private volatile boolean pendingCompletionShutdown = false;
+
+    private final Runnable completionShutdownRunnable = new Runnable() {
+        @Override
+        public void run() {
+            pendingCompletionShutdown = false;
+            if (!running) {
+                stopForegroundAndSelf();
+            }
+        }
+    };
 
     private final Runnable tickRunnable = new Runnable() {
         @Override
@@ -567,6 +584,8 @@ public class CardioForegroundService extends Service {
     private void applyPlan(String json) {
         try {
             JSONObject obj = new JSONObject(json);
+            pendingCompletionShutdown = false;
+            if (handler != null) handler.removeCallbacks(completionShutdownRunnable);
             this.running = obj.optBoolean("running", false);
             if (!this.running) {
                 stopForegroundAndSelf();
@@ -608,7 +627,8 @@ public class CardioForegroundService extends Service {
             this.duckOtherAudio = obj.optBoolean("duckOtherAudio", true);
             this.masterVolume = Math.max(0.0, Math.min(5.0, obj.optDouble("volume", 0.85)));
             this.brakeVolume = Math.max(0.0, Math.min(3.0, obj.optDouble("brakeVolume", this.masterVolume)));
-            this.doneCue = obj.optString("doneCue", "done");
+            String dc = obj.optString("doneCue", "done");
+            this.doneCue = (dc == null || dc.isEmpty()) ? "done" : dc;
             this.rhythmLabel = obj.optString("rhythmLabel", "");
             this.breathOffset = Math.max(0, obj.optInt("breathOffset", 0));
             this.breathingPace = obj.optJSONObject("pace");
@@ -837,9 +857,17 @@ public class CardioForegroundService extends Service {
 
         if (elapsed >= totalSec && totalSec > 0) {
             running = false;
+            if (handler != null) handler.removeCallbacks(tickRunnable);
             stopBreathingAudio();
+            boolean inBg = MainActivity.isInBackground;
             onSessionCompleted();
-            stopForegroundAndSelf();
+            if (inBg && handler != null) {
+                pendingCompletionShutdown = true;
+                handler.removeCallbacks(completionShutdownRunnable);
+                handler.postDelayed(completionShutdownRunnable, COMPLETION_SHUTDOWN_DELAY_MS);
+            } else {
+                stopForegroundAndSelf();
+            }
             return;
         }
 
@@ -1129,7 +1157,9 @@ public class CardioForegroundService extends Service {
 
         // Default cardio completion
         if (MainActivity.isInBackground) {
-            playBeep(true);
+            if (!soundsMuted) {
+                playCardioDoneCue();
+            }
             vibrate(new long[]{0, 250, 100, 250, 100, 400});
             speak(isEn ? "Workout complete. Great job!" : "Passet är klart. Bra jobbat!");
         }
@@ -1148,13 +1178,21 @@ public class CardioForegroundService extends Service {
         }
     }
 
+    private void playCardioDoneCue() {
+        if (soundsMuted || masterVolume <= 0.005) return;
+        playSineNotes(new double[][]{
+                {660.0, 600.0, 0.0, 2.5, 50.0},
+                {880.0, 800.0, 250.0, 2.5, 50.0}
+        }, masterVolume, "PotsCardioDone");
+    }
+
     private void playBeep(boolean high) {
-        if (soundsMuted) return;
-        try {
-            ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_NOTIFICATION, 85);
-            tg.startTone(high ? ToneGenerator.TONE_PROP_ACK : ToneGenerator.TONE_PROP_BEEP, high ? 350 : 150);
-            handler.postDelayed(tg::release, 500);
-        } catch (Exception ignored) {}
+        if (soundsMuted || masterVolume <= 0.005) return;
+        if (high) {
+            playSineNotes(new double[][]{{880.0, 350.0, 0.0, 2.5, 30.0}}, masterVolume, "PotsCardioSeg");
+        } else {
+            playSineNotes(new double[][]{{660.0, 150.0, 0.0, 2.5, 12.0}}, masterVolume, "PotsCardioBeep");
+        }
     }
 
     private static double softLimit(double x) {
@@ -2264,9 +2302,13 @@ public class CardioForegroundService extends Service {
 
     private void stopForegroundAndSelf(int startId) {
         running = false;
+        pendingCompletionShutdown = false;
         stopBreathingAudio();
         BreathingAudioFocus.clearBackground(this);
-        if (handler != null) handler.removeCallbacks(tickRunnable);
+        if (handler != null) {
+            handler.removeCallbacks(tickRunnable);
+            handler.removeCallbacks(completionShutdownRunnable);
+        }
         releaseWakeLock();
         try {
             stopForeground(true);
@@ -2281,12 +2323,16 @@ public class CardioForegroundService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        pendingCompletionShutdown = false;
         stopBreathingAudio();
         BreathingAudioFocus.clearBackground(this);
         if (activeInstance == this) {
             activeInstance = null;
         }
-        if (handler != null) handler.removeCallbacks(tickRunnable);
+        if (handler != null) {
+            handler.removeCallbacks(tickRunnable);
+            handler.removeCallbacks(completionShutdownRunnable);
+        }
         releaseWakeLock();
         try {
             if (tts != null) {

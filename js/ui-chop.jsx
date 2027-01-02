@@ -1440,6 +1440,7 @@
           voiceMuted: !!(mutedRef.current.voice || audio.voiceEnabled === false),
           hrAlerts: !!(prefs.alerts && !beta),
           vibrateAlerts: !!vibrateAlerts,
+          volume: (audio && typeof audio.volume === 'number') ? audio.volume : 0.85,
           segments: segs.map((s, i) => {
             const sRpe = segRpe(s);
             const zTarget = beta ? null : CHOP.zoneTarget(s.zone, zones);
@@ -1455,7 +1456,7 @@
           })
         });
       }
-    }, [notificationsOn, timer.running, timer.offset, timer.resumedAt, timer.activity, timer.soundsMuted, timer.voiceMuted, prefs.alerts, beta, finished, segs, zones, vibrateAlerts, audio.voiceEnabled, audio.soundsEnabled]);
+    }, [notificationsOn, timer.running, timer.offset, timer.resumedAt, timer.activity, timer.soundsMuted, timer.voiceMuted, prefs.alerts, beta, finished, segs, zones, vibrateAlerts, audio.voiceEnabled, audio.soundsEnabled, audio.volume]);
 
     // Ljud och bakgrundsavisering vid segmentbyte, nedräkning och avslut (körs FÖRE tyst status-update).
     const lastSegRef = useRef(null);

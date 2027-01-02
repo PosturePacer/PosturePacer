@@ -78,6 +78,7 @@
       cooldownStart: [[440, 1.5, 0, true]],
       cooldownChange: [[523, 1.0, 0, true], [440, 1.5, 400, true]],
       cooldownDone: [[523, 1.0, 0, true], [440, 1.0, 400, true], [349, 2.5, 800, true]],
+      done: [[523, 0.2, 0], [784, 0.2, 400], [1046, 0.6, 600]],
       zoneIn: [[262, 0.22, 0, 'warm', 'triangle'], [330, 0.22, 115, 'warm', 'triangle'], [392, 0.42, 230, 'warm', 'triangle']],
       zoneAbove: [[466, 0.13, 0, 'firm', 'triangle'], [466, 0.13, 135, 'firm', 'triangle'], [349, 0.28, 275, 'warm', 'triangle']],
       zoneBelow: [[262, 0.18, 0, 'warm', 'triangle'], [220, 0.32, 165, 'warm', 'triangle']]

@@ -201,7 +201,7 @@ test('slide directions use distinct work and brake cues, with silence during pre
   const routine = G.routine({ slideReps: 2, slideRest: 0.5 }, all);
   const cues = routine.stages.slice(0, 6).map((_, i) => S.playerCue(routine, i, false));
   assert.deepStrictEqual(plain(cues), [null, 'work', 'brake', 'rest', 'work', 'brake']);
-  assert.strictEqual(S.playerCue(routine, routine.stages.length, false), null);
+  assert.strictEqual(S.playerCue(routine, routine.stages.length, false), 'done');
   const noRest = G.routine({ slideReps: 2, slideRest: 0 }, all);
   assert.deepStrictEqual(plain(noRest.stages.slice(1, 5).map((_, i) => S.playerCue(noRest, i + 1, false))), ['work', 'brake', 'work', 'brake']);
 });

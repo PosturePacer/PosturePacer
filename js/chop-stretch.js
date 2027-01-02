@@ -164,7 +164,7 @@
   }
   function enqueue(pending, session) { return [session]; }
   function playerCue(routine, index, stretching) {
-    if (index >= routine.stages.length) return stretching ? 'cooldownDone' : null;
+    if (index >= routine.stages.length) return stretching ? 'cooldownDone' : 'done';
     var step = playerStep(routine, index);
     if (stretching) {
       if (step.phase === 'prepare') return routine.stages[index].transition ? 'cooldownChange' : null;

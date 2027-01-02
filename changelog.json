@@ -1,6 +1,16 @@
 {
   "apk": [
     {
+      "version": "2.0.48",
+      "versionCode": 49,
+      "date": "2027-01-02",
+      "notes": [
+        "Fixed missing completion sound and voice cue when workouts (groin, stretch, strength, cardio, and breathing) finish in the background by keeping the foreground service, WakeLock, and TTS alive until playback completes.",
+        "Switched cardio background countdown, segment, and completion tones from notification stream to media audio (USAGE_MEDIA) so they remain audible in silent/vibrate mode.",
+        "Added missing completion fanfare and voice cue for the groin routine (Pass LJ) in web/foreground playback."
+      ]
+    },
+    {
       "version": "2.0.47",
       "versionCode": 48,
       "date": "2027-01-02",

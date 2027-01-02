@@ -126,18 +126,30 @@
     const enter = (next, startedAt = Date.now(), remainingOverride = null) => {
       stopCue();
       lastBeepKeyRef.current = '';
+      const isNative = !!(routineNotifRef.current && routineNotifRef.current.isNative && routineNotifRef.current.isNative());
+      const lagSec = Math.max(0, (Date.now() - startedAt) / 1000);
+      const skipAudio = (isNative && document.hidden) || (isNative && lagSec > 1.5);
       const cue = window.ChopStretch.playerCue(routine, next, stretching);
-      if (cue) cancelCue.current = audio.cue(cue);
-      if (next >= routine.stages.length) { setRunning(false); setIndex(next); return; }
+      if (cue && !skipAudio) cancelCue.current = audio.cue(cue);
+      if (next >= routine.stages.length) {
+        if (!skipAudio) {
+          audio.speak(tr('Passet är klart. Bra jobbat!', 'Workout complete. Great job!'));
+        }
+        setRunning(false);
+        setIndex(next);
+        return;
+      }
       const s = routine.stages[next];
       deadline.current = startedAt + s.seconds * 1000;
       setIndex(next); setRemaining(remainingOverride == null ? s.seconds : remainingOverride); setRunning(true);
       const nextStep = window.ChopStretch.playerStep(routine, next);
       if (!step || nextStep.start !== step.start) {
         setShowDetails(false);
-        const ds = I18N ? I18N.txStage(s) : s;
-        const spokenName = (ds.name || nextStep.name).replace(/^Get ready: |^Gör dig redo: /, '').split(' · ')[0];
-        audio.speak(s.transition ? tr('Släpp lugnt. Nästa: ', 'Release gently. Next: ') + spokenName : spokenName);
+        if (!skipAudio) {
+          const ds = I18N ? I18N.txStage(s) : s;
+          const spokenName = (ds.name || nextStep.name).replace(/^Get ready: |^Gör dig redo: /, '').split(' · ')[0];
+          audio.speak(s.transition ? tr('Släpp lugnt. Nästa: ', 'Release gently. Next: ') + spokenName : spokenName);
+        }
       }
     };
     useEffect(() => {
@@ -228,7 +240,7 @@
         return;
       }
       const nowMs = Date.now();
-      const firstRem = Math.max(1, Math.ceil((deadline.current - nowMs) / 1000));
+      const firstRem = Math.max(0.2, (deadline.current - nowMs) / 1000);
       let acc = 0;
       const segs = [];
       let prevStepStart = window.ChopStretch.playerStep(routine, index).start;

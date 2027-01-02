@@ -1,10 +1,10 @@
 {
   "sv": [
-    "Fixade volymhoppning i YouTube/video under andningspass: ersatte kort dämpning per andetag med jämn sessionsdämpning som sänker annat ljud en gång under hela passet.",
-    "Lade till på/av-knappen \"Dämpa annat ljud (YouTube/musik)\" i andningsljud-menyn (på som standard, sparas i inställningarna)."
+    "Fixade saknat avslutsljud och röstmeddelande när pass (ljumske, stretch, styrka, kondition och andning) blir klara i bakgrunden: tjänsten och ljudet hålls nu vid liv tills avslutstonen och rösten spelat färdigt.",
+    "Bytte konditionstimerns bakgrundspip och avslutston från notisström till medieljud (USAGE_MEDIA) så de hörs även när telefonen är i ljudlöst/vibrationsläge."
   ],
   "en": [
-    "Fixed YouTube/video volume pumping during breathing sessions by replacing per-breath ducking with steady session-level ducking.",
-    "Added a \"Duck other audio (YouTube/music)\" toggle in the breathing audio picker (enabled by default and saved in preferences)."
+    "Fixed missing completion sound and voice cue when workouts (groin, stretch, strength, cardio, and breathing) finish in the background by keeping the service, WakeLock, and TTS alive until playback completes.",
+    "Switched cardio background countdown, segment, and completion tones from notification stream to media audio (USAGE_MEDIA) so they remain audible in silent/vibrate mode."
   ]
 }
