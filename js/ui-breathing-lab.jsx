@@ -215,7 +215,7 @@
     }, [phaseView, duckOtherAudio, audioMode, volume]);
 
     useEffect(() => {
-      if (phaseView !== 'warmup' && phaseView !== 'step') {
+      if (phaseView !== 'warmup' && phaseView !== 'step' && phaseView !== 'pause') {
         breathNotif.stop();
         return;
       }
@@ -223,59 +223,83 @@
       const nowMs = Date.now();
       const curElapsed = Math.max(0, (nowMs - startTsRef.current) / 1000);
       const lang = (window.I18N && window.I18N.locale) ? window.I18N.locale() : 'sv-SE';
+      const buildPacePayload = (bp, originSec) => (bp ? {
+        pattern: bp.pattern || 'standard',
+        inhaleSec: bp.inhaleSec,
+        inhale2Sec: bp.inhale2Sec || 0,
+        holdInSec: bp.holdInSec || 0,
+        exhaleSec: bp.exhaleSec,
+        holdOutSec: bp.holdOutSec || 0,
+        bpm: bp.bpm,
+        cycleOriginSec: originSec
+      } : null);
+      const segs = [];
+      let acc = 0;
+      const startStepIdx = phaseView === 'warmup' ? 0 : (phaseView === 'pause' ? stepIdx + 1 : stepIdx);
       if (phaseView === 'warmup') {
-        breathNotif.syncPlan({
-          running: true,
-          mode: 'breathing',
-          activity: tr('Resonanstest · Vila', 'Resonance test · Baseline'),
-          lang,
-          offset: curElapsed,
-          resumedAt: nowMs,
-          totalSec: warmupSec,
-          pulse: rfaPulseRef.current,
-          muted: true,
-          voiceMuted: true,
-          hrAlerts: false,
-          audioMode: 'off',
-          duckOtherAudio: false,
-          volume,
-          haptics: false,
-          vibrateAlerts: !!vibrateAlerts,
-          pace: null,
-          segments: [{ start: 0, seconds: warmupSec, phase: tr('Baslinje', 'Baseline'), target: tr('Andas naturligt', 'Breathe naturally'), pace: null }]
+        segs.push({
+          start: 0,
+          seconds: warmupSec,
+          phase: tr('Baslinje', 'Baseline'),
+          target: tr('Andas naturligt', 'Breathe naturally'),
+          pace: null
         });
-      } else if (curStep && curStep.pace) {
-        breathNotif.syncPlan({
-          running: true,
-          mode: 'breathing',
-          activity: tr(`Resonanstest ${stepIdx + 1}/${steps.length}`, `Resonance test ${stepIdx + 1}/${steps.length}`),
-          lang,
-          offset: curElapsed,
-          resumedAt: nowMs,
-          totalSec: curStep.durationSec,
-          pulse: rfaPulseRef.current,
-          muted: audioMode === 'off' || volume <= 0.005,
-          voiceMuted: true,
-          hrAlerts: false,
-          audioMode,
-          duckOtherAudio,
-          volume,
-          haptics,
-          vibrateAlerts: !!vibrateAlerts,
-          rhythmLabel: formatPaceRhythmCompact(curStep.pace),
-          pace: {
-            pattern: curStep.pace.pattern || 'standard',
-            inhaleSec: curStep.pace.inhaleSec,
-            inhale2Sec: curStep.pace.inhale2Sec || 0,
-            holdInSec: curStep.pace.holdInSec || 0,
-            exhaleSec: curStep.pace.exhaleSec,
-            holdOutSec: curStep.pace.holdOutSec || 0,
-            bpm: curStep.pace.bpm,
-            cycleOriginSec: 0
-          },
-          segments: []
+        acc += warmupSec;
+      } else if (phaseView === 'pause' && curStep) {
+        const pDur = curStep.pauseSec || 15;
+        segs.push({
+          start: 0,
+          seconds: pDur,
+          phase: tr('Kort paus', 'Short pause'),
+          target: tr('Andas naturligt', 'Breathe naturally'),
+          pace: null
         });
+        acc += pDur;
       }
+      for (let i = startStepIdx; i < steps.length; i++) {
+        const st = steps[i];
+        if (!st || !st.pace) continue;
+        segs.push({
+          start: acc,
+          seconds: st.durationSec,
+          phase: `${formatBpmNum(st.pace.bpm)} /min (${i + 1}/${steps.length})`,
+          target: formatPaceRhythmCompact(st.pace),
+          pace: buildPacePayload(st.pace, acc)
+        });
+        acc += st.durationSec;
+        if (i < steps.length - 1 && st.pauseSec > 0) {
+          segs.push({
+            start: acc,
+            seconds: st.pauseSec,
+            phase: tr('Kort paus', 'Short pause'),
+            target: tr('Andas naturligt', 'Breathe naturally'),
+            pace: null
+          });
+          acc += st.pauseSec;
+        }
+      }
+      if (!segs.length) return;
+      breathNotif.syncPlan({
+        running: true,
+        mode: 'breathing',
+        activity: tr('Resonanstest', 'Resonance test'),
+        lang,
+        offset: curElapsed,
+        resumedAt: nowMs,
+        totalSec: acc,
+        pulse: rfaPulseRef.current,
+        muted: audioMode === 'off' || volume <= 0.005,
+        voiceMuted: true,
+        hrAlerts: false,
+        audioMode,
+        duckOtherAudio,
+        volume,
+        haptics,
+        vibrateAlerts: !!vibrateAlerts,
+        rhythmLabel: (curStep && curStep.pace) ? formatPaceRhythmCompact(curStep.pace) : '',
+        pace: null,
+        segments: segs
+      });
     }, [phaseView, steps, stepIdx, warmupSec, audioMode, duckOtherAudio, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
 
     // Timer-loop för warmup, aktivt steg och 15s paus (60 fps i förgrund + 120 ms bakgrunds-ticker)

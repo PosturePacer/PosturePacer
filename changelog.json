@@ -119,6 +119,14 @@
   "web": [
     {
       "date": "2027-01-02",
+      "title": "Seamless background breathing baseline and resonance transitions",
+      "notes": [
+        "Fixed breathing baseline in the background prematurely finishing at 60 s and blocking subsequent background notifications by syncing the full combined baseline + breathing timeline to the foreground service.",
+        "Preserved exact elapsed time and buffered BLE heart-rate/RR samples across background baseline-to-breathing transitions, and applied the same continuous timeline sync to the Resonance Test warmup and pauses."
+      ]
+    },
+    {
+      "date": "2027-01-02",
       "title": "Rolling resting HRV normal zone and breathing response trends",
       "notes": [
         "Added a rolling resting HRV built from your 60 s pre-session baseline: 7-day average plus a personal 60-day normal zone (mean ± 0.75 SD on the ln scale, appears after 4 measurement days) with a normal/above/below status.",

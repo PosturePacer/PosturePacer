@@ -200,12 +200,56 @@
     const hrPulseRef = useRef(null);
     hrPulseRef.current = (hr && hr.status === 'connected' && hr.contact !== false && hr.bpm) ? hr.bpm : null;
 
-    // Synka aktivt andningspass (inkl. 60 s baslinje) till Android Foreground Service & webbnotiser.
+    // Synka aktivt andningspass (inkl. 60 s baslinje + efterföljande andningsfas) till Android Foreground Service & webbnotiser.
     const pushNativeBreathing = useCallback((overridePace) => {
       const nowMs = Date.now();
       const lang = (window.I18N && window.I18N.locale) ? window.I18N.locale() : 'sv-SE';
+      const buildPacePayload = (bp, originSec) => (bp ? {
+        pattern: bp.pattern || 'standard',
+        inhaleSec: bp.inhaleSec,
+        inhale2Sec: bp.inhale2Sec || 0,
+        holdInSec: bp.holdInSec || 0,
+        exhaleSec: bp.exhaleSec,
+        holdOutSec: bp.holdOutSec || 0,
+        bpm: bp.bpm,
+        cycleOriginSec: originSec
+      } : null);
+      const buildRampSegments = (baseOffsetSec) => {
+        let accSec = 0;
+        return preset.rampStages.map((st, idx) => {
+          const stDur = Math.round(totalSec * st.frac);
+          const stPace = BP.paceFromBpm(st.bpm, (prefs && prefs.ieStyle) || '40:60');
+          const segStart = baseOffsetSec + accSec;
+          const segObj = {
+            start: segStart,
+            seconds: idx === preset.rampStages.length - 1 ? Math.max(1, totalSec - accSec) : stDur,
+            phase: `${formatBpmNum(st.bpm)} /min`,
+            target: formatPaceRhythmCompact(stPace) || postureLabel(posture),
+            pace: buildPacePayload(stPace, segStart)
+          };
+          accSec += stDur;
+          return segObj;
+        });
+      };
       if (stage === 'baseline') {
         const baseEl = Math.max(0, (nowMs - baselineStartRef.current) / 1000);
+        const p = overridePace || activePaceRef.current;
+        const baseSeg = {
+          start: 0,
+          seconds: BASELINE_SEC,
+          phase: tr('Baslinje', 'Baseline'),
+          target: tr('Andas naturligt', 'Breathe naturally'),
+          pace: null
+        };
+        const followSegs = (isRamp && preset && Array.isArray(preset.rampStages))
+          ? buildRampSegments(BASELINE_SEC)
+          : [{
+              start: BASELINE_SEC,
+              seconds: totalSec,
+              phase: title || tr('Andning', 'Breathing'),
+              target: formatPaceRhythmCompact(p) || postureLabel(posture),
+              pace: buildPacePayload(p, BASELINE_SEC)
+            }];
         breathNotif.syncPlan({
           running: true,
           mode: 'breathing',
@@ -213,55 +257,29 @@
           lang,
           offset: baseEl,
           resumedAt: nowMs,
-          totalSec: BASELINE_SEC,
+          totalSec: BASELINE_SEC + totalSec,
           pulse: hrPulseRef.current,
-          muted: true,
+          muted: audioMode === 'off' || volume <= 0.005,
           voiceMuted: true,
           hrAlerts: false,
-          audioMode: 'off',
-          duckOtherAudio: false,
+          audioMode,
+          duckOtherAudio,
           volume,
-          haptics: false,
+          haptics,
           vibrateAlerts: !!vibrateAlerts,
+          rhythmLabel: formatPaceRhythmCompact(p),
+          posture: postureLabel(posture),
+          breathOffset: 0,
           pace: null,
-          segments: [{
-            start: 0,
-            seconds: BASELINE_SEC,
-            phase: tr('Baslinje', 'Baseline'),
-            target: tr('Andas naturligt', 'Breathe naturally'),
-            pace: null
-          }]
+          segments: [baseSeg].concat(followSegs)
         });
         return;
       }
       const curElapsed = Math.max(0, (nowMs - startTsRef.current - pausedAccumRef.current) / 1000);
       const p = overridePace || activePaceRef.current;
-      let segs = [];
-      if (isRamp && preset && Array.isArray(preset.rampStages)) {
-        let accSec = 0;
-        segs = preset.rampStages.map((st, idx) => {
-          const stDur = Math.round(totalSec * st.frac);
-          const stPace = BP.paceFromBpm(st.bpm, (prefs && prefs.ieStyle) || '40:60');
-          const segObj = {
-            start: accSec,
-            seconds: idx === preset.rampStages.length - 1 ? Math.max(1, totalSec - accSec) : stDur,
-            phase: `${formatBpmNum(st.bpm)} /min`,
-            target: formatPaceRhythmCompact(stPace) || postureLabel(posture),
-            pace: {
-              pattern: stPace.pattern || 'standard',
-              inhaleSec: stPace.inhaleSec,
-              inhale2Sec: stPace.inhale2Sec || 0,
-              holdInSec: stPace.holdInSec || 0,
-              exhaleSec: stPace.exhaleSec,
-              holdOutSec: stPace.holdOutSec || 0,
-              bpm: stPace.bpm,
-              cycleOriginSec: accSec
-            }
-          };
-          accSec += stDur;
-          return segObj;
-        });
-      }
+      const segs = (isRamp && preset && Array.isArray(preset.rampStages))
+        ? buildRampSegments(0)
+        : [];
       breathNotif.syncPlan({
         running: true,
         mode: 'breathing',
@@ -282,16 +300,7 @@
         rhythmLabel: formatPaceRhythmCompact(p),
         posture: postureLabel(posture),
         breathOffset: isRamp ? 0 : breathCountRef.current,
-        pace: p ? {
-          pattern: p.pattern || 'standard',
-          inhaleSec: p.inhaleSec,
-          inhale2Sec: p.inhale2Sec || 0,
-          holdInSec: p.holdInSec || 0,
-          exhaleSec: p.exhaleSec,
-          holdOutSec: p.holdOutSec || 0,
-          bpm: p.bpm,
-          cycleOriginSec: isRamp ? 0 : cycleOriginSecRef.current
-        } : null,
+        pace: buildPacePayload(p, isRamp ? 0 : cycleOriginSecRef.current),
         segments: segs
       });
     }, [stage, isRamp, preset, totalSec, prefs, title, posture, audioMode, duckOtherAudio, volume, haptics, vibrateAlerts, breathNotif.syncPlan]);
@@ -591,8 +600,8 @@
       return startDualTicker(tick, onVisibilityResume, 120, onVisibilityHide);
     }, [stage, totalSec, isRamp, supportsAutoResonance, prefs, audioMode, haptics, volume, finishSession, drainBackgroundBle]);
 
-    const beginPacing = useCallback((baseResult) => {
-      clearNativeBlePackets();
+    const beginPacing = useCallback((baseResult, startedAtMs = null, initialPackets = null) => {
+      if (!initialPackets) clearNativeBlePackets();
       baselineResultRef.current = baseResult || null;
       setPace(basePace);
       activePaceRef.current = basePace;
@@ -624,21 +633,51 @@
 
       detectedTierRef.current = (hr.status === 'connected' ? (hr.hasRR ? 'rr' : 'bpm') : 'none');
       lastPacketSeqRef.current = hr.packetSeq || 0;
-      lastPhaseRef.current = null;
+      const startMs = (typeof startedAtMs === 'number' && startedAtMs > 0) ? startedAtMs : Date.now();
+      const initialEl = Math.max(0, (Date.now() - startMs) / 1000);
+      if (initialEl > 0.5 && initialEl < totalSec && breathNotif.isNativeActiveRef.current) {
+        const evNow = BP.evaluateBreathPhase(initialEl, basePace);
+        lastPhaseRef.current = evNow.phase;
+      } else {
+        lastPhaseRef.current = null;
+      }
       pausedAccumRef.current = 0;
-      startTsRef.current = Date.now();
+      startTsRef.current = startMs;
       liveEvalTimerRef.current = 0;
-      setElapsedSec(0);
+      setElapsedSec(initialEl);
+      if (Array.isArray(initialPackets) && initialPackets.length) {
+        for (let i = 0; i < initialPackets.length; i++) {
+          const item = initialPackets[i];
+          if (item && item.parsed) {
+            ingestHrSample(Math.max(0, (item.tsMs - startMs) / 1000), item.parsed);
+          }
+        }
+      }
       if (audioRef.current) audioRef.current.stopPreview();
       setLiveMetrics({ ready: false, coherencePct: null, rsaAmp: null, sdnnMs: null, rmssdMs: null, hrvScore: null, sparkline: [] });
       setStage('running');
-    }, [basePace, supportsAutoResonance, hr.status, hr.hasRR, hr.packetSeq]);
+    }, [basePace, totalSec, supportsAutoResonance, hr.status, hr.hasRR, hr.packetSeq, ingestHrSample, breathNotif.isNativeActiveRef]);
 
     const finishBaseline = useCallback((skipped = false) => {
       if (skipped) {
         beginPacing(null);
         return;
       }
+      const nowMs = Date.now();
+      const baselineEndMs = baselineStartRef.current ? (baselineStartRef.current + BASELINE_SEC * 1000) : nowMs;
+      const postBaselinePackets = [];
+      drainNativeBlePackets((tsMs, parsed) => {
+        if (tsMs < baselineEndMs) {
+          baselineContactTotalRef.current++;
+          if (parsed.contact === false) baselineContactLostRef.current++;
+          if (parsed.bpm && parsed.bpm >= 30 && parsed.bpm <= 230) baselineBpmRef.current.push(parsed.bpm);
+          if (parsed.hasRR && Array.isArray(parsed.rrMs) && parsed.rrMs.length) {
+            for (let i = 0; i < parsed.rrMs.length; i++) baselineRrRef.current.push(parsed.rrMs[i]);
+          }
+        } else {
+          postBaselinePackets.push({ tsMs, parsed });
+        }
+      });
       const bpms = baselineBpmRef.current;
       const rrs = baselineRrRef.current;
       const contactLostPct = baselineContactTotalRef.current
@@ -675,11 +714,12 @@
           signalQuality: null
         };
       }
-      if (audioRef.current && audioMode !== 'off' && !isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current)) {
+      const resumedLate = (nowMs - baselineEndMs) > 1500;
+      if (audioRef.current && audioMode !== 'off' && !resumedLate && !isNativeBgHandlingAudio(breathNotif.isNativeActiveRef.current)) {
         audioRef.current.playPhaseCue(audioMode, 'inhale', volume);
       }
-      beginPacing(baseRes);
-    }, [beginPacing, audioMode, volume]);
+      beginPacing(baseRes, Math.min(nowMs, baselineEndMs), postBaselinePackets);
+    }, [beginPacing, audioMode, volume, breathNotif.isNativeActiveRef]);
 
     const finishBaselineRef = useRef(finishBaseline);
     finishBaselineRef.current = finishBaseline;
@@ -687,9 +727,12 @@
     // 60 s nedräkning för valfri vilobasmätning före andningspasset
     useEffect(() => {
       if (stage !== 'baseline') return;
-      const id = setInterval(() => {
+      let done = false;
+      const tickBaseline = () => {
+        if (done) return;
         const el = (Date.now() - baselineStartRef.current) / 1000;
         if (el >= BASELINE_SEC) {
+          done = true;
           clearInterval(id);
           setBaselineElapsed(BASELINE_SEC);
           finishBaselineRef.current(false);
@@ -704,8 +747,15 @@
             pulse: pulseVal
           });
         }
-      }, 250);
-      return () => clearInterval(id);
+      };
+      const id = setInterval(tickBaseline, 250);
+      const onVis = () => { if (typeof document !== 'undefined' && !document.hidden) tickBaseline(); };
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVis);
+      return () => {
+        done = true;
+        clearInterval(id);
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVis);
+      };
     }, [stage, title, breathNotif.update]);
 
     const startSession = () => {
