@@ -278,9 +278,9 @@ test('updateContinuous handles breath_tone without ReferenceError', () => {
   }
 });
 
-test('createBreathAudio forwards transient ducking durations to AndroidCardio bridge', () => {
+test('createBreathAudio does not trigger per-cue ducking on cues or continuous frames', () => {
   const prevWin = globalThis.window;
-  const ducks = [];
+  const legacyCalls = [];
   function FakeAudioContext() {
     this.currentTime = 0;
     this.state = 'running';
@@ -297,12 +297,19 @@ test('createBreathAudio forwards transient ducking durations to AndroidCardio br
     });
     this.createOscillator = () => ({
       type: 'sine',
-      frequency: { setValueAtTime() {} },
+      frequency: { setValueAtTime() {}, setTargetAtTime() {} },
       connect() {},
       start() {},
       stop() {},
       disconnect() {},
       onended: null
+    });
+    this.createBiquadFilter = () => ({
+      type: 'lowpass',
+      frequency: { setValueAtTime() {}, setTargetAtTime() {} },
+      Q: { setValueAtTime() {} },
+      connect() {},
+      disconnect() {}
     });
     this.createGain = () => ({
       gain: { setValueAtTime() {}, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {}, cancelScheduledValues() {}, setTargetAtTime() {} },
@@ -313,80 +320,49 @@ test('createBreathAudio forwards transient ducking durations to AndroidCardio br
   globalThis.window = {
     AudioContext: FakeAudioContext,
     AndroidCardio: {
-      requestBreathingDuck(ms) { ducks.push(ms); }
+      requestBreathingDuck(ms) { legacyCalls.push(['duck', ms]); },
+      setBreathingContinuousFocus(a) { legacyCalls.push(['cont', a]); },
+      setBreathingVoiceFocus(a) { legacyCalls.push(['voice', a]); }
     }
   };
   try {
     const audio = BA.createBreathAudio();
     audio.playChime('inhale', 0.8);
-    audio.playChime('hold_in', 0.8); // no cue notes -> should not duck
     audio.playBowl('exhale', 0.8);
-    audio.playBowl('inhale2', 0.8);
     audio.playTransitionChime(0.8);
     audio.playCompleteChord(0.8);
-    assert.deepStrictEqual(ducks, [1150, 2100, 1200, 1650, 2500]);
+    audio.updateContinuous('breath_tone', 'inhale', 0.5, 0.4, 0.8);
+    audio.stopTone();
     audio.dispose();
+    assert.deepStrictEqual(legacyCalls, []);
   } finally {
     globalThis.window = prevWin;
   }
 });
 
-test('createBreathAudio toggles setBreathingContinuousFocus once per active continuous session', () => {
+test('setNativeBreathingSessionDuck forwards booleans safely and duckOtherAudio persists in prefs', () => {
   const prevWin = globalThis.window;
-  const focusCalls = [];
-  function FakeAudioContext() {
-    this.currentTime = 0;
-    this.state = 'running';
-    this.destination = {};
-    this.resume = () => Promise.resolve();
-    this.close = () => Promise.resolve();
-    this.createDynamicsCompressor = () => ({
-      threshold: { setValueAtTime() {} },
-      knee: { setValueAtTime() {} },
-      ratio: { setValueAtTime() {} },
-      attack: { setValueAtTime() {} },
-      release: { setValueAtTime() {} },
-      connect() {}
-    });
-    this.createOscillator = () => ({
-      type: 'sine',
-      frequency: { setValueAtTime() {}, setTargetAtTime() {} },
-      connect() {},
-      start() {},
-      stop() {},
-      disconnect() {}
-    });
-    this.createBiquadFilter = () => ({
-      type: 'lowpass',
-      frequency: { setValueAtTime() {}, setTargetAtTime() {} },
-      Q: { setValueAtTime() {} },
-      connect() {},
-      disconnect() {}
-    });
-    this.createGain = () => ({
-      gain: { setValueAtTime() {}, setTargetAtTime() {}, cancelScheduledValues() {} },
-      connect() {},
-      disconnect() {}
-    });
-  }
+  const calls = [];
   globalThis.window = {
-    AudioContext: FakeAudioContext,
     AndroidCardio: {
-      setBreathingContinuousFocus(active) { focusCalls.push(active); }
+      setBreathingSessionDuck(active) { calls.push(active); }
     }
   };
   try {
-    const audio = BA.createBreathAudio();
-    audio.updateContinuous('breath_tone', 'inhale', 0.3, 0.2, 0.8);
-    audio.updateContinuous('breath_tone', 'inhale', 0.6, 0.5, 0.8);
-    audio.updateContinuous('breath_tone', 'exhale', 0.4, 0.4, 0.8);
-    assert.deepStrictEqual(focusCalls, [true]);
-    audio.stopTone();
-    audio.stopTone();
-    assert.deepStrictEqual(focusCalls, [true, false]);
-    audio.updateContinuous('breath_tone', 'inhale', 0.5, 0.4, 0.8);
-    audio.dispose();
-    assert.deepStrictEqual(focusCalls, [true, false, true, false]);
+    BA.setNativeBreathingSessionDuck(true);
+    BA.setNativeBreathingSessionDuck(false);
+    assert.deepStrictEqual(calls, [true, false]);
+
+    globalThis.window = {};
+    BA.setNativeBreathingSessionDuck(true); // safe no-op without AndroidCardio
+
+    assert.strictEqual(BP.defaultState().prefs.duckOtherAudio, true);
+    const fakeStore = {
+      data: { breathing_v1: JSON.stringify({ prefs: { duckOtherAudio: false } }) },
+      getItem(k) { return this.data[k] || null; },
+      setItem(k, v) { this.data[k] = v; }
+    };
+    assert.strictEqual(BP.load(fakeStore).prefs.duckOtherAudio, false);
   } finally {
     globalThis.window = prevWin;
   }

@@ -10,6 +10,7 @@
 
   var DEFAULT_PREFS = {
     audioMode: 'chime', // 'off' | 'chime' | 'human_breath' | 'ocean' | 'bowl' | 'breath_tone'
+    duckOtherAudio: true,
     voiceGuide: true,
     autoResonance: false,
     baselineBeforeSession: true,

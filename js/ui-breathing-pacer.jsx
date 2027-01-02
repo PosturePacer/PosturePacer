@@ -19,7 +19,8 @@
   } = window.BreathingHelpers;
   const {
     createBreathAudio, createVoiceGuide, vibratePhase,
-    isNativeBgHandlingAudio, clearNativeBlePackets, drainNativeBlePackets, startDualTicker
+    isNativeBgHandlingAudio, setNativeBreathingSessionDuck,
+    clearNativeBlePackets, drainNativeBlePackets, startDualTicker
   } = window.BreathingAudio;
   const {
     AudioModePicker, useBreathingNotifications, SparklineSvg, MetricsGuideBox,
@@ -48,6 +49,7 @@
     const [posture, setPosture] = useState(initialPosture || (preset && preset.defaultPosture) || prefs.defaultPosture || 'supine');
     const [zenMode, setZenMode] = useState(!!prefs.zenMode);
     const [audioMode, setAudioMode] = useState(prefs.audioMode || 'chime');
+    const [duckOtherAudio, setDuckOtherAudio] = useState(prefs.duckOtherAudio !== false);
     const [haptics, setHaptics] = useState(prefs.haptics !== false);
 
     const isStandardPreset = !!preset;
@@ -217,6 +219,7 @@
           voiceMuted: true,
           hrAlerts: false,
           audioMode: 'off',
+          duckOtherAudio: false,
           volume,
           haptics: false,
           vibrateAlerts: !!vibrateAlerts,
@@ -272,6 +275,7 @@
         voiceMuted: true,
         hrAlerts: false,
         audioMode,
+        duckOtherAudio,
         volume,
         haptics,
         vibrateAlerts: !!vibrateAlerts,
@@ -290,7 +294,13 @@
         } : null,
         segments: segs
       });
-    }, [stage, isRamp, preset, totalSec, prefs, title, posture, audioMode, volume, haptics, vibrateAlerts, breathNotif.syncPlan]);
+    }, [stage, isRamp, preset, totalSec, prefs, title, posture, audioMode, duckOtherAudio, volume, haptics, vibrateAlerts, breathNotif.syncPlan]);
+
+    useEffect(() => {
+      const shouldDuck = stage === 'running' && duckOtherAudio && audioMode !== 'off' && volume > 0.005;
+      setNativeBreathingSessionDuck(shouldDuck);
+      return () => setNativeBreathingSessionDuck(false);
+    }, [stage, duckOtherAudio, audioMode, volume]);
 
     useEffect(() => {
       if (stage === 'running' || stage === 'baseline') {
@@ -298,7 +308,7 @@
       } else {
         breathNotif.stop();
       }
-    }, [stage, pace, altRatioOn, audioMode, haptics, volume, vibrateAlerts, pushNativeBreathing, breathNotif.stop]);
+    }, [stage, pace, altRatioOn, audioMode, duckOtherAudio, haptics, volume, vibrateAlerts, pushNativeBreathing, breathNotif.stop]);
 
     useEffect(() => {
       if (stage !== 'done') return;
@@ -754,6 +764,12 @@
       }
     };
 
+    const toggleDuckOtherAudio = (next) => {
+      const val = typeof next === 'boolean' ? next : !duckOtherAudio;
+      setDuckOtherAudio(val);
+      if (onUpdatePrefs) onUpdatePrefs({ duckOtherAudio: val });
+    };
+
     const cycleAudioMode = () => selectAudioMode(nextAudioMode(audioMode));
 
     const toggleZen = () => {
@@ -922,6 +938,8 @@
                 onChange={selectAudioMode}
                 breathingVolume={breathingVolume}
                 onChangeVolume={onChangeBreathingVolume}
+                duckOtherAudio={duckOtherAudio}
+                onChangeDuckOtherAudio={toggleDuckOtherAudio}
                 onPreviewVolume={(nextVol) => {
                   if (audioRef.current && audioMode !== 'off' && nextVol > 0) {
                     audioRef.current.previewMode(audioMode, nextVol * masterVolume);
@@ -1026,6 +1044,8 @@
                   onChange={selectAudioMode}
                   breathingVolume={breathingVolume}
                   onChangeVolume={onChangeBreathingVolume}
+                  duckOtherAudio={duckOtherAudio}
+                  onChangeDuckOtherAudio={toggleDuckOtherAudio}
                   onPreviewVolume={(nextVol) => {
                     if (stage !== 'running' && audioRef.current && audioMode !== 'off' && nextVol > 0) {
                       audioRef.current.previewMode(audioMode, nextVol * masterVolume);
@@ -1371,6 +1391,7 @@
     const [elapsedSec, setElapsedSec] = useState(0);
     const [voiceOn, setVoiceOn] = useState(prefs && prefs.voiceGuide !== undefined ? !!prefs.voiceGuide : true);
     const [audioMode, setAudioMode] = useState((prefs && prefs.audioMode) || 'chime');
+    const [duckOtherAudio, setDuckOtherAudio] = useState(!(prefs && prefs.duckOtherAudio === false));
     const [haptics, setHaptics] = useState(!(prefs && prefs.haptics === false));
     const [voiceSpeaking, setVoiceSpeaking] = useState(false);
     const [symptomCheck, setSymptomCheck] = useState(null); // null | 'ok' | 'symptoms'
@@ -1493,13 +1514,20 @@
         voiceMuted: true,
         hrAlerts: false,
         audioMode,
+        duckOtherAudio,
         volume,
         haptics,
         vibrateAlerts: !!vibrateAlerts,
         pace: null,
         segments: segs
       });
-    }, [stage, timeline, audioMode, haptics, volume, vibrateAlerts, langTag, breathNotif.syncPlan, breathNotif.stop]);
+    }, [stage, timeline, audioMode, duckOtherAudio, haptics, volume, vibrateAlerts, langTag, breathNotif.syncPlan, breathNotif.stop]);
+
+    useEffect(() => {
+      const shouldDuck = stage === 'running' && duckOtherAudio && ((audioMode !== 'off' && volume > 0.005) || voiceOn);
+      setNativeBreathingSessionDuck(shouldDuck);
+      return () => setNativeBreathingSessionDuck(false);
+    }, [stage, duckOtherAudio, audioMode, volume, voiceOn]);
 
     // Sömlös 60 fps loop i förgrund + 120 ms bakgrunds-ticker som flyter genom alla 7 faser.
     useEffect(() => {
@@ -1690,6 +1718,12 @@
       }
     };
 
+    const toggleDuckOtherAudio = (next) => {
+      const val = typeof next === 'boolean' ? next : !duckOtherAudio;
+      setDuckOtherAudio(val);
+      if (onUpdatePrefs) onUpdatePrefs({ duckOtherAudio: val });
+    };
+
     const cycleAudioMode = () => selectAudioMode(nextAudioMode(audioMode));
 
     const toggleHaptics = () => {
@@ -1767,6 +1801,8 @@
                 onChange={selectAudioMode}
                 breathingVolume={breathingVolume}
                 onChangeVolume={onChangeBreathingVolume}
+                duckOtherAudio={duckOtherAudio}
+                onChangeDuckOtherAudio={toggleDuckOtherAudio}
                 onPreviewVolume={(nextVol) => {
                   if (audioRef.current && audioMode !== 'off' && nextVol > 0) {
                     audioRef.current.previewMode(audioMode, nextVol * masterVolume);
@@ -1859,6 +1895,8 @@
                     onChange={selectAudioMode}
                     breathingVolume={breathingVolume}
                     onChangeVolume={onChangeBreathingVolume}
+                    duckOtherAudio={duckOtherAudio}
+                    onChangeDuckOtherAudio={toggleDuckOtherAudio}
                     onPreviewVolume={(nextVol) => {
                       if (stage !== 'running' && audioRef.current && audioMode !== 'off' && nextVol > 0) {
                         audioRef.current.previewMode(audioMode, nextVol * masterVolume);

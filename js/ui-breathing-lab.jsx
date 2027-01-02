@@ -19,7 +19,8 @@
   } = window.BreathingHelpers;
   const {
     createBreathAudio, vibratePhase,
-    isNativeBgHandlingAudio, clearNativeBlePackets, drainNativeBlePackets, startDualTicker
+    isNativeBgHandlingAudio, setNativeBreathingSessionDuck,
+    clearNativeBlePackets, drainNativeBlePackets, startDualTicker
   } = window.BreathingAudio;
   const {
     AudioModePicker, useBreathingNotifications, SparklineSvg, MetricsGuideBox,
@@ -204,7 +205,15 @@
     const rfaPulseRef = useRef(null);
     rfaPulseRef.current = (hr && hr.status === 'connected' && hr.contact !== false && hr.bpm) ? hr.bpm : null;
 
+    const duckOtherAudio = !(state.prefs && state.prefs.duckOtherAudio === false);
+
     // Synka aktivt RFA-steg eller uppvärmning till Android Foreground Service & webbnotiser
+    useEffect(() => {
+      const shouldDuck = phaseView === 'step' && duckOtherAudio && audioMode !== 'off' && volume > 0.005;
+      setNativeBreathingSessionDuck(shouldDuck);
+      return () => setNativeBreathingSessionDuck(false);
+    }, [phaseView, duckOtherAudio, audioMode, volume]);
+
     useEffect(() => {
       if (phaseView !== 'warmup' && phaseView !== 'step') {
         breathNotif.stop();
@@ -228,6 +237,7 @@
           voiceMuted: true,
           hrAlerts: false,
           audioMode: 'off',
+          duckOtherAudio: false,
           volume,
           haptics: false,
           vibrateAlerts: !!vibrateAlerts,
@@ -248,6 +258,7 @@
           voiceMuted: true,
           hrAlerts: false,
           audioMode,
+          duckOtherAudio,
           volume,
           haptics,
           vibrateAlerts: !!vibrateAlerts,
@@ -265,7 +276,7 @@
           segments: []
         });
       }
-    }, [phaseView, steps, stepIdx, warmupSec, audioMode, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
+    }, [phaseView, steps, stepIdx, warmupSec, audioMode, duckOtherAudio, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
 
     // Timer-loop för warmup, aktivt steg och 15s paus (60 fps i förgrund + 120 ms bakgrunds-ticker)
     useEffect(() => {
@@ -1317,6 +1328,14 @@
     const labPulseRef = useRef(null);
     labPulseRef.current = (hr && hr.status === 'connected' && hr.contact !== false && hr.bpm) ? hr.bpm : null;
 
+    const duckOtherAudio = !(state.prefs && state.prefs.duckOtherAudio === false);
+
+    useEffect(() => {
+      const shouldDuck = phaseView === 'step' && duckOtherAudio && audioMode !== 'off' && volume > 0.005;
+      setNativeBreathingSessionDuck(shouldDuck);
+      return () => setNativeBreathingSessionDuck(false);
+    }, [phaseView, duckOtherAudio, audioMode, volume]);
+
     // Synka aktivt rytmsteg i Resonanslabb till Android Foreground Service & webbnotiser
     useEffect(() => {
       if (phaseView !== 'step') {
@@ -1341,6 +1360,7 @@
         voiceMuted: true,
         hrAlerts: false,
         audioMode,
+        duckOtherAudio,
         volume,
         haptics,
         vibrateAlerts: !!vibrateAlerts,
@@ -1357,7 +1377,7 @@
         },
         segments: []
       });
-    }, [phaseView, plan, stepIdx, audioMode, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
+    }, [phaseView, plan, stepIdx, audioMode, duckOtherAudio, haptics, volume, vibrateAlerts, breathNotif.syncPlan, breathNotif.stop]);
 
     useEffect(() => {
       if (phaseView !== 'step' && phaseView !== 'pause') {

@@ -25,38 +25,16 @@
     return window.AndroidCardio;
   }
 
-  function requestNativeBreathingDuck(durationMs) {
+  function setNativeBreathingSessionDuck(active) {
     const bridge = getBreathingFocusBridge();
-    if (!bridge || typeof bridge.requestBreathingDuck !== 'function') return;
-    const ms = Math.round(durationMs);
-    if (!isFinite(ms) || ms <= 0) return;
-    try { bridge.requestBreathingDuck(ms); } catch (e) {}
-  }
-
-  function setNativeBreathingContinuousFocus(active) {
-    const bridge = getBreathingFocusBridge();
-    if (!bridge || typeof bridge.setBreathingContinuousFocus !== 'function') return;
-    try { bridge.setBreathingContinuousFocus(!!active); } catch (e) {}
-  }
-
-  function setNativeBreathingVoiceFocus(active) {
-    const bridge = getBreathingFocusBridge();
-    if (!bridge || typeof bridge.setBreathingVoiceFocus !== 'function') return;
-    try { bridge.setBreathingVoiceFocus(!!active); } catch (e) {}
+    if (!bridge || typeof bridge.setBreathingSessionDuck !== 'function') return;
+    try { bridge.setBreathingSessionDuck(!!active); } catch (e) {}
   }
 
   // ---------- MJUK WEB AUDIO-SYNTH FÖR ÖGON-STÄNGD ANDNING ----------
   function createBreathAudio() {
     let ctx = null;
     let activeContMode = null;
-    let fgContinuousFocus = false;
-
-    function setFgContinuousFocus(active) {
-      const next = !!active;
-      if (fgContinuousFocus === next) return;
-      fgContinuousFocus = next;
-      setNativeBreathingContinuousFocus(next);
-    }
 
     // Andningston (sinus)
     let toneOsc = null;
@@ -325,7 +303,6 @@
     }
 
     function stopTone() {
-      setFgContinuousFocus(false);
       if (!activeContMode && !contSampleSrc && !toneOsc && !hbSrc && !ocSrc) return;
       stopContSample(0.20, true);
       stopSineTone();
@@ -349,7 +326,6 @@
           : phase === 'exhale'
             ? [[261.6, 0, 0.52, 0.85], [196.0, 0.17, 0.85, 0.92]]
             : [];
-      if (notes.length > 0) requestNativeBreathingDuck(1150);
       notes.forEach(([freq, delay, dur, ampMul = 1]) => {
         try {
           const osc = c.createOscillator();
@@ -396,7 +372,6 @@
                 [392.0, 0.02, 1.8, 0.07, 0.09]  // G4 delad kvint (3×)
               ]
             : [];
-      if (partials.length > 0) requestNativeBreathingDuck(phase === 'inhale2' ? 1200 : 2100);
       partials.forEach(([freq, delay, dur, ampMul, attack]) => {
         try {
           const osc = c.createOscillator();
@@ -505,7 +480,6 @@
       const c = getCtx();
       if (!c) return;
       activeContMode = mode;
-      setFgContinuousFocus(true);
       const t = c.currentTime;
       const u = Math.max(0, Math.min(1, isFinite(phaseProgress) ? phaseProgress : 0));
 
@@ -690,7 +664,6 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      requestNativeBreathingDuck(1650);
       const v = Math.min(2.2, Math.max(0.02, boostVol(vol) * 0.42));
       const out = getOutputNode(c);
       const now = c.currentTime;
@@ -716,7 +689,6 @@
       if (vol <= 0.005) return;
       const c = getCtx();
       if (!c) return;
-      requestNativeBreathingDuck(2500);
       const v = Math.min(2.0, Math.max(0.02, boostVol(vol) * 0.38));
       const out = getOutputNode(c);
       const now = c.currentTime;
@@ -805,11 +777,9 @@
         const prefix = mode === 'human_breath' ? 'breath' : mode === 'ocean' ? 'ocean' : 'pad';
         ensureModeSamples(mode).then(() => {
           if (sampleCache[prefix + '_inhale']) {
-            requestNativeBreathingDuck(2000);
             playSampleBuffer(prefix + '_inhale', vol, 0.12, true);
             previewTimer = setTimeout(() => {
               if (sampleCache[prefix + '_exhale']) {
-                requestNativeBreathingDuck(2400);
                 playSampleBuffer(prefix + '_exhale', vol, 0.14, true);
                 previewTimer = setTimeout(() => {
                   previewTimer = null;
@@ -834,7 +804,6 @@
 
     function dispose() {
       const hadActive = !!(activeContMode || contSampleSrc || toneOsc || hbSrc || ocSrc || previewOsc);
-      setFgContinuousFocus(false);
       stopPreview();
       stopTone();
       stopTimers.forEach(id => clearTimeout(id));
@@ -855,16 +824,11 @@
   function createVoiceGuide() {
     let el = null;
     let speaking = false;
-    let fgVoiceFocus = false;
     let stateCb = null;
     let playRunId = 0;
 
     function notify(next) {
       speaking = !!next;
-      if (fgVoiceFocus !== speaking) {
-        fgVoiceFocus = speaking;
-        setNativeBreathingVoiceFocus(speaking);
-      }
       if (stateCb) {
         try { stateCb(speaking); } catch (e) {}
       }
@@ -1185,9 +1149,7 @@
     vibratePhase,
     getNativeCardioBridge,
     isNativeBgHandlingAudio,
-    requestNativeBreathingDuck,
-    setNativeBreathingContinuousFocus,
-    setNativeBreathingVoiceFocus,
+    setNativeBreathingSessionDuck,
     clearNativeBlePackets,
     drainNativeBlePackets,
     startDualTicker

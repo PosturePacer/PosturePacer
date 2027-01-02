@@ -26,12 +26,17 @@
     clearNativeBlePackets, drainNativeBlePackets, startDualTicker
   } = window.BreathingAudio;
 
-  function AudioModePicker({ value, onChange, breathingVolume, onChangeVolume, onPreviewVolume, variant = 'card', pillClassName = '' }) {
+  function AudioModePicker({
+    value, onChange, breathingVolume, onChangeVolume, onPreviewVolume,
+    duckOtherAudio = true, onChangeDuckOtherAudio = null,
+    variant = 'card', pillClassName = ''
+  }) {
     const [open, setOpen] = useState(false);
     const audioDialogRef = useRef(null);
     useDialogA11y(open, () => setOpen(false), audioDialogRef);
     const activeMode = AUDIO_MODES.find(m => m.id === value) || AUDIO_MODES[0];
     const hasVol = typeof onChangeVolume === 'function';
+    const hasDuck = typeof onChangeDuckOtherAudio === 'function';
     const volVal = typeof breathingVolume === 'number' && isFinite(breathingVolume) ? breathingVolume : 1;
     const volPct = Math.round(volVal * 100);
     const isMuted = value === 'off' || (hasVol && volVal <= 0.005);
@@ -138,6 +143,39 @@
                     <span>500%</span>
                   </div>
                 </div>
+              )}
+
+              {hasDuck && (
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={!!duckOtherAudio}
+                  onClick={() => onChangeDuckOtherAudio(!duckOtherAudio)}
+                  className="w-full rounded-xl bg-white/[0.04] border border-white/10 hover:bg-white/[0.07] px-3.5 py-2.5 flex items-center justify-between gap-3 text-left transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-white/90 leading-snug">
+                      {tr('Dämpa annat ljud (YouTube/musik)', 'Duck other audio (YouTube/music)')}
+                    </div>
+                    <div className="text-[11px] text-white/50 leading-snug mt-0.5">
+                      {tr('Sänker annat ljud jämnt under hela passet utan att pausa.', 'Gently lowers other audio steadily for the whole session without pausing.')}
+                    </div>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors ${
+                      duckOtherAudio
+                        ? 'bg-sky-500/80 border-sky-300/60'
+                        : 'bg-white/10 border-white/15'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-4 w-4 rounded-full bg-white shadow transition-transform mt-[1px] ${
+                        duckOtherAudio ? 'translate-x-[17px]' : 'translate-x-[1px]'
+                      }`}
+                    />
+                  </span>
+                </button>
               )}
 
               <div className="space-y-1.5">

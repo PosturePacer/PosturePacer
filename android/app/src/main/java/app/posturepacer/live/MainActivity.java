@@ -701,19 +701,19 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void requestBreathingDuck(int durationMs) {
-            BreathingAudioFocus.requestCueDuck(MainActivity.this, durationMs);
+        public void setBreathingSessionDuck(boolean active) {
+            BreathingAudioFocus.setForegroundSessionDuck(MainActivity.this, active);
         }
 
+        // Behållna som no-ops så att en ev. cachad äldre JS-bundle aldrig kraschar eller pumpar volymen.
         @JavascriptInterface
-        public void setBreathingContinuousFocus(boolean active) {
-            BreathingAudioFocus.setForegroundContinuous(MainActivity.this, active);
-        }
+        public void requestBreathingDuck(int durationMs) {}
 
         @JavascriptInterface
-        public void setBreathingVoiceFocus(boolean active) {
-            BreathingAudioFocus.setForegroundVoice(MainActivity.this, active);
-        }
+        public void setBreathingContinuousFocus(boolean active) {}
+
+        @JavascriptInterface
+        public void setBreathingVoiceFocus(boolean active) {}
     }
 
     public class StorageBridge {

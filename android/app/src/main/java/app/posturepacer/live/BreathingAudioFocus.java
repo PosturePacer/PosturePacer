@@ -9,32 +9,26 @@ import android.os.Looper;
 import android.os.SystemClock;
 
 /**
- * Shared Android AudioFocus manager for breathing cues and continuous breathing soundscapes.
- * Uses AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK with USAGE_ASSISTANCE_NAVIGATION_GUIDANCE so other
- * apps (e.g. YouTube, Spotify) duck smoothly without pausing while breathing audio plays.
+ * Shared Android AudioFocus manager for breathing sessions.
+ * Uses steady session-level AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK with
+ * USAGE_ASSISTANCE_NAVIGATION_GUIDANCE so other apps (e.g. YouTube, Spotify)
+ * duck once for the entire breathing session without pausing or pumping
+ * between individual breaths.
  */
 final class BreathingAudioFocus {
     private static final Object LOCK = new Object();
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
 
-    private static boolean fgContinuous = false;
-    private static boolean fgVoice = false;
-    private static boolean bgContinuous = false;
-    private static long cueUntilMs = 0L;
+    private static boolean fgSessionDuck = false;
+    private static boolean bgSessionDuck = false;
     private static boolean focusHeld = false;
     private static AudioFocusRequest activeRequest = null;
     private static Context appContext = null;
     private static long lastReassertMs = 0L;
 
-    private static final Runnable cueReleaseRunnable = () -> {
-        synchronized (LOCK) {
-            syncFocusLocked();
-        }
-    };
-
     private static final Runnable reassertRunnable = () -> {
         synchronized (LOCK) {
-            if ((fgContinuous || fgVoice || bgContinuous) && !focusHeld) {
+            if ((fgSessionDuck || bgSessionDuck) && !focusHeld) {
                 syncFocusLocked();
             }
         }
@@ -46,7 +40,7 @@ final class BreathingAudioFocus {
             synchronized (LOCK) {
                 focusHeld = false;
                 activeRequest = null;
-                if (fgContinuous || fgVoice || bgContinuous) {
+                if (fgSessionDuck || bgSessionDuck) {
                     long now = SystemClock.elapsedRealtime();
                     if (now - lastReassertMs >= 1500L) {
                         lastReassertMs = now;
@@ -75,8 +69,7 @@ final class BreathingAudioFocus {
     }
 
     private static void syncFocusLocked() {
-        long now = SystemClock.elapsedRealtime();
-        boolean shouldHold = fgContinuous || fgVoice || bgContinuous || (now < cueUntilMs);
+        boolean shouldHold = fgSessionDuck || bgSessionDuck;
         if (appContext == null) return;
         try {
             AudioManager am = (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
@@ -104,44 +97,26 @@ final class BreathingAudioFocus {
         } catch (Exception ignored) {}
     }
 
-    public static void requestCueDuck(Context ctx, long durationMs) {
-        long clamped = Math.max(150L, Math.min(8000L, durationMs));
+    public static void setForegroundSessionDuck(Context ctx, boolean active) {
         synchronized (LOCK) {
             saveContextLocked(ctx);
-            long now = SystemClock.elapsedRealtime();
-            long nextUntil = now + clamped;
-            if (nextUntil > cueUntilMs) {
-                cueUntilMs = nextUntil;
+            if (fgSessionDuck == active) return;
+            fgSessionDuck = active;
+            if (!fgSessionDuck && !bgSessionDuck) {
+                mainHandler.removeCallbacks(reassertRunnable);
             }
-            mainHandler.removeCallbacks(cueReleaseRunnable);
-            mainHandler.postDelayed(cueReleaseRunnable, Math.max(20L, cueUntilMs - now));
             syncFocusLocked();
         }
     }
 
-    public static void setForegroundContinuous(Context ctx, boolean active) {
+    public static void setBackgroundSessionDuck(Context ctx, boolean active) {
         synchronized (LOCK) {
             saveContextLocked(ctx);
-            if (fgContinuous == active) return;
-            fgContinuous = active;
-            syncFocusLocked();
-        }
-    }
-
-    public static void setForegroundVoice(Context ctx, boolean active) {
-        synchronized (LOCK) {
-            saveContextLocked(ctx);
-            if (fgVoice == active) return;
-            fgVoice = active;
-            syncFocusLocked();
-        }
-    }
-
-    public static void setBackgroundContinuous(Context ctx, boolean active) {
-        synchronized (LOCK) {
-            saveContextLocked(ctx);
-            if (bgContinuous == active) return;
-            bgContinuous = active;
+            if (bgSessionDuck == active) return;
+            bgSessionDuck = active;
+            if (!fgSessionDuck && !bgSessionDuck) {
+                mainHandler.removeCallbacks(reassertRunnable);
+            }
             syncFocusLocked();
         }
     }
@@ -149,8 +124,10 @@ final class BreathingAudioFocus {
     public static void clearForeground(Context ctx) {
         synchronized (LOCK) {
             saveContextLocked(ctx);
-            fgContinuous = false;
-            fgVoice = false;
+            fgSessionDuck = false;
+            if (!bgSessionDuck) {
+                mainHandler.removeCallbacks(reassertRunnable);
+            }
             syncFocusLocked();
         }
     }
@@ -158,10 +135,10 @@ final class BreathingAudioFocus {
     public static void clearBackground(Context ctx) {
         synchronized (LOCK) {
             saveContextLocked(ctx);
-            bgContinuous = false;
-            cueUntilMs = 0L;
-            mainHandler.removeCallbacks(cueReleaseRunnable);
-            mainHandler.removeCallbacks(reassertRunnable);
+            bgSessionDuck = false;
+            if (!fgSessionDuck) {
+                mainHandler.removeCallbacks(reassertRunnable);
+            }
             syncFocusLocked();
         }
     }
@@ -169,11 +146,8 @@ final class BreathingAudioFocus {
     public static void releaseAll(Context ctx) {
         synchronized (LOCK) {
             saveContextLocked(ctx);
-            fgContinuous = false;
-            fgVoice = false;
-            bgContinuous = false;
-            cueUntilMs = 0L;
-            mainHandler.removeCallbacks(cueReleaseRunnable);
+            fgSessionDuck = false;
+            bgSessionDuck = false;
             mainHandler.removeCallbacks(reassertRunnable);
             syncFocusLocked();
         }
